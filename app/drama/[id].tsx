@@ -1,0 +1,309 @@
+import React, { useMemo, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams, router } from 'expo-router';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Chip } from '@/components/ui/Chip';
+import { Carousel } from '@/components/drama/Carousel';
+import { DramaCard } from '@/components/drama/DramaCard';
+import { EpisodeRow } from '@/components/drama/EpisodeRow';
+import { colors } from '@/theme/colors';
+import { radius, spacing } from '@/theme/spacing';
+import {
+  getContinueWatching,
+  getDramaById,
+  getEpisodesForDrama,
+  getSimilarDramas,
+} from '@/data';
+import { useAppStore } from '@/store/useAppStore';
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+export default function DramaDetailsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const drama = getDramaById(id ?? '');
+  const insets = useSafeAreaInsets();
+  const [episodeTab, setEpisodeTab] = useState<'episodes' | 'cast' | 'more'>('episodes');
+
+  const favorites = useAppStore((s) => s.favorites);
+  const watchlist = useAppStore((s) => s.watchlist);
+  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
+
+  const episodes = useMemo(() => (drama ? getEpisodesForDrama(drama.id) : []), [drama]);
+  const similar = useMemo(() => (drama ? getSimilarDramas(drama.id) : []), [drama]);
+  const inFavorites = drama ? favorites.includes(drama.id) : false;
+  const inWatchlist = drama ? watchlist.includes(drama.id) : false;
+  const continueItem = getContinueWatching().find((c) => c.dramaId === drama?.id);
+
+  if (!drama) {
+    return (
+      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <Text variant="h3">Drama not found</Text>
+        <Button title="Go back" variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.md }} />
+      </SafeAreaView>
+    );
+  }
+
+  const play = (episodeNumber?: number) =>
+    router.push({
+      pathname: '/player',
+      params: { dramaId: drama.id, episodeNumber: String(episodeNumber ?? continueItem?.episode.number ?? 1) },
+    });
+
+  const share = () =>
+    Share.share({ title: drama.title, message: `Watching "${drama.title}" on Filmx. ${drama.tagline ?? ''}` });
+
+  return (
+    <View style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Cinematic hero */}
+        <View style={[styles.hero, { height: SCREEN_HEIGHT * 0.65 }]}>
+          <Image source={{ uri: drama.portraitUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.9)', '#000']}
+            locations={[0, 0.35, 0.82, 1]}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <SafeAreaView edges={['top']} style={styles.topBar}>
+            <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+              <Ionicons name="chevron-back" size={22} color={colors.text} />
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
+                <Ionicons name="share-social-outline" size={20} color={colors.text} />
+              </Pressable>
+            </View>
+          </SafeAreaView>
+
+          <View style={styles.heroBottom}>
+            <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md }}>
+              {drama.isExclusive ? <Badge tone="new" label="Filmx Original" /> : null}
+              {drama.isNew ? <Badge tone="default" label="New" /> : null}
+              {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
+              {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
+            </View>
+            <Text variant="display" style={styles.title}>{drama.title}</Text>
+            {drama.tagline ? <Text variant="body" muted style={{ marginTop: 4 }}>{drama.tagline}</Text> : null}
+            <View style={styles.metaRow}>
+              <Ionicons name="star" size={12} color={colors.gold} />
+              <Text variant="small" style={{ fontWeight: '700', marginLeft: 4 }}>{drama.rating.toFixed(1)}</Text>
+              <View style={styles.dot} />
+              <Text variant="small" muted>{new Date(drama.releasedAt).getFullYear()}</Text>
+              <View style={styles.dot} />
+              <Text variant="small" muted>{drama.episodeCount} eps</Text>
+              <View style={styles.dot} />
+              <Text variant="small" muted>{drama.totalDurationMin}m</Text>
+              <View style={styles.dot} />
+              <Text variant="small" muted>{drama.language}</Text>
+            </View>
+
+            <View style={styles.actionsRow}>
+              <Button
+                title={continueItem ? 'Continue' : 'Play Now'}
+                icon="play"
+                size="md"
+                onPress={() => play()}
+                style={{ flex: 1 }}
+              />
+              <Pressable onPress={() => toggleFavorite(drama.id)} style={styles.actionBtn}>
+                <Ionicons name={inFavorites ? 'heart' : 'heart-outline'} size={20} color={inFavorites ? colors.brand : colors.text} />
+                <Text variant="small" style={{ marginTop: 2, color: inFavorites ? colors.brand : colors.text }}>
+                  {inFavorites ? 'Favorite' : 'Favorite'}
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => toggleWatchlist(drama.id)} style={styles.actionBtn}>
+                <Ionicons name={inWatchlist ? 'checkmark-circle' : 'add'} size={20} color={colors.text} />
+                <Text variant="small" style={{ marginTop: 2 }}>{inWatchlist ? 'In List' : 'My List'}</Text>
+              </Pressable>
+              <Pressable onPress={share} style={styles.actionBtn}>
+                <Ionicons name="share-social-outline" size={20} color={colors.text} />
+                <Text variant="small" style={{ marginTop: 2 }}>Share</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {/* Synopsis */}
+        <View style={styles.block}>
+          <Text variant="body">{drama.synopsis}</Text>
+          <View style={styles.genreRow}>
+            {drama.genres.map((g) => (
+              <View key={g} style={styles.genreTag}>
+                <Text variant="small" muted>{g}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Section tabs */}
+        <View style={styles.tabsRow}>
+          <Chip label={`Episodes (${episodes.length})`} active={episodeTab === 'episodes'} onPress={() => setEpisodeTab('episodes')} />
+          <Chip label={`Cast (${drama.cast.length})`} active={episodeTab === 'cast'} onPress={() => setEpisodeTab('cast')} />
+          <Chip label="Details" active={episodeTab === 'more'} onPress={() => setEpisodeTab('more')} />
+        </View>
+
+        {episodeTab === 'episodes' ? (
+          <View style={{ paddingHorizontal: spacing.lg }}>
+            {episodes.slice(0, 20).map((ep) => (
+              <EpisodeRow
+                key={ep.id}
+                episode={ep}
+                isUnlocked={ep.access === 'free' || unlockedEpisodes.includes(ep.id)}
+                isPlaying={continueItem?.episodeId === ep.id}
+                onPress={() => play(ep.number)}
+              />
+            ))}
+            {episodes.length > 20 ? (
+              <Button
+                title={`Show all ${episodes.length} episodes`}
+                variant="outline"
+                onPress={() => play(1)}
+                fullWidth
+                style={{ marginTop: spacing.md }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {episodeTab === 'cast' ? (
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+            {drama.cast.map((c) => (
+              <View key={c.id} style={styles.castRow}>
+                <Image source={{ uri: c.avatarUrl }} style={styles.castAvatar} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyBold">{c.name}</Text>
+                  <Text variant="small" muted>as {c.role}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {episodeTab === 'more' ? (
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+            <DetailRow label="Release date" value={new Date(drama.releasedAt).toLocaleDateString()} />
+            <DetailRow label="Country" value={drama.countryOfOrigin ?? 'Unknown'} />
+            <DetailRow label="Language" value={drama.language} />
+            <DetailRow label="Total episodes" value={String(drama.episodeCount)} />
+            <DetailRow label="Total runtime" value={`${Math.round(drama.totalDurationMin / 60)}h ${drama.totalDurationMin % 60}m`} />
+            <DetailRow label="Rating" value={`${drama.rating.toFixed(1)} / 10`} />
+            <DetailRow label="Popularity" value={`${drama.popularity}%`} />
+            <DetailRow label="Status" value={drama.isCompleted ? 'Completed' : 'Ongoing'} />
+          </View>
+        ) : null}
+
+        <View style={{ marginTop: spacing.xxl }}>
+          <SectionHeader title="More like this" />
+          <Carousel
+            data={similar}
+            keyExtractor={(d) => d.id}
+            renderItem={(d) => <DramaCard drama={d} />}
+          />
+        </View>
+
+        <View style={{ height: 120 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.detailRow}>
+      <Text variant="caption" muted>{label}</Text>
+      <Text variant="bodyBold">{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  hero: {
+    width: '100%',
+    position: 'relative',
+  },
+  topBar: {
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.sm,
+  },
+  iconBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  heroBottom: {
+    position: 'absolute',
+    left: 0, right: 0, bottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  title: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
+  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.textDim, marginHorizontal: 8 },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  actionBtn: {
+    width: 64,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  block: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  genreRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.md,
+  },
+  genreTag: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    gap: spacing.xs,
+  },
+  castRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  castAvatar: {
+    width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+});

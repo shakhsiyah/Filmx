@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Filmx",
+    "slug": "filmx",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "filmx",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.filmx.app"
+    },
+    "android": {
+      "package": "com.filmx.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "react-native-video",
+        {
+          "enableBackgroundAudio": false,
+          "enableCaching": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "resizeMode": "cover"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

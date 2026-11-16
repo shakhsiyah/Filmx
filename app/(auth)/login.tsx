@@ -1,0 +1,105 @@
+import React, { useState } from 'react';
+import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native';
+import { router, Link } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Screen } from '@/components/ui/Screen';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
+import { TextField } from '@/components/ui/TextField';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { useAppStore } from '@/store/useAppStore';
+
+export default function LoginScreen() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const login = useAppStore((s) => s.login);
+
+  const submit = () => {
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      login();
+      router.replace('/(tabs)/home');
+    }, 400);
+  };
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.xxxl }}>
+          <View style={styles.hero}>
+            <Text variant="title" style={{ color: colors.brand, letterSpacing: 4 }}>FILMX</Text>
+            <Text variant="h1" style={{ marginTop: spacing.xxl, marginBottom: spacing.sm }}>Welcome back</Text>
+            <Text variant="body" muted>Sign in to continue watching your dramas.</Text>
+          </View>
+
+          <View style={{ marginTop: spacing.xxxl }}>
+            <TextField
+              label="Email"
+              leftIcon="mail-outline"
+              placeholder="you@filmx.app"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <TextField
+              label="Password"
+              leftIcon="lock-closed-outline"
+              placeholder="••••••••"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              passwordToggle
+            />
+            <Link href="/(auth)/password-reset" asChild>
+              <Pressable hitSlop={6} style={{ alignSelf: 'flex-end', marginTop: -spacing.xs }}>
+                <Text variant="caption" style={{ color: colors.brand, fontWeight: '600' }}>Forgot password?</Text>
+              </Pressable>
+            </Link>
+
+            <Button title="Sign in" onPress={submit} loading={loading} fullWidth size="lg" style={{ marginTop: spacing.xl }} />
+
+            <View style={styles.dividerRow}>
+              <View style={styles.divider} />
+              <Text variant="caption" muted style={{ marginHorizontal: spacing.md }}>or continue with</Text>
+              <View style={styles.divider} />
+            </View>
+
+            <View style={styles.socialRow}>
+              {(['logo-apple', 'logo-google', 'logo-facebook'] as const).map((icon) => (
+                <Pressable key={icon} style={styles.socialBtn} onPress={submit}>
+                  <Ionicons name={icon} size={22} color={colors.text} />
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.footer}>
+              <Text variant="caption" muted>Don't have an account?</Text>
+              <Link href="/(auth)/register" asChild>
+                <Pressable hitSlop={6}>
+                  <Text variant="caption" style={{ color: colors.brand, fontWeight: '700', marginLeft: 6 }}>Create one</Text>
+                </Pressable>
+              </Link>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { alignItems: 'flex-start' },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xl },
+  divider: { flex: 1, height: 1, backgroundColor: colors.border },
+  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
+  socialBtn: {
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxxl },
+});

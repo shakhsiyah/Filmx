@@ -1,0 +1,180 @@
+export type Genre =
+  | 'Romance'
+  | 'Billionaire'
+  | 'CEO'
+  | 'Revenge'
+  | 'Werewolf'
+  | 'Fantasy'
+  | 'Thriller'
+  | 'Family'
+  | 'Historical'
+  | 'Comedy'
+  | 'Action'
+  | 'Mystery';
+
+export type Language = 'English' | 'Spanish' | 'Portuguese' | 'French' | 'German' | 'Indonesian';
+
+export type EpisodeAccess = 'free' | 'unlocked' | 'coin' | 'vip';
+
+// expo-video accepts either a remote URL string or a require()'d local asset
+// (which resolves to a number — the Metro asset id).
+export type VideoSourceLike = string | number;
+
+export type Episode = {
+  id: string;
+  dramaId: string;
+  number: number;
+  title: string;
+  synopsis: string;
+  durationSec: number;
+  thumbnailUrl: string;
+  videoUrl: VideoSourceLike;
+  posterUrl: string;
+  access: EpisodeAccess;
+  coinPrice?: number;
+  releasedAt: string;
+};
+
+export type CastMember = {
+  id: string;
+  name: string;
+  role: string;
+  avatarUrl: string;
+};
+
+export type Drama = {
+  id: string;
+  title: string;
+  synopsis: string;
+  tagline?: string;
+  genres: Genre[];
+  language: Language;
+  countryOfOrigin?: string;
+  releasedAt: string; // ISO date
+  episodeCount: number;
+  totalDurationMin: number;
+  rating: number; // 0 - 10
+  popularity: number; // 0 - 100
+  trending?: boolean;
+  isExclusive?: boolean;
+  isCompleted?: boolean;
+  isNew?: boolean;
+  topTenRank?: number;
+  posterUrl: string;
+  portraitUrl: string;
+  backdropUrl: string;
+  trailerUrl?: string;
+  cast: CastMember[];
+};
+
+export type ContinueWatchingItem = {
+  dramaId: string;
+  episodeId: string;
+  progress: number; // 0 - 1
+  updatedAt: string;
+};
+
+export type WatchHistoryItem = {
+  dramaId: string;
+  episodeId: string;
+  watchedAt: string;
+  completed: boolean;
+};
+
+export type CoinTransaction = {
+  id: string;
+  type: 'purchase' | 'spend' | 'reward' | 'refund';
+  amount: number;
+  label: string;
+  timestamp: string;
+};
+
+export type CoinPackage = {
+  id: string;
+  coins: number;
+  bonus: number;
+  price: string;
+  pricePerCoin?: string;
+  highlight?: string;
+  popular?: boolean;
+  bestValue?: boolean;
+};
+
+export type VipPlan = {
+  id: string;
+  cadence: 'weekly' | 'monthly' | 'annual';
+  title: string;
+  price: string;
+  priceSuffix: string;
+  perks: string[];
+  featured?: boolean;
+  savings?: string;
+};
+
+export type RewardTask = {
+  id: string;
+  title: string;
+  description: string;
+  reward: number;
+  icon: string;
+  progress?: number;
+  total?: number;
+  completed?: boolean;
+  cta?: string;
+};
+
+export type DailyCheckInDay = {
+  day: number;
+  reward: number;
+  claimed: boolean;
+  isToday: boolean;
+};
+
+export type Achievement = {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  progress: number;
+  total: number;
+  reward: number;
+  unlocked?: boolean;
+};
+
+export type RewardHistoryEntry = {
+  id: string;
+  label: string;
+  amount: number;
+  timestamp: string;
+  source: 'daily' | 'ads' | 'task' | 'referral' | 'achievement' | 'promo';
+};
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string;
+  memberSince: string;
+  coins: number;
+  vipStatus: 'none' | 'active';
+  vipExpiry?: string;
+  streakDays: number;
+  totalDramasWatched: number;
+  totalEpisodesWatched: number;
+};
+
+export type Notification = {
+  id: string;
+  title: string;
+  body: string;
+  timestamp: string;
+  read: boolean;
+  type: 'new_episode' | 'promo' | 'reward' | 'system' | 'social';
+  posterUrl?: string;
+};
+
+export type SearchSuggestion = {
+  id: string;
+  label: string;
+  type: 'trending' | 'popular' | 'recent';
+};

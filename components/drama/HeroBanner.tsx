@@ -1,0 +1,112 @@
+import React from 'react';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { theme } from '@/theme';
+import { Drama } from '@/data/types';
+
+type Props = {
+  drama: Drama;
+};
+
+export function HeroBanner({ drama }: Props) {
+  const openDetails = () => router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
+  const play = () => router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: '1' } });
+
+  return (
+    <View style={[styles.wrap, { height: theme.layout.heroHeight }]}>
+      <Image source={{ uri: drama.portraitUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+
+      <LinearGradient
+        colors={['rgba(0,0,0,0.25)', 'transparent', 'rgba(0,0,0,0.75)', '#000']}
+        locations={[0, 0.35, 0.78, 1]}
+        style={StyleSheet.absoluteFillObject}
+      />
+
+      <View style={styles.content}>
+        <View style={styles.badgeRow}>
+          {drama.isExclusive ? <Badge tone="new" label="Filmx Original" /> : null}
+          {drama.isNew ? <Badge tone="default" label="New" /> : null}
+          {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
+        </View>
+
+        <Text variant="display" style={styles.title}>
+          {drama.title}
+        </Text>
+
+        {drama.tagline ? (
+          <Text variant="body" style={styles.tagline}>
+            {drama.tagline}
+          </Text>
+        ) : null}
+
+        <View style={styles.metaRow}>
+          <Text variant="caption" muted>
+            {drama.genres.slice(0, 3).join(' · ')}
+          </Text>
+          <View style={styles.dot} />
+          <Text variant="caption" muted>
+            {drama.episodeCount} episodes
+          </Text>
+        </View>
+
+        <View style={styles.buttonRow}>
+          <Button title="Play" icon="play" variant="primary" size="md" onPress={play} style={{ flex: 1, marginRight: spacing.sm }} />
+          <Button title="More Info" icon="information-circle-outline" variant="secondary" size="md" onPress={openDetails} style={{ flex: 1 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    width: '100%',
+    position: 'relative',
+    backgroundColor: colors.bg,
+  },
+  content: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: spacing.xxl,
+    paddingHorizontal: spacing.xl,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  title: {
+    marginBottom: spacing.sm,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 8,
+  },
+  tagline: {
+    color: colors.textMuted,
+    marginBottom: spacing.md,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  dot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.textDim,
+    marginHorizontal: 6,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+});

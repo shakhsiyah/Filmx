@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { colors } from '@/theme/colors';
+import { radius, spacing } from '@/theme/spacing';
+import { Drama, Episode } from '@/data/types';
+import { router } from 'expo-router';
+
+type Props = {
+  drama: Drama;
+  episode: Episode;
+  isActive: boolean;
+  isUnlocked: boolean;
+  width: number;
+  height: number;
+  progress: number;
+  paused: boolean;
+  onRequestUnlock: () => void;
+  onTogglePlay: () => void;
+};
+
+/**
+ * Per-episode UI overlay rendered inside the vertical pager FlatList.
+ * This component does NOT host the <Video> itself — that lives at the root
+ * of PlayerScreen so iOS can give AVPlayerLayer a stable backing view.
+ */
+export function PlayerOverlay({
+  drama,
+  episode,
+  isActive,
+  isUnlocked,
+  width,
+  height,
+  progress,
+  paused,
+  onRequestUnlock,
+  onTogglePlay,
+}: Props) {
+  const [liked, setLiked] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <View style={[styles.wrap, { width, height }]} pointerEvents="box-none">
+      {/* Top & bottom gradients */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0.6)', 'transparent']}
+        style={styles.topGradient}
+        pointerEvents="none"
+      />
+      <LinearGradient
+        colors={['transparent', 'rgba(0,0,0,0.85)']}
+        style={styles.bottomGradient}
+        pointerEvents="none"
+      />
+
+      {/* Tap-to-pause surface */}
+      {isUnlocked && isActive ? (
+        <Pressable onPress={onTogglePlay} style={styles.tapSurface}>
+          {paused ? (
+            <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.pauseIcon}>
+              <Ionicons name="play" size={48} color={colors.text} />
+            </Animated.View>
+          ) : null}
+        </Pressable>
+      ) : null}
+
+      {/* Locked prompt */}
+      {!isUnlocked ? (
+        <View style={styles.lockedState}>
+          <View style={styles.lockIconWrap}>
+            <Ionicons
+              name={episode.access === 'vip' ? 'star' : 'lock-closed'}
+              size={34}
+              color={colors.text}
+            />
+          </View>
+          <Text variant="h2" align="center">
+            {episode.access === 'vip' ? 'VIP episode' : 'Unlock this episode'}
+          </Text>
+          <Text variant="body" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.xxl }}>
+            {episode.access === 'vip'
+              ? 'Go VIP to stream every episode of every drama, ad-free.'
+              : `Spend ${episode.coinPrice} coins to unlock Ep ${episode.number} and keep watching.`}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl }}>
+            <Button
+              title={episode.access === 'vip' ? 'Get VIP' : `Unlock · ${episode.coinPrice}`}
+              icon={episode.access === 'vip' ? 'star' : 'lock-open-outline'}
+              variant={episode.access === 'vip' ? 'gold' : 'primary'}
+              size="md"
+              onPress={onRequestUnlock}
+            />
+            <Button title="Back" variant="outline" size="md" onPress={() => router.back()} />
+          </View>
+        </View>
+      ) : null}
+
+      {/* Right-side action rail */}
+      <View style={styles.rail}>
+        <RailButton icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
+        <RailButton icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
+        <RailButton icon="chatbubble-outline" label="3.2K" />
+        <RailButton icon="share-social-outline" label="Share" />
+        <RailButton icon="list" label="Episodes" />
+      </View>
+
+      {/* Bottom info block */}
+      <View style={styles.bottomInfo} pointerEvents="box-none">
+        <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm }}>
+          <Badge tone="default" label={`Ep ${episode.number}`} />
+          {isUnlocked && isActive ? <Badge tone="free" label="Playing" /> : null}
+          {drama.isExclusive ? <Badge tone="new" label="Original" /> : null}
+        </View>
+        <Text variant="h3" numberOfLines={1}>{drama.title}</Text>
+        <Text variant="caption" muted numberOfLines={2} style={{ marginTop: 4 }}>
+          {episode.title.replace(`Ep ${episode.number} · `, '')}
+        </Text>
+        <ProgressBar progress={isActive ? progress : 0} height={2} style={{ marginTop: spacing.md }} />
+      </View>
+    </View>
+  );
+}
+
+function RailButton({
+  icon,
+  label,
+  onPress,
+  active,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress?: () => void;
+  active?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.railBtn}>
+      <View style={[styles.railIcon, active && { backgroundColor: 'rgba(229,9,20,0.25)' }]}>
+        <Ionicons name={icon} size={22} color={active ? colors.brand : colors.text} />
+      </View>
+      <Text variant="small" style={{ fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'relative' },
+  topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
+  bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
+  tapSurface: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  pauseIcon: {
+    width: 88, height: 88, borderRadius: 44,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  lockedState: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  lockIconWrap: {
+    width: 80, height: 80, borderRadius: 40,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1, borderColor: colors.borderStrong,
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  rail: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: 220,
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  railBtn: { alignItems: 'center', gap: 4 },
+  railIcon: {
+    width: 48, height: 48, borderRadius: 24,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  bottomInfo: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.huge * 1.4,
+    bottom: 0,
+    paddingBottom: spacing.lg,
+  },
+});
