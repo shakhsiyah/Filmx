@@ -83,15 +83,44 @@ export const listDramas = async (opts: { featured?: boolean; limit?: number } = 
   const where: Record<string, any> = { ...PUBLISHED };
   if (opts.featured) where.featured = { equals: true };
   const res = await payload.find<PayloadDrama>('dramas', { where, depth: 2, limit: opts.limit ?? 50 });
-  return res.docs.map(payloadDramaToDrama);
+  const dramas = res.docs.map(payloadDramaToDrama);
+  await hydrateEpisodeCounts(dramas);
+  return dramas;
 };
 
 export const getDrama = async (id: string): Promise<Drama | null> => {
   try {
     const d = await payload.findById<PayloadDrama>('dramas', id, 2);
-    return payloadDramaToDrama(d);
+    const drama = payloadDramaToDrama(d);
+    await hydrateEpisodeCounts([drama]);
+    return drama;
   } catch {
     return null;
+  }
+};
+
+// Fetches published episode counts for a batch of dramas in a single request
+// and backfills drama.episodeCount in place. Relies on depth=0 so the `drama`
+// field on each episode comes back as the id string rather than a nested doc.
+const hydrateEpisodeCounts = async (dramas: Drama[]): Promise<void> => {
+  if (dramas.length === 0) return;
+  try {
+    const res = await payload.find<PayloadEpisode>('episodes', {
+      where: {
+        ...PUBLISHED,
+        drama: { in: dramas.map((d) => d.id).join(',') },
+      },
+      depth: 0,
+      limit: 500,
+    });
+    const counts = new Map<string, number>();
+    for (const e of res.docs) {
+      const id = typeof e.drama === 'string' ? e.drama : e.drama?.id;
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    for (const d of dramas) d.episodeCount = counts.get(d.id) ?? 0;
+  } catch {
+    // Leave counts at 0 if the count query fails — caller handles that case.
   }
 };
 

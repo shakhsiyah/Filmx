@@ -69,7 +69,9 @@ serve(async (req) => {
 
   if (req.method === 'POST' && path === 'callback') {
     // --- Encoder → us ---
-    if (ENCODER_WEBHOOK_SECRET && req.headers.get('x-encoder-secret') !== ENCODER_WEBHOOK_SECRET) {
+    // Fail closed: without the shared secret an attacker could POST a
+    // completion callback and swap the HLS master key written back to Payload.
+    if (!ENCODER_WEBHOOK_SECRET || req.headers.get('x-encoder-secret') !== ENCODER_WEBHOOK_SECRET) {
       return new Response('forbidden', { status: 403 });
     }
     let body: CallbackBody;

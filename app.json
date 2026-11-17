@@ -28,6 +28,12 @@
       "expo-router",
       "expo-font",
       [
+        "expo-notifications",
+        {
+          "color": "#E50914"
+        }
+      ],
+      [
         "react-native-video",
         {
           "enableBackgroundAudio": false,

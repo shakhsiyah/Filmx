@@ -30,6 +30,15 @@ const GOOGLE_SERVICE_ACCOUNT_JSON = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
 serve(async (req) => {
   if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
 
+  // SAFETY: verifyReceipt() below is a STUB that returns success for any input.
+  // Deploying it as-is would let any authenticated user grant themselves
+  // unlimited coins. The function refuses to run until an operator has
+  // explicitly opted in by setting IAP_VERIFICATION_ENABLED=true AND
+  // implemented the real Apple/Google verification in verifyReceipt().
+  if (Deno.env.get('IAP_VERIFICATION_ENABLED') !== 'true') {
+    return json({ error: 'not_implemented', detail: 'IAP verification not yet wired. Set IAP_VERIFICATION_ENABLED=true and implement verifyReceipt().' }, 503);
+  }
+
   // Auth: this function requires a signed-in user.
   const authHeader = req.headers.get('Authorization') ?? '';
   const userSupabase = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {

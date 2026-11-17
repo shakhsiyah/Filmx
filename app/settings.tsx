@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import * as account from '@/services/account';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -114,7 +115,22 @@ export default function SettingsScreen() {
                 'This is permanent. All your data, purchases, and progress will be erased.',
                 [
                   { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete', style: 'destructive' },
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        await account.deleteAccount();
+                        useAppStore.getState().logout();
+                        router.replace('/(auth)/onboarding');
+                      } catch (e) {
+                        Alert.alert(
+                          'Could not delete account',
+                          e instanceof Error ? e.message : 'Try again later or contact support.',
+                        );
+                      }
+                    },
+                  },
                 ]
               )
             }

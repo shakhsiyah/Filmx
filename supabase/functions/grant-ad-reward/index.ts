@@ -69,8 +69,7 @@ serve(async (req) => {
   }
 
   if (body.unit === 'episode_unlock' && body.episodeId) {
-    // Fetch episode to find drama id (optional — we store both on episode_unlocks).
-    // Simpler: look up any existing unlock to avoid duplicates.
+    // Idempotent: don't double-unlock the same episode.
     const { data: existing } = await admin
       .from('episode_unlocks')
       .select('id')
@@ -79,9 +78,26 @@ serve(async (req) => {
       .maybeSingle();
     if (existing) return json({ granted: true, episodeUnlockedId: body.episodeId });
 
+    // Fetch the episode from Payload so we store the REAL drama_id and only
+    // unlock episodes that are published + coin-locked (free episodes don't
+    // need unlocks; VIP episodes shouldn't be grantable via ads).
+    const payloadUrl = Deno.env.get('PAYLOAD_API_URL');
+    if (!payloadUrl) return json({ granted: false, reason: 'not_eligible' });
+
+    const epRes = await fetch(
+      `${payloadUrl}/api/episodes/${encodeURIComponent(body.episodeId)}?depth=0`,
+    );
+    if (!epRes.ok) return json({ granted: false, reason: 'not_eligible' });
+    const ep = await epRes.json();
+    if (ep.status !== 'published' || ep.access !== 'coins') {
+      return json({ granted: false, reason: 'not_eligible' });
+    }
+    const dramaId = typeof ep.drama === 'string' ? ep.drama : ep.drama?.id;
+    if (!dramaId) return json({ granted: false, reason: 'not_eligible' });
+
     const { error } = await admin.from('episode_unlocks').insert({
       user_id: user.id,
-      drama_id: 'via-ad', // caller may pass this; for now mark it
+      drama_id: dramaId,
       episode_id: body.episodeId,
       source: 'promo',
       coins_spent: 0,

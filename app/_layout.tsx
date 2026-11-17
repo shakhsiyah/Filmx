@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import * as SystemUI from 'expo-system-ui';
 import { colors } from '@/theme/colors';
 import { onAuthStateChange, getSession } from '@/services/auth';
 import { configurePurchases, logOutPurchases } from '@/services/purchases';
+import { registerForPushNotifications, onNotificationTapped, unregisterPushNotifications } from '@/services/pushNotifications';
 import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMock } from '@/lib/env';
 
@@ -30,6 +31,7 @@ export default function RootLayout() {
       if (!shouldUseMock()) {
         hydrate(s.userId);
         configurePurchases(s.userId);
+        registerForPushNotifications();
       }
     });
 
@@ -39,12 +41,27 @@ export default function RootLayout() {
         if (!shouldUseMock()) {
           hydrate(session.userId);
           configurePurchases(session.userId);
+          registerForPushNotifications();
         }
       } else if (!shouldUseMock()) {
-        // Real sign-out — flip local auth flag and clear RC user mapping.
         setAuthed({ authed: false });
         logOutPurchases();
+        unregisterPushNotifications();
       }
+    });
+    return unsub;
+  }, []);
+
+  // Handle notification taps — deep-link based on payload.
+  useEffect(() => {
+    const unsub = onNotificationTapped((data) => {
+      const kind = String(data.kind ?? '');
+      const target = data.target ? String(data.target) : undefined;
+      if (kind === 'drama' && target) router.push({ pathname: '/drama/[id]', params: { id: target } });
+      else if (kind === 'episode' && target) router.push({ pathname: '/player', params: { dramaId: target } });
+      else if (kind === 'vip') router.push('/vip');
+      else if (kind === 'coins') router.push('/coin-store');
+      else if (kind === 'url' && target) router.push(target as any);
     });
     return unsub;
   }, []);
