@@ -1,0 +1,182 @@
+// Supabase Edge Function: sign-episode-url
+//
+// Verifies the caller is entitled to watch a specific episode and returns a
+// short-lived signed URL to the HLS master playlist on Cloudflare R2.
+//
+// Entitlement rules (in order):
+//   1. User must be authenticated.
+//   2. Episode must exist and be published.
+//   3. One of the following must hold:
+//      a. Episode.access = 'free'
+//      b. Episode.access = 'vip' AND profile.is_vip = true (and not expired)
+//      c. Episode.access = 'coins' AND an episode_unlocks row exists for the user
+//
+// Returns 403 for any failure. Never leaks which specific rule failed.
+//
+// Deploy:  supabase functions deploy sign-episode-url
+// Invoke:  POST /functions/v1/sign-episode-url  { episodeId: string }
+//          with the user's JWT in Authorization
+
+// deno-lint-ignore-file no-explicit-any
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL')!; // https://cms.filmx.example
+
+const R2_ACCOUNT_ID = Deno.env.get('R2_ACCOUNT_ID')!;
+const R2_ACCESS_KEY_ID = Deno.env.get('R2_ACCESS_KEY_ID')!;
+const R2_SECRET_ACCESS_KEY = Deno.env.get('R2_SECRET_ACCESS_KEY')!;
+const R2_BUCKET = Deno.env.get('R2_BUCKET')!;
+
+// 5-minute signed URLs are enough for an HLS session to start; the player
+// then streams segments which are signed individually (or served over a
+// signed cookie, depending on your CDN setup).
+const URL_TTL_SECONDS = 300;
+
+type SignRequest = { episodeId: string };
+
+serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  const cors = corsHeaders(req);
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+
+  // ---- 1. Authenticate user via JWT --------------------------------
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const userSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userRes } = await userSupabase.auth.getUser();
+  const user = userRes?.user;
+  if (!user) return json({ error: 'unauthorized' }, 401, cors);
+
+  // ---- 2. Parse + validate input -----------------------------------
+  let body: SignRequest;
+  try { body = await req.json(); } catch { return json({ error: 'invalid_body' }, 400, cors); }
+  if (!body?.episodeId || typeof body.episodeId !== 'string') {
+    return json({ error: 'invalid_episodeId' }, 400, cors);
+  }
+
+  // ---- 3. Fetch episode metadata from Payload ----------------------
+  const ep = await fetchEpisode(body.episodeId);
+  if (!ep || ep.status !== 'published') return json({ error: 'forbidden' }, 403, cors);
+
+  // ---- 4. Entitlement check ----------------------------------------
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+  const entitled = await isEntitled(admin, user.id, ep);
+  if (!entitled) return json({ error: 'forbidden' }, 403, cors);
+
+  // ---- 5. Sign the R2 object URL -----------------------------------
+  // Convention: HLS master at `dramas/{dramaId}/episodes/{episodeId}/hls/master.m3u8`.
+  // Fallback: raw MP4 at `media/{videoId}` if the episode hasn't been HLS-packaged yet.
+  const dramaId = typeof ep.drama === 'string' ? ep.drama : ep.drama?.id;
+  const videoId = typeof ep.video === 'string' ? ep.video : ep.video?.id;
+  const objectKey =
+    ep.hlsMasterKey ??
+    `dramas/${dramaId}/episodes/${ep.id}/hls/master.m3u8`;
+
+  const signedUrl = await signR2GetUrl(objectKey, URL_TTL_SECONDS);
+
+  return json(
+    {
+      url: signedUrl,
+      expiresInSeconds: URL_TTL_SECONDS,
+      format: objectKey.endsWith('.m3u8') ? 'hls' : 'mp4',
+      episodeId: ep.id,
+      fallbackMp4: videoId ? await signR2GetUrl(`media/${videoId}`, URL_TTL_SECONDS) : null,
+    },
+    200,
+    cors,
+  );
+});
+
+// --- Helpers --------------------------------------------------------
+
+type PayloadEpisode = {
+  id: string;
+  status: string;
+  access: 'free' | 'coins' | 'vip';
+  drama: string | { id: string };
+  video?: string | { id: string };
+  hlsMasterKey?: string; // populated by the processing pipeline once HLS is ready
+};
+
+async function fetchEpisode(episodeId: string): Promise<PayloadEpisode | null> {
+  const res = await fetch(`${PAYLOAD_API_URL}/api/episodes/${encodeURIComponent(episodeId)}?depth=0`);
+  if (!res.ok) return null;
+  return (await res.json()) as PayloadEpisode;
+}
+
+async function isEntitled(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  ep: PayloadEpisode,
+): Promise<boolean> {
+  if (ep.access === 'free') return true;
+
+  if (ep.access === 'vip') {
+    const { data } = await admin
+      .from('profiles')
+      .select('is_vip, vip_expires_at')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!data?.is_vip) return false;
+    if (data.vip_expires_at && new Date(data.vip_expires_at) < new Date()) return false;
+    return true;
+  }
+
+  if (ep.access === 'coins') {
+    const { data } = await admin
+      .from('episode_unlocks')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('episode_id', ep.id)
+      .maybeSingle();
+    if (data) return true;
+    // VIPs can watch coin-locked episodes too.
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('is_vip, vip_expires_at')
+      .eq('id', userId)
+      .maybeSingle();
+    if (profile?.is_vip && (!profile.vip_expires_at || new Date(profile.vip_expires_at) > new Date())) {
+      return true;
+    }
+    return false;
+  }
+
+  return false;
+}
+
+// R2 is S3-compatible. aws4fetch does SigV4 pre-signing in Deno.
+async function signR2GetUrl(objectKey: string, ttlSeconds: number): Promise<string> {
+  const client = new AwsClient({
+    accessKeyId: R2_ACCESS_KEY_ID,
+    secretAccessKey: R2_SECRET_ACCESS_KEY,
+    service: 's3',
+    region: 'auto',
+  });
+  const endpoint = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${objectKey}`;
+  const url = new URL(endpoint);
+  url.searchParams.set('X-Amz-Expires', String(ttlSeconds));
+  const signed = await client.sign(new Request(url.toString(), { method: 'GET' }), {
+    aws: { signQuery: true },
+  });
+  return signed.url;
+}
+
+const corsHeaders = (req: Request) => ({
+  'Access-Control-Allow-Origin': req.headers.get('Origin') ?? '*',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+});
+
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...extra },
+  });

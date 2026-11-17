@@ -26,6 +26,9 @@ import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
+import * as streaming from '@/services/streaming';
+import * as analytics from '@/services/analytics';
+import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -47,6 +50,10 @@ export default function PlayerScreen() {
   const currentTimeRef = useRef(0);        // seconds, updated by onProgress
   const lastFlushedTimeRef = useRef(0);    // last currentTime we pushed to Supabase
   const endedRef = useRef(false);
+  const sessionIdRef = useRef(analytics.createPlaybackSessionId());
+
+  // Flush analytics on unmount so we don't drop the last batch.
+  useEffect(() => () => { analytics.flushAnalytics(); }, []);
 
   // Fetch drama + episodes from services on mount / dramaId change.
   useEffect(() => {
@@ -86,16 +93,55 @@ export default function PlayerScreen() {
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [firstFrameDrawn, setFirstFrameDrawn] = useState(false);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const [resumeSeconds, setResumeSeconds] = useState(0);
 
-  // Rewind and clear flags when the active episode changes.
+  // Fetch signed URL + resume position when the active episode changes.
+  // Also preload the next episode's URL so swipe-up is instant.
   useEffect(() => {
+    const ep = episodes?.[activeIndex];
+    if (!ep) return;
+    let cancelled = false;
+
+    setSignedUrl(null);
+    setResumeSeconds(0);
     setProgress(0);
     setFirstFrameDrawn(false);
     endedRef.current = false;
     currentTimeRef.current = 0;
     lastFlushedTimeRef.current = 0;
-    videoRef.current?.seek(0);
-  }, [activeIndex]);
+
+    (async () => {
+      // 1. Signed URL (checks entitlement server-side).
+      try {
+        const cached = streaming.getCachedEpisodeUrl(ep.id);
+        const signed = cached ?? await streaming.getSignedEpisodeUrl(ep.id);
+        if (!cancelled) setSignedUrl(signed.url);
+      } catch (e) {
+        if (!cancelled && __DEV__) console.warn('sign-url failed', e);
+      }
+
+      // 2. Resume position from watch_history.
+      try {
+        const session = await getSession();
+        if (session && !cancelled) {
+          const rows = await viewing.listWatchHistory(session.userId, 50);
+          const match = rows.find((r) => r.episode_id === ep.id);
+          if (match && !match.completed && match.progress_seconds > 10) {
+            setResumeSeconds(match.progress_seconds);
+          }
+        }
+      } catch {
+        // no-op
+      }
+
+      // 3. Preload the next episode's signed URL in the background.
+      const next = episodes?.[activeIndex + 1];
+      if (next) streaming.prefetchEpisodeUrl(next.id);
+    })();
+
+    return () => { cancelled = true; };
+  }, [activeIndex, episodes]);
 
   // Heartbeat: push watch progress to Supabase every 10s while playing.
   // Also flushes once on unmount / episode change so we don't lose the tail.
@@ -206,7 +252,7 @@ export default function PlayerScreen() {
           <View style={StyleSheet.absoluteFill} collapsable={false}>
             <Video
               ref={videoRef}
-              source={{ uri: activeEpisode.videoUrl as string }}
+              source={{ uri: signedUrl ?? (activeEpisode.videoUrl as string) }}
               style={StyleSheet.absoluteFill}
               resizeMode="cover"
               paused={paused}
@@ -217,6 +263,11 @@ export default function PlayerScreen() {
               playWhenInactive={false}
               onLoad={(d: OnLoadData) => {
                 durationRef.current = d.duration;
+                // Resume from the last-watched position if we have one.
+                if (resumeSeconds > 0 && resumeSeconds < d.duration - 5) {
+                  videoRef.current?.seek(resumeSeconds);
+                  currentTimeRef.current = resumeSeconds;
+                }
               }}
               onProgress={({ currentTime }: OnProgressData) => {
                 currentTimeRef.current = currentTime;
@@ -229,14 +280,64 @@ export default function PlayerScreen() {
                   }
                 }
               }}
-              onReadyForDisplay={() => setFirstFrameDrawn(true)}
+              onReadyForDisplay={() => {
+                setFirstFrameDrawn(true);
+                const ep = episodes?.[activeIndex];
+                if (ep && drama) {
+                  analytics.track({
+                    sessionId: sessionIdRef.current,
+                    dramaId: drama.id,
+                    episodeId: ep.id,
+                    episodeNumber: ep.number,
+                    event: 'playback_started',
+                    durationSeconds: Math.floor(durationRef.current),
+                  });
+                }
+              }}
               onEnd={() => {
+                const ep = episodes?.[activeIndex];
+                if (ep && drama) {
+                  analytics.track({
+                    sessionId: sessionIdRef.current,
+                    dramaId: drama.id,
+                    episodeId: ep.id,
+                    episodeNumber: ep.number,
+                    event: 'playback_completed',
+                    durationSeconds: Math.floor(durationRef.current),
+                  });
+                }
                 if (!endedRef.current) {
                   endedRef.current = true;
                   goToNext();
                 }
               }}
-              onError={() => setFirstFrameDrawn(false)}
+              onError={(err: any) => {
+                setFirstFrameDrawn(false);
+                const ep = episodes?.[activeIndex];
+                if (ep && drama) {
+                  analytics.track({
+                    sessionId: sessionIdRef.current,
+                    dramaId: drama.id,
+                    episodeId: ep.id,
+                    episodeNumber: ep.number,
+                    event: 'playback_errored',
+                    errorCode: err?.error?.code ? String(err.error.code) : 'unknown',
+                    payload: { message: err?.error?.errorString ?? null },
+                  });
+                }
+              }}
+              onBuffer={({ isBuffering }: { isBuffering: boolean }) => {
+                const ep = episodes?.[activeIndex];
+                if (!ep || !drama) return;
+                analytics.track({
+                  sessionId: sessionIdRef.current,
+                  dramaId: drama.id,
+                  episodeId: ep.id,
+                  episodeNumber: ep.number,
+                  event: isBuffering ? 'playback_buffered' : 'playback_resumed_buffer',
+                  positionSeconds: Math.floor(currentTimeRef.current),
+                });
+              }}
               progressUpdateInterval={300}
               ignoreSilentSwitch="ignore"
             />

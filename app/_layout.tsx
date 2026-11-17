@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SystemUI from 'expo-system-ui';
 import { colors } from '@/theme/colors';
 import { onAuthStateChange, getSession } from '@/services/auth';
+import { configurePurchases, logOutPurchases } from '@/services/purchases';
 import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMock } from '@/lib/env';
 
@@ -26,16 +27,23 @@ export default function RootLayout() {
     getSession().then((s) => {
       if (!s) return;
       setAuthed({ authed: true });
-      if (!shouldUseMock()) hydrate(s.userId);
+      if (!shouldUseMock()) {
+        hydrate(s.userId);
+        configurePurchases(s.userId);
+      }
     });
 
     const unsub = onAuthStateChange((session) => {
       if (session) {
         setAuthed({ authed: true });
-        if (!shouldUseMock()) hydrate(session.userId);
+        if (!shouldUseMock()) {
+          hydrate(session.userId);
+          configurePurchases(session.userId);
+        }
       } else if (!shouldUseMock()) {
-        // Real sign-out — flip local auth flag.
+        // Real sign-out — flip local auth flag and clear RC user mapping.
         setAuthed({ authed: false });
+        logOutPurchases();
       }
     });
     return unsub;
