@@ -152,14 +152,14 @@ const styles = StyleSheet.create({
   wrap: { position: 'relative' },
   topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
   bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
-  tapSurface: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   pauseIcon: {
     width: 88, height: 88, borderRadius: 44,
     backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center', justifyContent: 'center',
   },
   lockedState: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,

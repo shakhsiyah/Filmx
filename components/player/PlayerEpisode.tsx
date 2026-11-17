@@ -97,13 +97,13 @@ export function PlayerEpisode({
       {/* Only mount the video when this episode is active — one player at a time. */}
       {isUnlocked && isActive ? (
         <View
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           collapsable={false}
         >
           <Video
             ref={videoRef}
             source={{ uri: episode.videoUrl as string }}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
             resizeMode="cover"
             paused={paused}
             repeat={false}
@@ -137,17 +137,17 @@ export function PlayerEpisode({
         <Animated.View
           entering={FadeIn.duration(80)}
           exiting={FadeOut.duration(260)}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           pointerEvents="none"
         >
           <Image
             source={{ uri: episode.posterUrl }}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={160}
           />
           {!isUnlocked ? (
-            <LinearGradient colors={['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.9)']} style={StyleSheet.absoluteFillObject} />
+            <LinearGradient colors={['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.9)']} style={StyleSheet.absoluteFill} />
           ) : null}
         </Animated.View>
       ) : null}
@@ -264,19 +264,19 @@ const styles = StyleSheet.create({
   wrap: { position: 'relative' },
   topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
   bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
-  tapSurface: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   pauseIcon: {
     width: 88, height: 88, borderRadius: 44,
     backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center', justifyContent: 'center',
   },
   centerState: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   lockedState: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,

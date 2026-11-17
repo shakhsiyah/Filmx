@@ -104,8 +104,8 @@ export default function DiscoverScreen() {
                 onPress={() => setActiveGenre(g)}
                 style={[styles.genreCard, activeGenre === g && styles.genreCardActive]}
               >
-                <Image source={{ uri: posterFor(`genre-${g}`, 320, 200) }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
-                <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFillObject} />
+                <Image source={{ uri: posterFor(`genre-${g}`, 320, 200) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
                 <Text variant="bodyBold" style={{ zIndex: 2, textAlign: 'center' }}>{g}</Text>
               </Pressable>
             ))}

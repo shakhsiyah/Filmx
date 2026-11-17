@@ -72,8 +72,8 @@ export default function OnboardingScreen() {
         renderItem={({ item }) => (
           <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
             <View style={styles.imageWrap}>
-              <Image source={{ uri: item.image }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
-              <LinearGradient colors={['transparent', 'rgba(0,0,0,0.6)', '#000']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFillObject} />
+              <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <LinearGradient colors={['transparent', 'rgba(0,0,0,0.6)', '#000']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
             </View>
             <View style={styles.textBlock}>
               <Text variant="h1" align="center" style={{ marginBottom: spacing.md }}>{item.title}</Text>

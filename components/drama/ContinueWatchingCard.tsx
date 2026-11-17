@@ -24,8 +24,8 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 220 }: 
       style={({ pressed }) => [{ width }, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.imageWrap, { width, height: h }]}>
-        <Image source={{ uri: drama.backdropUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={StyleSheet.absoluteFillObject} />
+        <Image source={{ uri: drama.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={StyleSheet.absoluteFill} />
         <View style={styles.playBadge}>
           <Ionicons name="play" size={18} color="#000" />
         </View>

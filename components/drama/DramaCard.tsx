@@ -49,7 +49,7 @@ export function DramaCard({
   return (
     <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
       <View style={[styles.imageWrapper, { width: w, height: h }]}>
-        <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" transition={160} />
+        <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
         <LinearGradient colors={colors.posterGradient} style={styles.posterOverlay} />
 
         <View style={styles.badgeRow}>
