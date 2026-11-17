@@ -32,7 +32,7 @@ export function Skeleton({ width = '100%', height = 16, rounded = 'sm', style }:
 
   return (
     <View style={[{ width, height, borderRadius: r, overflow: 'hidden' }, style]}>
-      <Animated.View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.surfaceAlt }, animated]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceAlt }, animated]} />
     </View>
   );
 }

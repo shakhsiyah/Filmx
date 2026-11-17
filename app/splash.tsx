@@ -24,7 +24,7 @@ export default function SplashScreen() {
       <LinearGradient
         colors={['#1a0404', '#0A0A0C', '#000']}
         locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
       <Animated.View entering={FadeIn.duration(600)} style={styles.logoWrap}>
         <Text variant="display" style={styles.logoLetter}>

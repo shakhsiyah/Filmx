@@ -121,24 +121,24 @@ export default function PlayerScreen() {
           Lives OUTSIDE the virtualized FlatList so iOS AVPlayerLayer has a
           stable native backing view that doesn't get collapsed/re-parented. */}
       <View
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         collapsable={false}
         pointerEvents="none"
       >
         {/* Poster behind the video — fades when the first frame draws */}
         <Image
           source={{ uri: activeEpisode.posterUrl }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={160}
         />
 
         {activeUnlocked ? (
-          <View style={StyleSheet.absoluteFillObject} collapsable={false}>
+          <View style={StyleSheet.absoluteFill} collapsable={false}>
             <Video
               ref={videoRef}
               source={{ uri: activeEpisode.videoUrl as string }}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               resizeMode="cover"
               paused={paused}
               repeat={false}
@@ -193,7 +193,8 @@ export default function PlayerScreen() {
         windowSize={3}
         initialNumToRender={2}
         maxToRenderPerBatch={2}
-        style={StyleSheet.absoluteFillObject}
+        // flex:1, not absoluteFill: an absolutely positioned pager stops paging on Android.
+        style={{ flex: 1 }}
         renderItem={({ item, index }) => (
           <PlayerOverlay
             drama={drama}

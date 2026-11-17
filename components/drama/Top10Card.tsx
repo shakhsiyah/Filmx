@@ -33,7 +33,7 @@ export function Top10Card({ drama, rank }: Props) {
         </SvgText>
       </Svg>
       <View style={styles.poster}>
-        <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+        <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
       </View>
     </Pressable>
   );

@@ -40,7 +40,7 @@ export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
       ]}
     >
       <View style={styles.thumbWrap}>
-        <Image source={{ uri: episode.thumbnailUrl }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+        <Image source={{ uri: episode.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
         {lockIcon && !isUnlocked ? (
           <View style={styles.lockOverlay}>
             <Ionicons name={lockIcon as any} size={20} color={colors.text} />
