@@ -68,28 +68,45 @@ export const listUnlockedEpisodes = async (userId: string): Promise<string[]> =>
   return (data ?? []).map((r) => r.episode_id as string);
 };
 
+/**
+ * Unlocks an episode by spending coins. The price is determined server-side
+ * from Payload — the `expectedCost` arg is only used to show the user what
+ * they're about to be charged. Server may charge a different amount; check
+ * `chargedCoins` on the response.
+ *
+ * Throws with message `insufficient_coins` if the user doesn't have enough.
+ */
 export const unlockEpisodeWithCoins = async (args: {
   dramaId: string;
   episodeId: string;
-  cost: number;
-}): Promise<EpisodeUnlockRow> => {
+  expectedCost?: number;
+}): Promise<EpisodeUnlockRow & { chargedCoins: number }> => {
   if (shouldUseMock()) {
     return {
       user_id: 'mock-user',
       drama_id: args.dramaId,
       episode_id: args.episodeId,
       source: 'coins',
-      coins_spent: args.cost,
+      coins_spent: args.expectedCost ?? 15,
       unlocked_at: new Date().toISOString(),
+      chargedCoins: args.expectedCost ?? 15,
     };
   }
-  const { data, error } = await supabase().rpc('unlock_episode_with_coins', {
-    p_drama_id: args.dramaId,
-    p_episode_id: args.episodeId,
-    p_cost: args.cost,
+  const { data, error } = await supabase().functions.invoke<{
+    ok?: boolean;
+    unlock?: EpisodeUnlockRow;
+    chargedCoins?: number;
+    error?: string;
+    cost?: number;
+    detail?: string;
+  }>('unlock-episode', {
+    body: { episodeId: args.episodeId },
   });
   if (error) throw error;
-  return data as EpisodeUnlockRow;
+  if (!data?.ok) {
+    throw new Error(data?.error ?? 'unlock_failed');
+  }
+  return { ...(data.unlock as EpisodeUnlockRow), chargedCoins: data.chargedCoins ?? 0 };
 };
 
 // --- Coin packages (catalog lives in Payload) ----------------------------

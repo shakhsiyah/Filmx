@@ -10,7 +10,21 @@ Status key: ⚠️ needs fixing · ✓ acceptable risk · 💡 improvement
 
 ## 🔴 Critical
 
-### F1 — `unlock_episode_with_coins` trusts client-supplied `p_cost` ⚠️
+### F1 — `unlock_episode_with_coins` trusts client-supplied `p_cost` ✅ **FIXED**
+
+**Resolution landed in** `supabase/migrations/20261118000300_server_verified_rpcs.sql` + `supabase/functions/unlock-episode/`. Mobile now invokes the Edge Function; it fetches the real price from Payload (episode override → drama default → 15) and calls `unlock_episode_server` under service role.
+
+**Follow-up operator step:** After confirming all mobile clients are on the new build, revoke the old client-callable RPC:
+
+```sql
+revoke execute on function public.unlock_episode_with_coins(text, text, integer) from authenticated;
+```
+
+Keep the function definition for the audit record; just drop the grant.
+
+---
+
+### F1 (original)
 
 **File:** `supabase/migrations/20261117000800_server_functions.sql:10-59`
 
@@ -46,7 +60,19 @@ return admin.rpc('unlock_episode_with_coins', {
 });
 ```
 
-### F2 — `claim_reward_task` trusts client-supplied `p_reward_coins` ⚠️
+### F2 — `claim_reward_task` trusts client-supplied `p_reward_coins` ✅ **FIXED**
+
+**Resolution landed in** the same migration + `supabase/functions/claim-reward/`. Mobile now invokes the Edge Function with only the `taskId`; the function reads `rewardCoins` and cooldown from Payload and computes the period key server-side (preventing period-key spoofing to re-claim).
+
+**Follow-up operator step:**
+
+```sql
+revoke execute on function public.claim_reward_task(text, text, text, integer) from authenticated;
+```
+
+---
+
+### F2 (original)
 
 **File:** `supabase/migrations/20261117000800_server_functions.sql:65-104`
 

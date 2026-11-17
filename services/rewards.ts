@@ -36,22 +36,26 @@ export const getDailyCheckIn = async (_userId: string): Promise<DailyCheckInDay[
 
 // --- Claim ----------------------------------------------------------------
 
+/**
+ * Claim a reward task. The reward amount and cooldown period are determined
+ * server-side from Payload — the mobile client only names the task id. See
+ * supabase/functions/claim-reward for the server-side verification.
+ */
 export const claimRewardTask = async (args: {
   taskId: string;
-  taskKind: string;
-  periodKey?: string;
-  rewardCoins: number;
 }): Promise<{ claimed: boolean; coinsAwarded: number }> => {
-  if (shouldUseMock()) return { claimed: true, coinsAwarded: args.rewardCoins };
-  const { data, error } = await supabase().rpc('claim_reward_task', {
-    p_task_id: args.taskId,
-    p_task_kind: args.taskKind,
-    p_period_key: args.periodKey ?? null,
-    p_reward_coins: args.rewardCoins,
+  if (shouldUseMock()) return { claimed: true, coinsAwarded: 0 };
+  const { data, error } = await supabase().functions.invoke<{
+    ok?: boolean;
+    coinsAwarded?: number;
+    error?: string;
+    detail?: string;
+  }>('claim-reward', {
+    body: { taskId: args.taskId },
   });
   if (error) throw error;
-  const row = data as { coins_awarded: number } | null;
-  return { claimed: !!row, coinsAwarded: row?.coins_awarded ?? 0 };
+  if (!data?.ok) throw new Error(data?.error ?? 'claim_failed');
+  return { claimed: true, coinsAwarded: data.coinsAwarded ?? 0 };
 };
 
 // --- History --------------------------------------------------------------

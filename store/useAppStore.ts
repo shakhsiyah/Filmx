@@ -125,7 +125,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     try {
-      await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, cost: coinCost });
+      // expectedCost is informational only — the Edge Function determines the
+      // real price from Payload server-side (prevents price spoofing).
+      await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost });
       return true;
     } catch (err) {
       // Roll back on failure (insufficient_coins, network, etc.)
