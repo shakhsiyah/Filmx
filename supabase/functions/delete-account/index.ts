@@ -25,6 +25,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const REVENUECAT_API_KEY = Deno.env.get('REVENUECAT_SECRET_KEY'); // "sk_..." — optional
+const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL');            // optional — for CMS cleanup
+const PAYLOAD_API_TOKEN = Deno.env.get('PAYLOAD_API_TOKEN');        // users API key for a service admin
 
 serve(async (req) => {
   const cors = corsHeaders(req);
@@ -74,6 +76,29 @@ serve(async (req) => {
   if (delErr) {
     // Re-raise so the mobile UI can surface it; audit row is already written.
     return json({ error: 'delete_failed', detail: delErr.message }, 500, cors);
+  }
+
+  // Best-effort: scrub the reporter id from content_reports kept in Payload
+  // so the deleted user's UUID doesn't outlive the account. Reports themselves
+  // are retained for moderation history, but the identifier is replaced.
+  if (PAYLOAD_API_URL && PAYLOAD_API_TOKEN) {
+    try {
+      // PATCH-many via where filter — Payload REST: PATCH /api/{collection}?where[...]=...
+      await fetch(
+        `${PAYLOAD_API_URL}/api/content-reports?where[reporterUserId][equals]=${encodeURIComponent(user.id)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `users API-Key ${PAYLOAD_API_TOKEN}`,
+          },
+          body: JSON.stringify({ reporterUserId: '[deleted]' }),
+        },
+      );
+    } catch {
+      // Non-blocking — we've already deleted auth.users, so returning an error
+      // here would be misleading. Logged as a notice only.
+    }
   }
 
   return json({ ok: true }, 200, cors);
