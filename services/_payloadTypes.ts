@@ -1,0 +1,162 @@
+/**
+ * Shape of records returned by the Payload REST API, limited to the fields
+ * the mobile app actually reads. Keep in sync with Filmx-cms/src/collections.
+ *
+ * Not auto-generated from Payload's `payload-types.ts` deliberately — we
+ * don't want to depend on the CMS repo being locally available.
+ */
+
+type MediaResize = { url: string; width: number; height: number };
+
+export type PayloadMedia = {
+  id: string;
+  url: string;
+  mimeType?: string;
+  filename?: string;
+  alt?: string;
+  sizes?: {
+    thumbnail?: MediaResize;
+    poster?: MediaResize;
+    card?: MediaResize;
+    hero?: MediaResize;
+  };
+};
+
+export type PayloadLanguage = {
+  id: string;
+  name: string;
+  code: string;
+  direction: 'ltr' | 'rtl';
+};
+
+export type PayloadGenre = {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  coverImage?: PayloadMedia | string;
+  sortOrder?: number;
+};
+
+export type PayloadCastMember = {
+  id: string;
+  name: string;
+  headshot?: PayloadMedia | string;
+  bio?: string;
+  country?: string;
+};
+
+export type PayloadDrama = {
+  id: string;
+  title: string;
+  slug: string;
+  synopsis: string;
+  longDescription?: unknown;
+  releaseDate: string;
+  status: 'draft' | 'scheduled' | 'published' | 'archived';
+  completed?: boolean;
+  featured?: boolean;
+  poster: PayloadMedia | string;
+  cover: PayloadMedia | string;
+  logo?: PayloadMedia | string;
+  trailer?: PayloadMedia | string;
+  genres: (PayloadGenre | string)[];
+  languageOriginal: PayloadLanguage | string;
+  availableLanguages?: (PayloadLanguage | string)[];
+  cast?: Array<{
+    member: PayloadCastMember | string;
+    role: string;
+    billing: 'lead' | 'supporting' | 'guest';
+  }>;
+  defaultCoinPrice?: number;
+  freeEpisodeCount?: number;
+  vipOnly?: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PayloadEpisode = {
+  id: string;
+  drama: PayloadDrama | string;
+  number: number;
+  title: string;
+  synopsis?: string;
+  thumbnail: PayloadMedia | string;
+  video: PayloadMedia | string;
+  durationSeconds: number;
+  access: 'free' | 'coins' | 'vip';
+  coinPrice?: number;
+  subtitles?: Array<{
+    language: PayloadLanguage | string;
+    file: PayloadMedia | string;
+    isDefault?: boolean;
+  }>;
+  status: 'draft' | 'scheduled' | 'published' | 'archived';
+  publishAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PayloadBanner = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  image: PayloadMedia | string;
+  placement: 'home_hero' | 'home_mid' | 'discover' | 'vip_upsell' | 'coin_store';
+  action: {
+    type: 'drama' | 'episode' | 'url' | 'vip' | 'coins' | 'none';
+    drama?: PayloadDrama | string;
+    episode?: PayloadEpisode | string;
+    url?: string;
+  };
+  startsAt?: string;
+  endsAt?: string;
+  sortOrder?: number;
+};
+
+export type PayloadHomepageSection = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  kind: 'hero' | 'carousel' | 'top10' | 'continue_watching' | 'recommendations' | 'grid';
+  dramas?: (PayloadDrama | string)[];
+  banners?: (PayloadBanner | string)[];
+  sortOrder: number;
+};
+
+export type PayloadCoinPackage = {
+  id: string;
+  name: string;
+  sku: string;
+  coins: number;
+  bonusCoins?: number;
+  priceCents: number;
+  currency: string;
+  highlight?: boolean;
+  active?: boolean;
+  sortOrder?: number;
+};
+
+export type PayloadRewardTask = {
+  id: string;
+  title: string;
+  description?: string;
+  icon?: PayloadMedia | string;
+  kind: string;
+  target: number;
+  rewardCoins: number;
+  cooldown: 'none' | 'daily' | 'weekly';
+  active?: boolean;
+  sortOrder?: number;
+};
+
+// Helpers to resolve populated-or-ID fields.
+export const asId = (v: string | { id: string } | undefined): string | undefined =>
+  typeof v === 'string' ? v : v?.id;
+
+export const asMediaUrl = (v: PayloadMedia | string | undefined, size?: keyof NonNullable<PayloadMedia['sizes']>): string | undefined => {
+  if (!v) return undefined;
+  if (typeof v === 'string') return undefined; // only the id — caller should populate media first
+  if (size && v.sizes?.[size]?.url) return v.sizes[size]!.url;
+  return v.url;
+};

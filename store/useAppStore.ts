@@ -7,6 +7,9 @@ import {
   PURCHASED_EPISODES,
 } from '@/data';
 import { User } from '@/data/types';
+import * as viewing from '@/services/viewing';
+import * as monetisation from '@/services/monetisation';
+import { shouldUseMock } from '@/lib/env';
 
 type AppState = {
   user: User;
@@ -23,12 +26,15 @@ type AppState = {
   logout: () => void;
   completeOnboarding: () => void;
 
-  toggleFavorite: (dramaId: string) => void;
-  toggleWatchlist: (dramaId: string) => void;
+  /** Replace local state with values fetched from services. Called once at app boot. */
+  hydrateFromServices: (userId: string) => Promise<void>;
+
+  toggleFavorite: (dramaId: string) => Promise<void>;
+  toggleWatchlist: (dramaId: string) => Promise<void>;
 
   spendCoins: (amount: number) => boolean;
   addCoins: (amount: number) => void;
-  unlockEpisode: (episodeId: string, coinCost: number) => boolean;
+  unlockEpisode: (dramaId: string, episodeId: string, coinCost: number) => Promise<boolean>;
   activateVip: () => void;
 };
 
@@ -46,19 +52,54 @@ export const useAppStore = create<AppState>((set, get) => ({
   logout: () => set({ authed: false }),
   completeOnboarding: () => set({ onboardingComplete: true }),
 
-  toggleFavorite: (dramaId) =>
-    set((s) => ({
-      favorites: s.favorites.includes(dramaId)
-        ? s.favorites.filter((x) => x !== dramaId)
-        : [dramaId, ...s.favorites],
-    })),
+  hydrateFromServices: async (userId) => {
+    if (shouldUseMock()) return;
+    try {
+      const [favorites, watchlist, unlockedEpisodes, wallet] = await Promise.all([
+        viewing.listFavorites(userId),
+        viewing.listWatchlist(userId),
+        monetisation.listUnlockedEpisodes(userId),
+        monetisation.getWallet(userId),
+      ]);
+      set((s) => ({
+        favorites,
+        watchlist,
+        unlockedEpisodes,
+        user: wallet ? { ...s.user, coins: wallet.balance } : s.user,
+      }));
+    } catch (err) {
+      // Don't crash the app on hydration failure — mock defaults stay in place.
+      if (__DEV__) console.warn('hydrateFromServices failed', err);
+    }
+  },
 
-  toggleWatchlist: (dramaId) =>
-    set((s) => ({
-      watchlist: s.watchlist.includes(dramaId)
-        ? s.watchlist.filter((x) => x !== dramaId)
-        : [dramaId, ...s.watchlist],
-    })),
+  // Optimistic: flip local state immediately, sync through the service in the
+  // background. If the service call fails, roll back.
+  toggleFavorite: async (dramaId) => {
+    const prev = get().favorites;
+    const nowFaved = !prev.includes(dramaId);
+    set({ favorites: nowFaved ? [dramaId, ...prev] : prev.filter((x) => x !== dramaId) });
+    try {
+      if (nowFaved) await viewing.likeDrama(dramaId);
+      else await viewing.unlikeDrama(dramaId);
+    } catch (err) {
+      set({ favorites: prev });
+      if (__DEV__) console.warn('toggleFavorite failed', err);
+    }
+  },
+
+  toggleWatchlist: async (dramaId) => {
+    const prev = get().watchlist;
+    const nowOn = !prev.includes(dramaId);
+    set({ watchlist: nowOn ? [dramaId, ...prev] : prev.filter((x) => x !== dramaId) });
+    try {
+      if (nowOn) await viewing.addToWatchlist(dramaId);
+      else await viewing.removeFromWatchlist(dramaId);
+    } catch (err) {
+      set({ watchlist: prev });
+      if (__DEV__) console.warn('toggleWatchlist failed', err);
+    }
+  },
 
   spendCoins: (amount) => {
     const s = get();
@@ -72,15 +113,29 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ user: { ...s.user, coins: s.user.coins + amount } });
   },
 
-  unlockEpisode: (episodeId, coinCost) => {
+  unlockEpisode: async (dramaId, episodeId, coinCost) => {
     const s = get();
     if (s.unlockedEpisodes.includes(episodeId)) return true;
     if (s.user.coins < coinCost) return false;
+
+    // Optimistic update — snappy UI.
     set({
       user: { ...s.user, coins: s.user.coins - coinCost },
       unlockedEpisodes: [...s.unlockedEpisodes, episodeId],
     });
-    return true;
+
+    try {
+      await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, cost: coinCost });
+      return true;
+    } catch (err) {
+      // Roll back on failure (insufficient_coins, network, etc.)
+      set({
+        user: { ...s.user, coins: s.user.coins },
+        unlockedEpisodes: s.unlockedEpisodes,
+      });
+      if (__DEV__) console.warn('unlockEpisode failed', err);
+      return false;
+    }
   },
 
   activateVip: () =>

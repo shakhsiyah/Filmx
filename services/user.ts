@@ -1,0 +1,138 @@
+import { supabase } from '@/lib/supabase';
+import { shouldUseMock } from '@/lib/env';
+import { MOCK_USER } from '@/data/mock/user';
+import { User } from '@/data/types';
+import { getWallet } from './monetisation';
+
+// --- Profile --------------------------------------------------------------
+
+export type ProfileRow = {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  preferred_language: string | null;
+  is_vip: boolean;
+  vip_expires_at: string | null;
+  referral_code: string | null;
+  created_at: string;
+};
+
+export const getProfile = async (userId: string): Promise<ProfileRow | null> => {
+  if (shouldUseMock()) {
+    return {
+      id: userId,
+      display_name: MOCK_USER.name,
+      avatar_url: MOCK_USER.avatarUrl,
+      country_code: null,
+      preferred_language: null,
+      is_vip: MOCK_USER.vipStatus === 'active',
+      vip_expires_at: MOCK_USER.vipExpiry ?? null,
+      referral_code: null,
+      created_at: MOCK_USER.memberSince,
+    };
+  }
+  const { data, error } = await supabase()
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as ProfileRow | null;
+};
+
+export const updateProfile = async (
+  userId: string,
+  patch: Partial<Pick<ProfileRow, 'display_name' | 'avatar_url' | 'country_code' | 'preferred_language'>>,
+): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().from('profiles').update(patch).eq('id', userId);
+  if (error) throw error;
+};
+
+// --- Combined User-for-UI helper ------------------------------------------
+
+/**
+ * Builds the shape the mobile UI already expects (data/types.User) by combining
+ * profiles + coin_wallets in one call.
+ */
+export const getCurrentUser = async (userId: string): Promise<User> => {
+  if (shouldUseMock()) return MOCK_USER;
+  const [profile, wallet] = await Promise.all([getProfile(userId), getWallet(userId)]);
+  return {
+    id: userId,
+    name: profile?.display_name ?? 'Member',
+    email: '',
+    avatarUrl: profile?.avatar_url ?? '',
+    memberSince: profile?.created_at ?? new Date().toISOString(),
+    coins: wallet?.balance ?? 0,
+    vipStatus: profile?.is_vip ? 'active' : 'none',
+    vipExpiry: profile?.vip_expires_at ?? undefined,
+    streakDays: 0,
+    totalDramasWatched: 0,
+    totalEpisodesWatched: 0,
+  };
+};
+
+// --- Preferences ----------------------------------------------------------
+
+export type UserPreferences = {
+  autoplay_next: boolean;
+  default_quality: 'auto' | '480p' | '720p' | '1080p';
+  default_subtitle_language: string | null;
+  content_languages: string[];
+  mature_content_enabled: boolean;
+};
+
+export const getPreferences = async (userId: string): Promise<UserPreferences | null> => {
+  if (shouldUseMock()) {
+    return {
+      autoplay_next: true,
+      default_quality: 'auto',
+      default_subtitle_language: 'English',
+      content_languages: ['English'],
+      mature_content_enabled: false,
+    };
+  }
+  const { data, error } = await supabase()
+    .from('user_preferences')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as UserPreferences | null;
+};
+
+export const updatePreferences = async (userId: string, patch: Partial<UserPreferences>): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().from('user_preferences').update(patch).eq('user_id', userId);
+  if (error) throw error;
+};
+
+// --- Devices --------------------------------------------------------------
+
+export const registerDevice = async (device: {
+  deviceId: string;
+  platform: 'ios' | 'android' | 'web';
+  expoPushToken?: string;
+  model?: string;
+  osVersion?: string;
+  appVersion?: string;
+}): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase()
+    .from('user_devices')
+    .upsert(
+      {
+        device_id: device.deviceId,
+        platform: device.platform,
+        expo_push_token: device.expoPushToken,
+        model: device.model,
+        os_version: device.osVersion,
+        app_version: device.appVersion,
+        last_seen_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,device_id' },
+    );
+  if (error) throw error;
+};
