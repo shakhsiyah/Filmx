@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView, Alert } from 'react-native';
 import { router, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/ui/Screen';
@@ -9,20 +9,37 @@ import { TextField } from '@/components/ui/TextField';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import * as authService from '@/services/auth';
+import { shouldUseMock } from '@/lib/env';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const login = useAppStore((s) => s.login);
+  const hydrate = useAppStore((s) => s.hydrateFromServices);
 
-  const submit = () => {
+  const submit = async () => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      if (shouldUseMock()) {
+        // Mock mode — accept anything, flip local auth flag.
+        await new Promise((r) => setTimeout(r, 300));
+      } else {
+        if (!email || !password) {
+          Alert.alert('Missing fields', 'Enter your email and password.');
+          return;
+        }
+        const session = await authService.signInWithPassword(email.trim(), password);
+        await hydrate(session.userId);
+      }
       login();
       router.replace('/(tabs)/home');
-    }, 400);
+    } catch (e) {
+      Alert.alert('Sign-in failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

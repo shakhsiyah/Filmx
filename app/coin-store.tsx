@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,17 +9,45 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { COIN_PACKAGES, COIN_TRANSACTIONS } from '@/data';
+import type { CoinPackage, CoinTransaction } from '@/data/types';
+import * as monetisation from '@/services/monetisation';
+import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function CoinStoreScreen() {
   const coins = useAppStore((s) => s.user.coins);
   const addCoins = useAppStore((s) => s.addCoins);
-  const [selected, setSelected] = useState(COIN_PACKAGES[1].id);
+  const [packages, setPackages] = useState<CoinPackage[]>([]);
+  const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const pkg = COIN_PACKAGES.find((p) => p.id === selected)!;
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const session = await getSession();
+        const [pkgs, txs] = await Promise.all([
+          monetisation.listCoinPackages(),
+          session ? monetisation.listCoinTransactions(session.userId, 5) : Promise.resolve([]),
+        ]);
+        if (cancelled) return;
+        setPackages(pkgs);
+        setTransactions(txs);
+        setSelected(pkgs[1]?.id ?? pkgs[0]?.id ?? null);
+      } catch (e) {
+        if (__DEV__) console.warn('Coin store load failed', e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const pkg = packages.find((p) => p.id === selected) ?? packages[0];
 
   const purchase = () => {
+    if (!pkg) return;
     Alert.alert(
       'Confirm purchase',
       `Buy ${pkg.coins.toLocaleString()} coins (+${pkg.bonus} bonus) for ${pkg.price}?`,
@@ -28,6 +56,8 @@ export default function CoinStoreScreen() {
         {
           text: 'Buy',
           onPress: () => {
+            // Local wallet bump for the demo. Real IAP flow validates receipts
+            // in an Edge Function that credits coin_transactions server-side.
             addCoins(pkg.coins + pkg.bonus);
             Alert.alert('Purchase successful', `${pkg.coins + pkg.bonus} coins added to your wallet (demo).`);
           },
@@ -69,8 +99,13 @@ export default function CoinStoreScreen() {
 
         <View style={{ marginTop: spacing.xxl }}>
           <SectionHeader title="Choose a coin pack" subtitle="Pay once. Use any time." />
+          {loading && (
+            <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
+              <ActivityIndicator color={colors.brand} />
+            </View>
+          )}
           <View style={styles.packGrid}>
-            {COIN_PACKAGES.map((p) => (
+            {packages.map((p) => (
               <Pressable
                 key={p.id}
                 onPress={() => setSelected(p.id)}
@@ -95,13 +130,15 @@ export default function CoinStoreScreen() {
             ))}
           </View>
 
-          <Button
-            title={`Buy ${pkg.coins + pkg.bonus} coins for ${pkg.price}`}
-            onPress={purchase}
-            fullWidth
-            size="lg"
-            style={{ marginHorizontal: spacing.lg, marginTop: spacing.lg }}
-          />
+          {pkg && (
+            <Button
+              title={`Buy ${pkg.coins + pkg.bonus} coins for ${pkg.price}`}
+              onPress={purchase}
+              fullWidth
+              size="lg"
+              style={{ marginHorizontal: spacing.lg, marginTop: spacing.lg }}
+            />
+          )}
           <Text variant="small" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
             Payments are mocked in this build. Real purchases will route through the App Store / Google Play.
           </Text>
@@ -111,7 +148,7 @@ export default function CoinStoreScreen() {
         <View style={{ marginTop: spacing.xxxl }}>
           <SectionHeader title="Recent transactions" actionLabel="See all" onActionPress={() => router.push('/purchase-history')} />
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {COIN_TRANSACTIONS.slice(0, 5).map((t) => (
+            {transactions.map((t) => (
               <View key={t.id} style={styles.txRow}>
                 <View style={[styles.txIcon, { backgroundColor: iconBg(t.type) }]}>
                   <Ionicons name={iconFor(t.type)} size={16} color={iconFg(t.type)} />

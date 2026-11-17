@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -11,19 +11,27 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { CoinPill } from '@/components/drama/CoinPill';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import {
-  ACHIEVEMENTS,
-  DAILY_CHECK_IN,
-  MOCK_USER,
-  REWARD_HISTORY,
-  REWARD_TASKS,
-} from '@/data';
+// Daily check-in + achievements are still display-only mocks.
+// REWARD_TASKS now comes from Payload via services.rewards.
+import { ACHIEVEMENTS, DAILY_CHECK_IN, MOCK_USER, REWARD_HISTORY } from '@/data';
+import type { RewardTask } from '@/data/types';
+import * as rewardsService from '@/services/rewards';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function RewardsScreen() {
   const addCoins = useAppStore((s) => s.addCoins);
   const coins = useAppStore((s) => s.user.coins);
   const streak = useAppStore((s) => s.user.streakDays);
+  const [rewardTasks, setRewardTasks] = useState<RewardTask[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    rewardsService
+      .listRewardTasks()
+      .then((tasks) => { if (!cancelled) setRewardTasks(tasks); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -69,7 +77,7 @@ export default function RewardsScreen() {
         <View style={{ marginTop: spacing.xxl }}>
           <SectionHeader title="Earn more coins" subtitle="Complete tasks, watch ads, invite friends" />
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {REWARD_TASKS.map((t) => {
+            {rewardTasks.map((t) => {
               const isAd = t.id === 'rt-1';
               const hasProgress = typeof t.progress === 'number' && typeof t.total === 'number';
               return (

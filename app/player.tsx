@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,6 +8,7 @@ import {
   Modal,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -22,26 +23,56 @@ import { Chip } from '@/components/ui/Chip';
 import { PlayerOverlay } from '@/components/player/PlayerOverlay';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { getDramaById, getEpisodesForDrama } from '@/data';
+import type { Drama, Episode } from '@/data/types';
+import * as content from '@/services/content';
+import * as viewing from '@/services/viewing';
 import { useAppStore } from '@/store/useAppStore';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+// How often to flush watch progress to Supabase.
+const WATCH_HEARTBEAT_MS = 10_000;
+
 export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const { dramaId, episodeNumber } = useLocalSearchParams<{ dramaId: string; episodeNumber?: string }>();
-  const drama = getDramaById(dramaId ?? '');
-  const episodes = useMemo(() => (drama ? getEpisodesForDrama(drama.id) : []), [drama]);
 
-  const startIndex = Math.max(
-    0,
-    episodes.findIndex((e) => e.number === Number(episodeNumber ?? '1'))
-  );
-  const [activeIndex, setActiveIndex] = useState(startIndex === -1 ? 0 : startIndex);
+  const [drama, setDrama] = useState<Drama | null>(null);
+  const [episodes, setEpisodes] = useState<Episode[] | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
   const listRef = useRef<FlatList>(null);
   const videoRef = useRef<VideoRef>(null);
   const durationRef = useRef(0);
+  const currentTimeRef = useRef(0);        // seconds, updated by onProgress
+  const lastFlushedTimeRef = useRef(0);    // last currentTime we pushed to Supabase
   const endedRef = useRef(false);
+
+  // Fetch drama + episodes from services on mount / dramaId change.
+  useEffect(() => {
+    if (!dramaId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [d, eps] = await Promise.all([
+          content.getDrama(dramaId),
+          content.listEpisodes(dramaId),
+        ]);
+        if (cancelled) return;
+        setDrama(d);
+        setEpisodes(eps);
+        const startIndex = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
+        setActiveIndex(startIndex === -1 ? 0 : startIndex);
+      } catch (e) {
+        if (!cancelled) {
+          setDrama(null);
+          setEpisodes([]);
+          if (__DEV__) console.warn('Player fetch failed', e);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [dramaId, episodeNumber]);
 
   const coins = useAppStore((s) => s.user.coins);
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
@@ -61,8 +92,46 @@ export default function PlayerScreen() {
     setProgress(0);
     setFirstFrameDrawn(false);
     endedRef.current = false;
+    currentTimeRef.current = 0;
+    lastFlushedTimeRef.current = 0;
     videoRef.current?.seek(0);
   }, [activeIndex]);
+
+  // Heartbeat: push watch progress to Supabase every 10s while playing.
+  // Also flushes once on unmount / episode change so we don't lose the tail.
+  useEffect(() => {
+    const ep = episodes?.[activeIndex];
+    if (!ep || !drama) return;
+
+    const flush = () => {
+      const now = currentTimeRef.current;
+      const dur = durationRef.current;
+      if (dur <= 0 || now <= 0) return;
+      if (now === lastFlushedTimeRef.current) return;
+      lastFlushedTimeRef.current = now;
+      viewing
+        .recordWatchProgress({
+          dramaId: drama.id,
+          episodeId: ep.id,
+          episodeNumber: ep.number,
+          progressSeconds: Math.floor(now),
+          durationSeconds: Math.floor(dur),
+        })
+        .catch((e) => { if (__DEV__) console.warn('recordWatchProgress failed', e); });
+    };
+
+    const interval = setInterval(() => { if (!paused) flush(); }, WATCH_HEARTBEAT_MS);
+    return () => { clearInterval(interval); flush(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex, drama?.id, paused, episodes]);
+
+  if (episodes === null) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.brand} />
+      </SafeAreaView>
+    );
+  }
 
   if (!drama || episodes.length === 0) {
     return (
@@ -150,6 +219,7 @@ export default function PlayerScreen() {
                 durationRef.current = d.duration;
               }}
               onProgress={({ currentTime }: OnProgressData) => {
+                currentTimeRef.current = currentTime;
                 const d = durationRef.current;
                 if (d > 0) {
                   setProgress(currentTime / d);

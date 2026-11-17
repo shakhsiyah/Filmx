@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
+import React, { useEffect, useState, useMemo } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,23 +7,44 @@ import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { COIN_TRANSACTIONS } from '@/data';
+import type { CoinTransaction } from '@/data/types';
+import * as monetisation from '@/services/monetisation';
+import { getSession } from '@/services/auth';
 
 const FILTERS = ['All', 'Purchases', 'Spent', 'Rewards'] as const;
 
 export default function PurchaseHistoryScreen() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const [all, setAll] = useState<CoinTransaction[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const session = await getSession();
+      if (!session) { if (!cancelled) setAll([]); return; }
+      try {
+        const txs = await monetisation.listCoinTransactions(session.userId, 200);
+        if (!cancelled) setAll(txs);
+      } catch (e) {
+        if (!cancelled) setAll([]);
+        if (__DEV__) console.warn('Purchase history load failed', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const txs = useMemo(() => {
-    if (filter === 'All') return COIN_TRANSACTIONS;
-    if (filter === 'Purchases') return COIN_TRANSACTIONS.filter((t) => t.type === 'purchase');
-    if (filter === 'Spent') return COIN_TRANSACTIONS.filter((t) => t.type === 'spend');
-    return COIN_TRANSACTIONS.filter((t) => t.type === 'reward');
-  }, [filter]);
+    const list = all ?? [];
+    if (filter === 'All') return list;
+    if (filter === 'Purchases') return list.filter((t) => t.type === 'purchase');
+    if (filter === 'Spent') return list.filter((t) => t.type === 'spend');
+    return list.filter((t) => t.type === 'reward');
+  }, [filter, all]);
 
-  const spent = COIN_TRANSACTIONS.filter((t) => t.type === 'spend').reduce((s, t) => s + Math.abs(t.amount), 0);
-  const earned = COIN_TRANSACTIONS.filter((t) => t.type === 'reward').reduce((s, t) => s + t.amount, 0);
-  const purchased = COIN_TRANSACTIONS.filter((t) => t.type === 'purchase').reduce((s, t) => s + t.amount, 0);
+  const list = all ?? [];
+  const spent = list.filter((t) => t.type === 'spend').reduce((s, t) => s + Math.abs(t.amount), 0);
+  const earned = list.filter((t) => t.type === 'reward').reduce((s, t) => s + t.amount, 0);
+  const purchased = list.filter((t) => t.type === 'purchase').reduce((s, t) => s + t.amount, 0);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -64,6 +85,11 @@ export default function PurchaseHistoryScreen() {
 
         {/* List */}
         <View style={{ paddingHorizontal: spacing.lg }}>
+          {all === null && (
+            <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
+              <ActivityIndicator color={colors.brand} />
+            </View>
+          )}
           {txs.map((t) => (
             <View key={t.id} style={styles.row}>
               <View style={[styles.rowIcon, { backgroundColor: bgFor(t.type) }]}>

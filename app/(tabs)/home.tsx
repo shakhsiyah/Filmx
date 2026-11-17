@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -11,40 +11,82 @@ import { Top10Card } from '@/components/drama/Top10Card';
 import { Carousel } from '@/components/drama/Carousel';
 import { ContinueWatchingCard } from '@/components/drama/ContinueWatchingCard';
 import { Chip } from '@/components/ui/Chip';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import {
-  getAllDramas,
-  getBecauseYouWatched,
-  getContinueWatching,
-  getExclusives,
-  getMostWatched,
-  getNewReleases,
-  getPopular,
-  getRecentlyAdded,
-  getRecommendedForYou,
-  getTopTen,
-  getTrending,
-  GENRES,
-  getByGenre,
-} from '@/data';
+import { GENRES, getContinueWatching } from '@/data';
+import type { Drama, Genre } from '@/data/types';
+import * as content from '@/services/content';
+import { shouldUseMock, env } from '@/lib/env';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const dramas = getAllDramas();
+  const [dramas, setDramas] = useState<Drama[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const all = await content.listDramas({ limit: 100 });
+        if (!cancelled) setDramas(all);
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : String(e));
+          setDramas([]);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Loading: haven't fetched yet.
+  if (dramas === null) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        <StatusBar style="light" />
+        <ActivityIndicator color={colors.brand} size="large" />
+      </View>
+    );
+  }
+
+  // Error / empty: show a helpful state so the user knows what to configure.
+  if (dramas.length === 0) {
+    return (
+      <View style={[styles.container, styles.center, { padding: spacing.xl }]}>
+        <StatusBar style="light" />
+        <Text variant="h3" align="center">No dramas to show</Text>
+        <Text variant="body" muted align="center" style={{ marginTop: spacing.md }}>
+          {shouldUseMock()
+            ? 'Mock mode is on but no mock dramas loaded. Check data/mock.'
+            : error
+              ? `Couldn't reach Payload at ${env.payloadBaseUrl ?? '<unset>'}.\n\n${error}`
+              : `No published dramas found at ${env.payloadBaseUrl ?? '<unset>'}. Run \`pnpm seed\` in Filmx-cms.`}
+        </Text>
+        <Button
+          title="Retry"
+          variant="outline"
+          onPress={() => { setDramas(null); setError(null); }}
+          style={{ marginTop: spacing.lg }}
+        />
+      </View>
+    );
+  }
+
+  // Derive carousels from the fetched list. Once the CMS has lots of dramas
+  // this becomes wasteful and we switch to per-section queries driven by
+  // homepage-sections. For now this keeps the layout stable.
   const featured = dramas[0];
-  const trending = getTrending();
-  const topTen = getTopTen();
-  const continueWatching = getContinueWatching();
-  const newReleases = getNewReleases();
-  const popular = getPopular();
-  const recommended = getRecommendedForYou();
-  const exclusives = getExclusives();
-  const because = getBecauseYouWatched();
-  const recent = getRecentlyAdded();
-  const mostWatched = getMostWatched();
-  const genreRomance = getByGenre('Romance').slice(0, 10);
-  const genreWerewolf = getByGenre('Werewolf').slice(0, 10);
+  const trending = dramas.filter((d) => d.trending).length > 0 ? dramas.filter((d) => d.trending) : dramas.slice(0, 8);
+  const topTen = dramas.slice(0, Math.min(10, dramas.length));
+  const continueWatching = getContinueWatching(); // still mock — user data not wired yet
+  const newReleases = [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
+  const popular = dramas.slice(0, 12);
+  const exclusives = dramas.filter((d) => d.isExclusive);
+  const genreOf = (g: Genre) => dramas.filter((d) => d.genres.includes(g)).slice(0, 10);
+  const genreRomance = genreOf('Romance');
+  const genreWerewolf = genreOf('Werewolf');
 
   return (
     <View style={styles.container}>
@@ -52,7 +94,6 @@ export default function HomeScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         <HeroBanner drama={featured} />
 
-        {/* Genre quick chips just under the hero */}
         <View style={styles.chipsRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
             {['All', ...GENRES.slice(0, 6)].map((g, i) => (
@@ -81,7 +122,6 @@ export default function HomeScreen() {
 
         <CarouselSection title="Trending Now" dramas={trending} variant="poster" />
 
-        {/* Top 10 — custom layout with giant numbers */}
         <View style={{ marginBottom: spacing.xxl }}>
           <SectionHeader title="Top 10 Today" subtitle="Updated hourly" />
           <Carousel
@@ -94,17 +134,15 @@ export default function HomeScreen() {
 
         <CarouselSection title="New Releases" dramas={newReleases} variant="poster" />
         <CarouselSection title="Popular Short Dramas" dramas={popular} variant="poster" />
-        <CarouselSection title="Recommended For You" dramas={recommended} variant="posterLarge" />
-        <CarouselSection title="Filmx Originals" subtitle="Exclusive only on Filmx" dramas={exclusives} variant="posterLarge" />
-        <CarouselSection
-          title={`Because you watched "${because.seed.title}"`}
-          dramas={because.items}
-          variant="poster"
-        />
-        <CarouselSection title="Recently Added" dramas={recent} variant="poster" />
-        <CarouselSection title="Most Watched" dramas={mostWatched} variant="poster" />
-        <CarouselSection title="Romance" dramas={genreRomance} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />
-        <CarouselSection title="Werewolf" dramas={genreWerewolf} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
+        {exclusives.length > 0 && (
+          <CarouselSection title="Filmx Originals" subtitle="Exclusive only on Filmx" dramas={exclusives} variant="posterLarge" />
+        )}
+        {genreRomance.length > 0 && (
+          <CarouselSection title="Romance" dramas={genreRomance} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />
+        )}
+        {genreWerewolf.length > 0 && (
+          <CarouselSection title="Werewolf" dramas={genreWerewolf} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
+        )}
       </ScrollView>
 
       <View style={[styles.absoluteTopBar, { paddingTop: insets.top }]} pointerEvents="box-none">
@@ -116,6 +154,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  center: { alignItems: 'center', justifyContent: 'center' },
   absoluteTopBar: {
     position: 'absolute',
     top: 0,

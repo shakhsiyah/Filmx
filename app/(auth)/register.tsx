@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView, Alert } from 'react-native';
 import { router, Link } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
@@ -8,6 +8,8 @@ import { TextField } from '@/components/ui/TextField';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import * as authService from '@/services/auth';
+import { shouldUseMock } from '@/lib/env';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -16,14 +18,32 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [agree, setAgree] = useState(false);
   const login = useAppStore((s) => s.login);
+  const hydrate = useAppStore((s) => s.hydrateFromServices);
 
-  const submit = () => {
+  const submit = async () => {
+    if (!agree) {
+      Alert.alert('Terms required', 'Please agree to the Terms and Privacy Policy.');
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      if (shouldUseMock()) {
+        await new Promise((r) => setTimeout(r, 300));
+      } else {
+        if (!email || !password) {
+          Alert.alert('Missing fields', 'Email and password are required.');
+          return;
+        }
+        const session = await authService.signUpWithPassword(email.trim(), password, name || undefined);
+        await hydrate(session.userId);
+      }
       login();
       router.replace('/(tabs)/home');
-    }, 400);
+    } catch (e) {
+      Alert.alert('Sign-up failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

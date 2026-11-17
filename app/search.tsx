@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -8,7 +8,9 @@ import { SearchBar } from '@/components/drama/SearchBar';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { searchDramas, SEARCH_SUGGESTIONS, GENRES } from '@/data';
+import type { Drama } from '@/data/types';
+import { SEARCH_SUGGESTIONS, GENRES } from '@/data';
+import * as content from '@/services/content';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_PADDING = 16;
@@ -19,11 +21,19 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) 
 export default function SearchScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q ?? '');
-  const results = useMemo(() => searchDramas(query), [query]);
+  const [results, setResults] = useState<Drama[]>([]);
 
+  useEffect(() => { if (q) setQuery(q); }, [q]);
+
+  // Debounced search — 300ms after the user stops typing.
   useEffect(() => {
-    if (q) setQuery(q);
-  }, [q]);
+    if (!query.trim()) { setResults([]); return; }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      content.searchDramas(query).then((r) => { if (!cancelled) setResults(r); }).catch(() => {});
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [query]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>

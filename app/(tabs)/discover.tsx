@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Dimensions } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -13,18 +13,10 @@ import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import {
-  GENRES,
-  getAllDramas,
-  getCompleted,
-  getNewReleases,
-  getPopular,
-  getRecommendedForYou,
-  getTrending,
-  SEARCH_SUGGESTIONS,
-} from '@/data';
-import { Genre } from '@/data/types';
+import { GENRES, SEARCH_SUGGESTIONS } from '@/data';
+import type { Drama, Genre } from '@/data/types';
 import { posterFor } from '@/data/images';
+import * as content from '@/services/content';
 
 const SORTS = ['Popular', 'Latest', 'Top Rated', 'Completed', 'Free'] as const;
 type SortKey = typeof SORTS[number];
@@ -39,9 +31,23 @@ export default function DiscoverScreen() {
   const [query, setQuery] = useState('');
   const [activeGenre, setActiveGenre] = useState<Genre | 'All'>('All');
   const [sort, setSort] = useState<SortKey>('Popular');
+  const [all, setAll] = useState<Drama[] | null>(null);
 
-  const all = getAllDramas();
+  useEffect(() => {
+    let cancelled = false;
+    content.listDramas({ limit: 100 })
+      .then((list) => { if (!cancelled) setAll(list); })
+      .catch(() => { if (!cancelled) setAll([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const trending = useMemo(() => (all ?? []).filter((d) => d.trending), [all]);
+  const newReleases = useMemo(() => [...(all ?? [])].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12), [all]);
+  const popular = useMemo(() => [...(all ?? [])].sort((a, b) => b.popularity - a.popularity).slice(0, 12), [all]);
+  const completedList = useMemo(() => (all ?? []).filter((d) => d.isCompleted), [all]);
+
   const filtered = useMemo(() => {
+    if (!all) return [];
     let items = all;
     if (activeGenre !== 'All') items = items.filter((d) => d.genres.includes(activeGenre));
     switch (sort) {
@@ -138,27 +144,36 @@ export default function DiscoverScreen() {
           ))}
         </View>
 
-        {/* Curated rows */}
-        <View style={{ marginTop: spacing.xxxl }}>
-          <SectionHeader title="Trending" />
-          <Carousel data={getTrending()} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
-        </View>
-        <View style={{ marginTop: spacing.xxl }}>
-          <SectionHeader title="Latest releases" />
-          <Carousel data={getNewReleases()} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
-        </View>
-        <View style={{ marginTop: spacing.xxl }}>
-          <SectionHeader title="Popular" />
-          <Carousel data={getPopular()} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
-        </View>
-        <View style={{ marginTop: spacing.xxl }}>
-          <SectionHeader title="Completed series" />
-          <Carousel data={getCompleted()} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
-        </View>
-        <View style={{ marginTop: spacing.xxl }}>
-          <SectionHeader title="Personalised for you" />
-          <Carousel data={getRecommendedForYou()} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
-        </View>
+        {/* Curated rows — derived locally from the dramas fetched above. */}
+        {trending.length > 0 && (
+          <View style={{ marginTop: spacing.xxxl }}>
+            <SectionHeader title="Trending" />
+            <Carousel data={trending} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
+          </View>
+        )}
+        {newReleases.length > 0 && (
+          <View style={{ marginTop: spacing.xxl }}>
+            <SectionHeader title="Latest releases" />
+            <Carousel data={newReleases} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
+          </View>
+        )}
+        {popular.length > 0 && (
+          <View style={{ marginTop: spacing.xxl }}>
+            <SectionHeader title="Popular" />
+            <Carousel data={popular} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
+          </View>
+        )}
+        {completedList.length > 0 && (
+          <View style={{ marginTop: spacing.xxl }}>
+            <SectionHeader title="Completed series" />
+            <Carousel data={completedList} keyExtractor={(d) => d.id} renderItem={(d) => <DramaCard drama={d} />} />
+          </View>
+        )}
+        {all === null && (
+          <View style={{ paddingVertical: spacing.huge, alignItems: 'center' }}>
+            <ActivityIndicator color={colors.brand} />
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

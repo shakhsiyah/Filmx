@@ -5,10 +5,40 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SystemUI from 'expo-system-ui';
 import { colors } from '@/theme/colors';
+import { onAuthStateChange, getSession } from '@/services/auth';
+import { useAppStore } from '@/store/useAppStore';
+import { shouldUseMock } from '@/lib/env';
 
 export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, []);
+
+  // Subscribe to auth state. When a session appears (restored from SecureStore
+  // on cold start, or after sign-in), hydrate the Zustand store from services.
+  // In mock mode this still fires once with the mock session so the store
+  // gets its initial state.
+  useEffect(() => {
+    const hydrate = useAppStore.getState().hydrateFromServices;
+    const setAuthed = useAppStore.setState;
+
+    // Prime from existing SecureStore session on launch.
+    getSession().then((s) => {
+      if (!s) return;
+      setAuthed({ authed: true });
+      if (!shouldUseMock()) hydrate(s.userId);
+    });
+
+    const unsub = onAuthStateChange((session) => {
+      if (session) {
+        setAuthed({ authed: true });
+        if (!shouldUseMock()) hydrate(session.userId);
+      } else if (!shouldUseMock()) {
+        // Real sign-out — flip local auth flag.
+        setAuthed({ authed: false });
+      }
+    });
+    return unsub;
   }, []);
 
   return (

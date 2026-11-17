@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -8,14 +8,42 @@ import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { NOTIFICATIONS } from '@/data';
+import type { Notification } from '@/data/types';
+import * as notificationsService from '@/services/notifications';
+import { getSession } from '@/services/auth';
 
 const FILTERS = ['All', 'New episodes', 'Promos', 'Rewards', 'System'] as const;
 
 export default function NotificationsScreen() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const [items, setItems] = useState<Notification[] | null>(null);
 
-  const filtered = NOTIFICATIONS.filter((n) => {
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const session = await getSession();
+      if (!session) { if (!cancelled) setItems([]); return; }
+      try {
+        const n = await notificationsService.listNotifications(session.userId, 100);
+        if (!cancelled) setItems(n);
+      } catch (e) {
+        if (!cancelled) setItems([]);
+        if (__DEV__) console.warn('Notifications load failed', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const markAllRead = async () => {
+    const session = await getSession();
+    if (!session) return;
+    try {
+      await notificationsService.markAllNotificationsRead(session.userId);
+      setItems((prev) => prev?.map((n) => ({ ...n, read: true })) ?? null);
+    } catch (e) { if (__DEV__) console.warn('markAllRead failed', e); }
+  };
+
+  const filtered = (items ?? []).filter((n) => {
     if (filter === 'All') return true;
     if (filter === 'New episodes') return n.type === 'new_episode';
     if (filter === 'Promos') return n.type === 'promo';
@@ -31,7 +59,7 @@ export default function NotificationsScreen() {
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
         <Text variant="title">Notifications</Text>
-        <Pressable hitSlop={10}>
+        <Pressable hitSlop={10} onPress={markAllRead}>
           <Text variant="caption" style={{ color: colors.brand, fontWeight: '700' }}>Mark all read</Text>
         </Pressable>
       </View>
@@ -43,7 +71,9 @@ export default function NotificationsScreen() {
       </ScrollView>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
-        {filtered.length === 0 ? (
+        {items === null ? (
+          <View style={styles.empty}><ActivityIndicator color={colors.brand} /></View>
+        ) : filtered.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="notifications-off" size={40} color={colors.textMuted} />
             <Text variant="h3" style={{ marginTop: spacing.md }}>No notifications</Text>
