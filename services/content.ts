@@ -1,8 +1,5 @@
 import { payload } from '@/lib/payload';
-import { shouldUseMock } from '@/lib/env';
 import { Drama, Episode, Genre, Language } from '@/data/types';
-import { DRAMAS, DRAMA_BY_ID } from '@/data/mock/dramas';
-import { EPISODES_BY_DRAMA } from '@/data/mock/episodes';
 import {
   PayloadDrama,
   PayloadEpisode,
@@ -83,11 +80,6 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
 const PUBLISHED = { status: { equals: 'published' } };
 
 export const listDramas = async (opts: { featured?: boolean; limit?: number } = {}): Promise<Drama[]> => {
-  if (shouldUseMock()) {
-    let list = DRAMAS;
-    if (opts.featured) list = list.filter((d) => d.trending);
-    return list.slice(0, opts.limit ?? list.length);
-  }
   const where: Record<string, any> = { ...PUBLISHED };
   if (opts.featured) where.featured = { equals: true };
   const res = await payload.find<PayloadDrama>('dramas', { where, depth: 2, limit: opts.limit ?? 50 });
@@ -95,7 +87,6 @@ export const listDramas = async (opts: { featured?: boolean; limit?: number } = 
 };
 
 export const getDrama = async (id: string): Promise<Drama | null> => {
-  if (shouldUseMock()) return DRAMA_BY_ID[id] ?? null;
   try {
     const d = await payload.findById<PayloadDrama>('dramas', id, 2);
     return payloadDramaToDrama(d);
@@ -105,7 +96,6 @@ export const getDrama = async (id: string): Promise<Drama | null> => {
 };
 
 export const listEpisodes = async (dramaId: string): Promise<Episode[]> => {
-  if (shouldUseMock()) return EPISODES_BY_DRAMA[dramaId] ?? [];
   const res = await payload.find<PayloadEpisode>('episodes', {
     where: { ...PUBLISHED, drama: { equals: dramaId } },
     sort: 'number',
@@ -118,15 +108,6 @@ export const listEpisodes = async (dramaId: string): Promise<Episode[]> => {
 export const searchDramas = async (query: string): Promise<Drama[]> => {
   const q = query.trim();
   if (!q) return [];
-  if (shouldUseMock()) {
-    const lower = q.toLowerCase();
-    return DRAMAS.filter(
-      (d) =>
-        d.title.toLowerCase().includes(lower) ||
-        d.synopsis.toLowerCase().includes(lower) ||
-        d.genres.some((g) => g.toLowerCase().includes(lower)),
-    );
-  }
   const res = await payload.find<PayloadDrama>('dramas', {
     where: {
       and: [PUBLISHED, { or: [

@@ -18,7 +18,7 @@ import { spacing } from '@/theme/spacing';
 import { GENRES, getContinueWatching } from '@/data';
 import type { Drama, Genre } from '@/data/types';
 import * as content from '@/services/content';
-import { shouldUseMock, env } from '@/lib/env';
+import { shouldUseMockContent, env } from '@/lib/env';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -58,11 +58,11 @@ export default function HomeScreen() {
         <StatusBar style="light" />
         <Text variant="h3" align="center">No dramas to show</Text>
         <Text variant="body" muted align="center" style={{ marginTop: spacing.md }}>
-          {shouldUseMock()
-            ? 'Mock mode is on but no mock dramas loaded. Check data/mock.'
+          {shouldUseMockContent()
+            ? `Content mock mode is on — set EXPO_PUBLIC_PAYLOAD_URL in .env and set EXPO_PUBLIC_USE_MOCK_DATA=false.`
             : error
               ? `Couldn't reach Payload at ${env.payloadBaseUrl ?? '<unset>'}.\n\n${error}`
-              : `No published dramas found at ${env.payloadBaseUrl ?? '<unset>'}. Run \`pnpm seed\` in Filmx-cms.`}
+              : `Payload at ${env.payloadBaseUrl ?? '<unset>'} returned 0 published dramas. Run \`pnpm seed\` in Filmx-cms, or check the admin panel that at least one drama has status=published.`}
         </Text>
         <Button
           title="Retry"

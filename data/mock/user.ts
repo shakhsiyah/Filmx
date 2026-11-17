@@ -13,7 +13,12 @@ import {
   Achievement,
 } from '../types';
 import { avatarFor, posterFor } from '../images';
-import { DRAMAS } from './dramas';
+
+// The static drama/episode mocks were removed — content now flows from
+// Payload via services/content.ts. Fixtures below that previously referenced
+// DRAMAS by index use placeholder IDs; they're only used by the mock paths
+// in user-data screens that haven't been wired to Supabase yet.
+const PLACEHOLDER_DRAMA_IDS = ['d-01', 'd-02', 'd-03', 'd-04', 'd-05', 'd-06', 'd-07', 'd-08', 'd-09', 'd-10'];
 
 export const MOCK_USER: User = {
   id: 'u-1',
@@ -45,9 +50,9 @@ export const PURCHASED_EPISODES = [
   'd-05-ep-20', 'd-05-ep-21',
 ];
 
-export const WATCH_HISTORY: WatchHistoryItem[] = DRAMAS.slice(0, 10).map((d, i) => ({
-  dramaId: d.id,
-  episodeId: `${d.id}-ep-${i + 1}`,
+export const WATCH_HISTORY: WatchHistoryItem[] = PLACEHOLDER_DRAMA_IDS.map((id, i) => ({
+  dramaId: id,
+  episodeId: `${id}-ep-${i + 1}`,
   watchedAt: new Date(Date.now() - i * 86_400_000 - 3600_000).toISOString(),
   completed: i % 3 !== 0,
 }));

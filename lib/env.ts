@@ -34,5 +34,15 @@ export const isSupabaseConfigured = (): boolean =>
 
 export const isPayloadConfigured = (): boolean => Boolean(env.payloadBaseUrl);
 
-export const shouldUseMock = (): boolean =>
-  env.useMockData || !isSupabaseConfigured() || !isPayloadConfigured();
+// Content (dramas/episodes/genres/banners) lives in Payload. Gated independently
+// so the app can be CMS-driven even before Supabase is wired.
+export const shouldUseMockContent = (): boolean =>
+  env.useMockData || !isPayloadConfigured();
+
+// User data (profile, watch history, coins, favorites) lives in Supabase.
+export const shouldUseMockUser = (): boolean =>
+  env.useMockData || !isSupabaseConfigured();
+
+// Legacy global switch. Kept so existing call sites compile; new code should
+// use the narrower gates above.
+export const shouldUseMock = shouldUseMockUser;
