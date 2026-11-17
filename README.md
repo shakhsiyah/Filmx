@@ -155,10 +155,73 @@ Per Phase 1 scope, none of these are implemented in this build:
 - [x] Search, filter, and genre-driven navigation all working against mock data
 - [x] No reliance on a backend — safe to run against mocks for UI review
 
-## Next phase (not in this build)
+## Backend integration (Phase 2)
 
-- Supabase auth + user profile sync
-- Payload CMS for drama / episode catalog
-- Cloudflare R2 for HLS / vertical video delivery
-- RevenueCat for IAP (coin packs + VIP)
-- Analytics (watch sessions, unlock funnel, ad rewards)
+Backend code lives in two places:
+
+- **Supabase** — user data, auth, RLS. SQL migrations in [`supabase/`](./supabase/README.md).
+- **Filmx-cms** — Payload CMS 3 for the content catalog, in the sibling repo [`shakhsiyah/Filmx-cms`](https://github.com/shakhsiyah/Filmx-cms).
+
+### Mobile → backend wiring
+
+The app has a service layer at `services/*` that wraps Supabase + Payload calls:
+
+| Module | Purpose |
+|--------|---------|
+| `services/auth.ts` | Sign in / sign up / session / auth state |
+| `services/content.ts` | Dramas, episodes, search (Payload REST) |
+| `services/user.ts` | Profile, preferences, device registration |
+| `services/viewing.ts` | Watch history, watchlist, likes, reviews |
+| `services/monetisation.ts` | Wallet, coin transactions, episode unlocks, coin packages |
+| `services/rewards.ts` | Task catalog, daily check-in, claim |
+| `services/notifications.ts` | Notification inbox + mark-read |
+
+Each service checks `shouldUseMock()` first and returns in-memory fixtures when
+either (a) the mock flag is on, or (b) env vars are missing. **The app runs
+today with zero backend configured.**
+
+### Env vars
+
+Copy `.env.example` to `.env` and fill in:
+
+```sh
+EXPO_PUBLIC_USE_MOCK_DATA=true        # flip to false once Supabase + Payload are reachable
+EXPO_PUBLIC_SUPABASE_URL=...          # https://<ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=...     # anon key — safe in the client
+EXPO_PUBLIC_PAYLOAD_URL=...           # https://cms.filmx.example (no trailing slash)
+```
+
+**Never put the Supabase service-role key or Payload admin JWT secret here.**
+Those live only on the server.
+
+### Install new dependencies
+
+Phase 2 added `@supabase/supabase-js` and `react-native-url-polyfill`. Run:
+
+```sh
+bun install    # or npm install / pnpm install
+# iOS pods must be re-installed after dependency changes:
+cd ios && pod install && cd ..
+```
+
+### Switching from mock to real
+
+1. Deploy `Filmx-cms` (see its README).
+2. Apply Supabase migrations (see `supabase/README.md`).
+3. Set the four env vars above.
+4. Set `EXPO_PUBLIC_USE_MOCK_DATA=false` and reload.
+5. The app will hydrate watchlist / favorites / unlocks / wallet from Supabase
+   on boot (via `useAppStore.hydrateFromServices`). Drama catalog + episodes
+   stream from Payload on demand.
+
+### Still not done
+
+- Hydrate hook isn't automatically called yet — needs to be invoked from the
+  root layout once auth is wired up end-to-end.
+- Login / register screens still use mock sign-in. Hook them to
+  `services/auth.ts` when ready.
+- IAP receipts (App Store / Play Store) need an Edge Function to validate and
+  credit the coin ledger — not built yet.
+- VIP expiry cron job — not built yet.
+- Video streaming black-screen fix (from the earlier debug session) is still
+  pending the `cd ios && rm -rf Pods Podfile.lock build && pod install` reset.

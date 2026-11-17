@@ -1,0 +1,150 @@
+import { supabase } from '@/lib/supabase';
+import { shouldUseMock } from '@/lib/env';
+import { CONTINUE_WATCHING, MY_WATCHLIST, MY_LIST_FAVORITES, WATCH_HISTORY } from '@/data/mock/user';
+
+export type WatchHistoryRow = {
+  user_id: string;
+  drama_id: string;
+  episode_id: string;
+  episode_number: number;
+  progress_seconds: number;
+  duration_seconds: number;
+  completed: boolean;
+  last_watched_at: string;
+};
+
+export type WatchlistRow = {
+  user_id: string;
+  drama_id: string;
+  added_at: string;
+};
+
+export type LikeRow = {
+  user_id: string;
+  target_type: 'drama' | 'episode';
+  target_id: string;
+  created_at: string;
+};
+
+// --- Watch history --------------------------------------------------------
+
+export const listWatchHistory = async (userId: string, limit = 30): Promise<WatchHistoryRow[]> => {
+  if (shouldUseMock()) {
+    return WATCH_HISTORY.slice(0, limit).map((h) => ({
+      user_id: userId,
+      drama_id: h.dramaId,
+      episode_id: h.episodeId,
+      episode_number: 1,
+      progress_seconds: 0,
+      duration_seconds: 0,
+      completed: h.completed,
+      last_watched_at: h.watchedAt,
+    }));
+  }
+  const { data, error } = await supabase()
+    .from('watch_history')
+    .select('*')
+    .eq('user_id', userId)
+    .order('last_watched_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data as WatchHistoryRow[];
+};
+
+export const listContinueWatching = async (userId: string, limit = 10): Promise<WatchHistoryRow[]> => {
+  if (shouldUseMock()) {
+    return CONTINUE_WATCHING.slice(0, limit).map((c) => ({
+      user_id: userId,
+      drama_id: c.dramaId,
+      episode_id: c.episodeId,
+      episode_number: 1,
+      progress_seconds: Math.round(c.progress * 600),
+      duration_seconds: 600,
+      completed: false,
+      last_watched_at: c.updatedAt,
+    }));
+  }
+  const { data, error } = await supabase()
+    .from('watch_history')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('completed', false)
+    .order('last_watched_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data as WatchHistoryRow[];
+};
+
+export const recordWatchProgress = async (args: {
+  dramaId: string;
+  episodeId: string;
+  episodeNumber: number;
+  progressSeconds: number;
+  durationSeconds: number;
+}): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().rpc('record_watch_progress', {
+    p_drama_id: args.dramaId,
+    p_episode_id: args.episodeId,
+    p_episode_number: args.episodeNumber,
+    p_progress_seconds: args.progressSeconds,
+    p_duration_seconds: args.durationSeconds,
+  });
+  if (error) throw error;
+};
+
+// --- Watchlist ------------------------------------------------------------
+
+export const listWatchlist = async (userId: string): Promise<string[]> => {
+  if (shouldUseMock()) return [...MY_WATCHLIST];
+  const { data, error } = await supabase()
+    .from('watchlist')
+    .select('drama_id')
+    .eq('user_id', userId)
+    .order('added_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => r.drama_id as string);
+};
+
+export const addToWatchlist = async (dramaId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().from('watchlist').insert({ drama_id: dramaId });
+  if (error && error.code !== '23505') throw error; // 23505 = unique violation (already there)
+};
+
+export const removeFromWatchlist = async (dramaId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().from('watchlist').delete().eq('drama_id', dramaId);
+  if (error) throw error;
+};
+
+// --- Likes / favorites ----------------------------------------------------
+
+export const listFavorites = async (userId: string): Promise<string[]> => {
+  if (shouldUseMock()) return [...MY_LIST_FAVORITES];
+  const { data, error } = await supabase()
+    .from('likes')
+    .select('target_id')
+    .eq('user_id', userId)
+    .eq('target_type', 'drama');
+  if (error) throw error;
+  return (data ?? []).map((r) => r.target_id as string);
+};
+
+export const likeDrama = async (dramaId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase()
+    .from('likes')
+    .insert({ target_type: 'drama', target_id: dramaId });
+  if (error && error.code !== '23505') throw error;
+};
+
+export const unlikeDrama = async (dramaId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase()
+    .from('likes')
+    .delete()
+    .eq('target_type', 'drama')
+    .eq('target_id', dramaId);
+  if (error) throw error;
+};

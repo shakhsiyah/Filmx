@@ -1,0 +1,143 @@
+import { payload } from '@/lib/payload';
+import { shouldUseMock } from '@/lib/env';
+import { Drama, Episode, Genre, Language } from '@/data/types';
+import { DRAMAS, DRAMA_BY_ID } from '@/data/mock/dramas';
+import { EPISODES_BY_DRAMA } from '@/data/mock/episodes';
+import {
+  PayloadDrama,
+  PayloadEpisode,
+  PayloadGenre,
+  PayloadLanguage,
+  asMediaUrl,
+} from './_payloadTypes';
+
+// --- Payload → mobile mappers ---------------------------------------------
+
+const toGenre = (g: PayloadGenre | string): Genre | null => {
+  if (typeof g === 'string') return null;
+  // Our mobile Genre type is a closed union of hand-picked labels.
+  // Any new genre added in Payload that isn't in the union will be dropped
+  // until the mobile type is widened.
+  const allowed: Genre[] = [
+    'Romance', 'Billionaire', 'CEO', 'Revenge', 'Werewolf',
+    'Fantasy', 'Thriller', 'Family', 'Historical', 'Comedy', 'Action', 'Mystery',
+  ];
+  return (allowed as string[]).includes(g.name) ? (g.name as Genre) : null;
+};
+
+const toLanguage = (l: PayloadLanguage | string): Language => {
+  if (typeof l === 'string') return 'English';
+  const allowed: Language[] = ['English', 'Spanish', 'Portuguese', 'French', 'German', 'Indonesian'];
+  return (allowed as string[]).includes(l.name) ? (l.name as Language) : 'English';
+};
+
+const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
+  id: d.id,
+  title: d.title,
+  synopsis: d.synopsis,
+  genres: (d.genres ?? []).map(toGenre).filter((g): g is Genre => !!g),
+  language: toLanguage(d.languageOriginal),
+  releasedAt: d.releaseDate,
+  episodeCount: 0, // populated later by a secondary query if needed
+  totalDurationMin: 0,
+  rating: 0,
+  popularity: 0,
+  trending: d.featured ?? false,
+  isExclusive: d.vipOnly ?? false,
+  isCompleted: d.completed ?? false,
+  isNew: false,
+  posterUrl: asMediaUrl(d.poster, 'poster') ?? '',
+  portraitUrl: asMediaUrl(d.poster, 'card') ?? asMediaUrl(d.poster, 'poster') ?? '',
+  backdropUrl: asMediaUrl(d.cover, 'hero') ?? asMediaUrl(d.cover) ?? '',
+  trailerUrl: asMediaUrl(d.trailer),
+  cast: (d.cast ?? [])
+    .map((c) => {
+      if (typeof c.member === 'string') return null;
+      return {
+        id: c.member.id,
+        name: c.member.name,
+        role: c.role,
+        avatarUrl: asMediaUrl(c.member.headshot, 'thumbnail') ?? '',
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x),
+});
+
+const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode => ({
+  id: e.id,
+  dramaId,
+  number: e.number,
+  title: e.title,
+  synopsis: e.synopsis ?? '',
+  durationSec: e.durationSeconds,
+  thumbnailUrl: asMediaUrl(e.thumbnail, 'card') ?? '',
+  videoUrl: asMediaUrl(e.video) ?? '',
+  posterUrl: asMediaUrl(e.thumbnail, 'poster') ?? asMediaUrl(e.thumbnail) ?? '',
+  access: e.access === 'free' ? 'free' : e.access === 'vip' ? 'vip' : 'coin',
+  coinPrice: e.coinPrice,
+  releasedAt: e.publishAt ?? e.createdAt,
+});
+
+// --- Catalog queries ------------------------------------------------------
+
+const PUBLISHED = { status: { equals: 'published' } };
+
+export const listDramas = async (opts: { featured?: boolean; limit?: number } = {}): Promise<Drama[]> => {
+  if (shouldUseMock()) {
+    let list = DRAMAS;
+    if (opts.featured) list = list.filter((d) => d.trending);
+    return list.slice(0, opts.limit ?? list.length);
+  }
+  const where: Record<string, any> = { ...PUBLISHED };
+  if (opts.featured) where.featured = { equals: true };
+  const res = await payload.find<PayloadDrama>('dramas', { where, depth: 2, limit: opts.limit ?? 50 });
+  return res.docs.map(payloadDramaToDrama);
+};
+
+export const getDrama = async (id: string): Promise<Drama | null> => {
+  if (shouldUseMock()) return DRAMA_BY_ID[id] ?? null;
+  try {
+    const d = await payload.findById<PayloadDrama>('dramas', id, 2);
+    return payloadDramaToDrama(d);
+  } catch {
+    return null;
+  }
+};
+
+export const listEpisodes = async (dramaId: string): Promise<Episode[]> => {
+  if (shouldUseMock()) return EPISODES_BY_DRAMA[dramaId] ?? [];
+  const res = await payload.find<PayloadEpisode>('episodes', {
+    where: { ...PUBLISHED, drama: { equals: dramaId } },
+    sort: 'number',
+    depth: 1,
+    limit: 100,
+  });
+  return res.docs.map((e) => payloadEpisodeToEpisode(e, dramaId));
+};
+
+export const searchDramas = async (query: string): Promise<Drama[]> => {
+  const q = query.trim();
+  if (!q) return [];
+  if (shouldUseMock()) {
+    const lower = q.toLowerCase();
+    return DRAMAS.filter(
+      (d) =>
+        d.title.toLowerCase().includes(lower) ||
+        d.synopsis.toLowerCase().includes(lower) ||
+        d.genres.some((g) => g.toLowerCase().includes(lower)),
+    );
+  }
+  const res = await payload.find<PayloadDrama>('dramas', {
+    where: {
+      and: [PUBLISHED, { or: [
+        { title: { like: q } },
+        { synopsis: { like: q } },
+      ] }],
+    },
+    depth: 1,
+    limit: 50,
+  });
+  return res.docs.map(payloadDramaToDrama);
+};
+
+export const listTrending = async (): Promise<Drama[]> => listDramas({ featured: true, limit: 20 });

@@ -98,7 +98,7 @@ export default function PlayerScreen() {
     }
     Alert.alert('Unlock episode', `Spend ${cost} coins to unlock Ep ${ep.number}?`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Unlock', onPress: () => unlockEpisode(ep.id, cost) },
+      { text: 'Unlock', onPress: () => unlockEpisode(ep.dramaId, ep.id, cost) },
     ]);
   };
 
