@@ -2,19 +2,26 @@ import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/theme/colors';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function SplashScreen() {
-  const { authed, onboardingComplete } = useAppStore();
+  const authed = useAppStore((s) => s.authed);
+  const onboardingComplete = useAppStore((s) => s.onboardingComplete);
+  console.log('[splash] render', { authed, onboardingComplete });
 
   useEffect(() => {
+    console.log('[splash] effect scheduled');
     const t = setTimeout(() => {
-      if (!onboardingComplete) router.replace('/(auth)/onboarding');
-      else if (!authed) router.replace('/(auth)/login');
-      else router.replace('/(tabs)/home');
+      const dest = !onboardingComplete
+        ? '/(auth)/onboarding'
+        : !authed
+          ? '/(auth)/login'
+          : '/(tabs)/home';
+      console.log('[splash] navigating to', dest);
+      router.replace(dest as any);
+      console.log('[splash] navigate returned (no sync throw)');
     }, 1300);
     return () => clearTimeout(t);
   }, [authed, onboardingComplete]);
@@ -26,22 +33,22 @@ export default function SplashScreen() {
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <Animated.View entering={FadeIn.duration(600)} style={styles.logoWrap}>
+      <View style={styles.logoWrap}>
         <Text variant="display" style={styles.logoLetter}>
           F
         </Text>
         <View style={styles.logoAccent} />
-      </Animated.View>
-      <Animated.View entering={FadeInUp.delay(300).duration(500)}>
+      </View>
+      <View>
         <Text variant="h1" style={styles.brand}>
           FILMX
         </Text>
-      </Animated.View>
-      <Animated.View entering={FadeInUp.delay(600).duration(500)}>
+      </View>
+      <View>
         <Text variant="caption" muted align="center" style={styles.tag}>
           Premium short dramas · All in one place
         </Text>
-      </Animated.View>
+      </View>
     </View>
   );
 }

@@ -1,39 +1,36 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
-import Constants from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { supabase, getSupabase } from '@/lib/supabase';
 import { shouldUseMockUser } from '@/lib/env';
 import { getSession } from './auth';
 
-// Behaviour when a notification arrives while the app is in the foreground.
-// Users will see a banner + hear sound; tweak per section when needed.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+// expo-notifications requires a native dev build (ExpoPushTokenManager is absent
+// in Expo Go). try/catch around require() does NOT work in Metro — the module
+// registry marks the module as failed and re-emits synchronously, bypassing the
+// catch block. Instead we probe the native module with requireOptionalNativeModule
+// (which returns null instead of throwing) before ever calling require().
+function getNotifications() {
+  if (!requireOptionalNativeModule('ExpoPushTokenManager')) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-notifications') as typeof import('expo-notifications');
+}
 
-/**
- * Request permission + fetch the Expo push token + register it in
- * public.user_devices so the backend can target this device.
- *
- * Returns the token string, or null if permission was denied / device can't
- * receive push (simulator, missing EAS project id).
- *
- * Idempotent per (user_id, device_id) via upsert on the Supabase side.
- */
 export const registerForPushNotifications = async (): Promise<string | null> => {
   if (shouldUseMockUser()) return null;
-  if (!Device.isDevice) {
-    // Simulators can't receive real push notifications.
-    return null;
-  }
 
-  // Ask for permission if we don't already have it.
+  const Notifications = getNotifications();
+  if (!Notifications) return null;
+
+  // Configure foreground notification display (once per session).
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+
   const existing = await Notifications.getPermissionsAsync();
   let status = existing.status;
   if (status !== 'granted') {
@@ -42,7 +39,6 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
   }
   if (status !== 'granted') return null;
 
-  // Android needs a named channel before we can target it.
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Default',
@@ -51,37 +47,34 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     });
   }
 
-  const projectId =
-    Constants.expoConfig?.extra?.eas?.projectId ??
-    Constants.easConfig?.projectId ??
-    undefined;
-
-  let tokenResponse;
+  // getExpoPushTokenAsync requires a real device + EAS project id.
+  // On a simulator or Expo Go it throws — we catch and return null gracefully.
+  let token: string;
   try {
-    tokenResponse = await Notifications.getExpoPushTokenAsync(
+    const projectId = getEasProjectId();
+    const res = await Notifications.getExpoPushTokenAsync(
       projectId ? { projectId } : undefined,
     );
+    token = res.data;
   } catch (e) {
-    if (__DEV__) console.warn('getExpoPushTokenAsync failed', e);
+    if (__DEV__) console.warn('getExpoPushTokenAsync failed (simulator / Expo Go?)', e);
     return null;
   }
-  const token = tokenResponse.data;
 
-  // Persist to Supabase so the send-notification function can target this device.
   try {
     const session = await getSession();
     if (session) {
-      const deviceId =
-        (Device.osInternalBuildId ?? Device.modelId ?? Device.modelName ?? 'unknown') + ':' + Platform.OS;
+      // Derive a stable device id without expo-device (not available in Expo Go).
+      const deviceId = `${Platform.OS}:${Platform.Version ?? 'unknown'}`;
       await supabase().from('user_devices').upsert(
         {
           user_id: session.userId,
           device_id: deviceId,
-          platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
+          platform: Platform.OS === 'ios' ? 'ios' : 'android',
           expo_push_token: token,
-          model: Device.modelName ?? null,
-          os_version: Device.osVersion ?? null,
-          app_version: Constants.expoConfig?.version ?? null,
+          model: null,
+          os_version: String(Platform.Version ?? ''),
+          app_version: getAppVersion(),
           last_seen_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,device_id' },
@@ -94,16 +87,11 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
   return token;
 };
 
-/**
- * Deep-link handler for notifications tapped while the app is backgrounded.
- * Expects notification data payloads shaped like:
- *   { kind: 'drama' | 'episode' | 'url' | 'vip' | 'coins', target?: string }
- *
- * Call from the root layout with the router instance.
- */
 export const onNotificationTapped = (
   callback: (data: { kind?: string; target?: string } & Record<string, unknown>) => void,
 ): (() => void) => {
+  const Notifications = getNotifications();
+  if (!Notifications) return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
     const data = (resp.notification.request.content.data ?? {}) as any;
     callback(data);
@@ -111,7 +99,6 @@ export const onNotificationTapped = (
   return () => sub.remove();
 };
 
-/** Unregister this device (called on sign-out). */
 export const unregisterPushNotifications = async (): Promise<void> => {
   if (shouldUseMockUser()) return;
   const client = getSupabase();
@@ -127,3 +114,31 @@ export const unregisterPushNotifications = async (): Promise<void> => {
     // ignore
   }
 };
+
+// ---------------------------------------------------------------------------
+// Helpers that read Expo config without importing expo-constants/expo-device
+// as top-level static imports (those packages require native modules absent
+// in Expo Go and cannot be safely require()'d in a try/catch either).
+// ---------------------------------------------------------------------------
+
+function getEasProjectId(): string | undefined {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const C = require('expo-constants') as typeof import('expo-constants');
+    const cfg = (C.default ?? C) as any;
+    return cfg?.expoConfig?.extra?.eas?.projectId ?? cfg?.easConfig?.projectId ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getAppVersion(): string | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const C = require('expo-constants') as typeof import('expo-constants');
+    const cfg = (C.default ?? C) as any;
+    return cfg?.expoConfig?.version ?? null;
+  } catch {
+    return null;
+  }
+}

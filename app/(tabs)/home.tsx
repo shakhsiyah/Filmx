@@ -21,17 +21,21 @@ import * as content from '@/services/content';
 import { shouldUseMockContent, env } from '@/lib/env';
 
 export default function HomeScreen() {
+  console.log('[home] render start');
   const insets = useSafeAreaInsets();
   const [dramas, setDramas] = useState<Drama[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    console.log('[home] effect: fetching dramas');
     let cancelled = false;
     (async () => {
       try {
         const all = await content.listDramas({ limit: 100 });
+        console.log('[home] listDramas resolved, count=', all?.length ?? 0);
         if (!cancelled) setDramas(all);
       } catch (e) {
+        console.error('[home] listDramas failed', e);
         if (!cancelled) {
           setError(e instanceof Error ? e.message : String(e));
           setDramas([]);

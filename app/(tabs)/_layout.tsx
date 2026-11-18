@@ -14,6 +14,7 @@ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inacti
 };
 
 export default function TabLayout() {
+  console.log('[tabs-layout] render');
   return (
     <Tabs
       screenOptions={({ route }) => ({
