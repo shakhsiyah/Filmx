@@ -29,7 +29,7 @@ const toLanguage = (l: PayloadLanguage | string): Language => {
 };
 
 const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
-  id: d.id,
+  id: String(d.id),
   title: d.title,
   synopsis: d.synopsis,
   genres: (d.genres ?? []).map(toGenre).filter((g): g is Genre => !!g),
@@ -51,7 +51,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
     .map((c) => {
       if (typeof c.member === 'string') return null;
       return {
-        id: c.member.id,
+        id: String(c.member.id),
         name: c.member.name,
         role: c.role,
         avatarUrl: asMediaUrl(c.member.headshot, 'thumbnail') ?? '',
@@ -61,7 +61,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
 });
 
 const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode => ({
-  id: e.id,
+  id: String(e.id),
   dramaId,
   number: e.number,
   title: e.title,

@@ -102,7 +102,18 @@ export const unlockEpisodeWithCoins = async (args: {
   }>('unlock-episode', {
     body: { episodeId: args.episodeId },
   });
-  if (error) throw error;
+  if (error) {
+    // FunctionsHttpError wraps the raw Response in .context — parse it for the real message.
+    try {
+      const body = await (error as any).context?.json?.();
+      const msg = body?.error ?? body?.message ?? error.message;
+      const detail = body?.detail ? `: ${body.detail}` : '';
+      throw new Error(`${msg}${detail}`);
+    } catch (parseErr) {
+      if (parseErr instanceof Error && parseErr.message !== error.message) throw parseErr;
+    }
+    throw error;
+  }
   if (!data?.ok) {
     throw new Error(data?.error ?? 'unlock_failed');
   }

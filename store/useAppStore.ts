@@ -34,7 +34,7 @@ type AppState = {
 
   spendCoins: (amount: number) => boolean;
   addCoins: (amount: number) => void;
-  unlockEpisode: (dramaId: string, episodeId: string, coinCost: number) => Promise<boolean>;
+  unlockEpisode: (dramaId: string, episodeId: string, coinCost: number) => Promise<void>;
   activateVip: () => void;
 };
 
@@ -115,8 +115,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   unlockEpisode: async (dramaId, episodeId, coinCost) => {
     const s = get();
-    if (s.unlockedEpisodes.includes(episodeId)) return true;
-    if (s.user.coins < coinCost) return false;
+    if (s.unlockedEpisodes.includes(episodeId)) return;
 
     // Optimistic update — snappy UI.
     set({
@@ -128,15 +127,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       // expectedCost is informational only — the Edge Function determines the
       // real price from Payload server-side (prevents price spoofing).
       await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost });
-      return true;
     } catch (err) {
       // Roll back on failure (insufficient_coins, network, etc.)
       set({
         user: { ...s.user, coins: s.user.coins },
         unlockedEpisodes: s.unlockedEpisodes,
       });
-      if (__DEV__) console.warn('unlockEpisode failed', err);
-      return false;
+      const msg = err instanceof Error ? err.message : 'unlock_failed';
+      console.error('[unlockEpisode] failed:', msg);
+      throw new Error(msg);
     }
   },
 
