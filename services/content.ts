@@ -100,25 +100,33 @@ export const getDrama = async (id: string): Promise<Drama | null> => {
 };
 
 // Fetches published episode counts for a batch of dramas in a single request
-// and backfills drama.episodeCount in place. Relies on depth=0 so the `drama`
-// field on each episode comes back as the id string rather than a nested doc.
+// and backfills drama.episodeCount in place. At depth=0 the `drama` field on
+// each episode comes back as the raw id — a number on Postgres, a string on
+// Mongo. We coerce both sides to strings so the lookup works either way.
 const hydrateEpisodeCounts = async (dramas: Drama[]): Promise<void> => {
   if (dramas.length === 0) return;
   try {
     const res = await payload.find<PayloadEpisode>('episodes', {
       where: {
         ...PUBLISHED,
-        drama: { in: dramas.map((d) => d.id).join(',') },
+        drama: { in: dramas.map((d) => String(d.id)).join(',') },
       },
       depth: 0,
       limit: 500,
     });
     const counts = new Map<string, number>();
     for (const e of res.docs) {
-      const id = typeof e.drama === 'string' ? e.drama : e.drama?.id;
-      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+      const rawId =
+        e.drama == null
+          ? null
+          : typeof e.drama === 'object'
+            ? (e.drama as { id: string | number }).id
+            : (e.drama as string | number);
+      if (rawId == null) continue;
+      const id = String(rawId);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
     }
-    for (const d of dramas) d.episodeCount = counts.get(d.id) ?? 0;
+    for (const d of dramas) d.episodeCount = counts.get(String(d.id)) ?? 0;
   } catch {
     // Leave counts at 0 if the count query fails — caller handles that case.
   }
