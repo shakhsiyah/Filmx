@@ -109,7 +109,7 @@ const hydrateEpisodeCounts = async (dramas: Drama[]): Promise<void> => {
     const res = await payload.find<PayloadEpisode>('episodes', {
       where: {
         ...PUBLISHED,
-        drama: { in: dramas.map((d) => String(d.id)).join(',') },
+        drama: { in: dramas.map((d) => String(d.id)) },
       },
       depth: 0,
       limit: 500,

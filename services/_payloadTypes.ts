@@ -22,6 +22,14 @@ export type PayloadMedia = {
   };
 };
 
+export type PayloadVideo = {
+  id: string;
+  url: string;
+  mimeType?: string;
+  filename?: string;
+  title?: string;
+};
+
 export type PayloadLanguage = {
   id: string;
   name: string;
@@ -82,7 +90,7 @@ export type PayloadEpisode = {
   title: string;
   synopsis?: string;
   thumbnail: PayloadMedia | string;
-  video: PayloadMedia | string;
+  video: PayloadVideo | string;
   durationSeconds: number;
   access: 'free' | 'coins' | 'vip';
   coinPrice?: number;
@@ -154,9 +162,12 @@ export type PayloadRewardTask = {
 export const asId = (v: string | { id: string } | undefined): string | undefined =>
   typeof v === 'string' ? v : v?.id;
 
-export const asMediaUrl = (v: PayloadMedia | string | undefined, size?: keyof NonNullable<PayloadMedia['sizes']>): string | undefined => {
+export const asMediaUrl = (
+  v: PayloadMedia | PayloadVideo | string | undefined,
+  size?: keyof NonNullable<PayloadMedia['sizes']>,
+): string | undefined => {
   if (!v) return undefined;
-  if (typeof v === 'string') return undefined; // only the id — caller should populate media first
-  if (size && v.sizes?.[size]?.url) return v.sizes[size]!.url;
+  if (typeof v === 'string') return undefined; // only the id — caller should populate first
+  if (size && 'sizes' in v && v.sizes?.[size]?.url) return v.sizes[size]!.url;
   return v.url;
 };
