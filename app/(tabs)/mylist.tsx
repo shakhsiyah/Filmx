@@ -108,7 +108,7 @@ export default function MyListScreen() {
         return (
           <Pressable
             key={h.episode_id}
-            onPress={() => router.push({ pathname: '/drama/[id]', params: { id: d.id } })}
+            onPress={() => router.push({ pathname: '/player', params: { dramaId: d.id, episodeNumber: String(h.episode_number) } })}
             style={styles.historyRow}
           >
             <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />

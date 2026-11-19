@@ -124,6 +124,7 @@ export default function PlayerScreen() {
   const [firstFrameDrawn, setFirstFrameDrawn] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [resumeSeconds, setResumeSeconds] = useState(0);
+  const resumeSecondsRef = useRef(0);
 
   // Fetch signed URL + resume position when the active episode changes.
   // Also preload the next episode's URL so swipe-up is instant.
@@ -134,6 +135,7 @@ export default function PlayerScreen() {
 
     setSignedUrl(null);
     setResumeSeconds(0);
+    resumeSecondsRef.current = 0;
     setProgress(0);
     setFirstFrameDrawn(false);
     setViewCount(0);
@@ -159,7 +161,14 @@ export default function PlayerScreen() {
           const rows = await viewing.listWatchHistory(session.userId, 50);
           const match = rows.find((r) => r.episode_id === ep.id);
           if (match && !match.completed && match.progress_seconds > 10) {
+            resumeSecondsRef.current = match.progress_seconds;
             setResumeSeconds(match.progress_seconds);
+            // If onLoad already fired (video buffered before history fetch returned),
+            // seek now — otherwise onLoad will pick it up from the ref.
+            if (durationRef.current > 0 && match.progress_seconds < durationRef.current - 5) {
+              videoRef.current?.seek(match.progress_seconds);
+              currentTimeRef.current = match.progress_seconds;
+            }
           }
         }
       } catch {
@@ -310,10 +319,10 @@ export default function PlayerScreen() {
               playWhenInactive={false}
               onLoad={(d: OnLoadData) => {
                 durationRef.current = d.duration;
-                // Resume from the last-watched position if we have one.
-                if (resumeSeconds > 0 && resumeSeconds < d.duration - 5) {
-                  videoRef.current?.seek(resumeSeconds);
-                  currentTimeRef.current = resumeSeconds;
+                const resume = resumeSecondsRef.current;
+                if (resume > 0 && resume < d.duration - 5) {
+                  videoRef.current?.seek(resume);
+                  currentTimeRef.current = resume;
                 }
               }}
               onProgress={({ currentTime }: OnProgressData) => {
