@@ -296,19 +296,20 @@ export default function PlayerScreen() {
         collapsable={false}
         pointerEvents="none"
       >
-        {/* Poster behind the video — fades when the first frame draws */}
-        <Image
-          source={{ uri: activeEpisode.posterUrl }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={160}
-        />
+        {/* Poster only when there is no video URL — avoids flash when video is available */}
+        {!activeEpisode.videoUrl ? (
+          <Image
+            source={{ uri: activeEpisode.posterUrl }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+          />
+        ) : null}
 
         {activeUnlocked ? (
           <View style={StyleSheet.absoluteFill} collapsable={false}>
             <Video
               ref={videoRef}
-              source={{ uri: signedUrl ?? (activeEpisode.videoUrl as string) }}
+              source={{ uri: activeEpisode.videoUrl || signedUrl || '' }}
               style={StyleSheet.absoluteFill}
               resizeMode="cover"
               paused={paused}
