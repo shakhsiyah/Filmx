@@ -10,13 +10,14 @@ import {
   Alert,
   ActivityIndicator,
   AppState,
+  Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import Video, { VideoRef, OnProgressData, OnLoadData } from 'react-native-video';
+import Video, { VideoRef, OnProgressData, OnLoadData, ViewType } from 'react-native-video';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { CoinPill } from '@/components/drama/CoinPill';
@@ -46,8 +47,11 @@ export default function PlayerScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const listRef = useRef<FlatList>(null);
-  const videoRef = useRef<VideoRef>(null);
-  const durationRef = useRef(0);
+  // One player per mounted episode (previous / active / next), keyed by episode id.
+  const videoRefs = useRef<Record<string, VideoRef | null>>({});
+  const durationsRef = useRef<Record<string, number>>({});   // per-episode duration (s)
+  const positionsRef = useRef<Record<string, number>>({});   // per-episode last position (s)
+  const durationRef = useRef(0);           // duration of the ACTIVE episode
   const currentTimeRef = useRef(0);        // seconds, updated by onProgress
   const lastFlushedTimeRef = useRef(0);    // last currentTime we pushed to Supabase
   const endedRef = useRef(false);
@@ -125,7 +129,7 @@ export default function PlayerScreen() {
   const shouldSignEpisode = useCallback((ep: Episode): boolean => {
     if (typeof ep.videoUrl === 'string' && ep.videoUrl.length > 0) return false;
     if (ep.access === 'vip' && !vipActive) return false;
-    if (ep.access === 'coins' && !unlockedEpisodes.includes(ep.id)) return false;
+    if (ep.access === 'coin' && !unlockedEpisodes.includes(ep.id)) return false;
     return true;
   }, [vipActive, unlockedEpisodes]);
   const favorites = useAppStore((s) => s.favorites);
@@ -142,7 +146,9 @@ export default function PlayerScreen() {
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [firstFrameDrawn, setFirstFrameDrawn] = useState(false);
+  // Episodes whose player has drawn its first frame. Preloaded neighbours get
+  // here while hidden, so swiping to them shows video immediately.
+  const [readyIds, setReadyIds] = useState<Record<string, true>>({});
   // Per-episode signed URL cache — keyed by episode ID so going back to a
   // previously-visited episode reuses the fetched URL immediately instead of
   // waiting 30s for a new Edge Function call.
@@ -159,13 +165,25 @@ export default function PlayerScreen() {
 
     setResumeSeconds(0);
     resumeSecondsRef.current = 0;
-    setProgress(0);
-    setFirstFrameDrawn(false);
+    setPaused(false); // a pause on the previous episode must not carry over
     setViewCount(0);
     viewIncrementedRef.current = false;
     endedRef.current = false;
-    currentTimeRef.current = 0;
-    lastFlushedTimeRef.current = 0;
+
+    // The player for this episode may already be mounted (preloaded neighbour or
+    // a revisit), so pick up its known duration/position instead of assuming 0.
+    const dur = durationsRef.current[ep.id] ?? 0;
+    let pos = positionsRef.current[ep.id] ?? 0;
+    if (dur > 0 && pos >= dur - 1) {
+      // Coming back to an episode that already finished — restart it.
+      videoRefs.current[ep.id]?.seek(0);
+      pos = 0;
+      positionsRef.current[ep.id] = 0;
+    }
+    durationRef.current = dur;
+    currentTimeRef.current = pos;
+    lastFlushedTimeRef.current = pos;
+    setProgress(dur > 0 ? pos / dur : 0);
 
     (async () => {
       // 1. Signed URL — getSignedEpisodeUrl now caches + deduplicates, so this
@@ -173,7 +191,7 @@ export default function PlayerScreen() {
       // prefetch calls. Store the result regardless of `cancelled` so going back
       // to this episode later finds the URL ready in signedUrls state.
       // Skip the Edge Function entirely when the episode already has a direct
-      // URL from Payload — the Video component will use ep.videoUrl via videoSource.
+      // URL from Payload — the Video component will use ep.videoUrl via sourceFor().
       if (shouldSignEpisode(ep)) {
         try {
           const signed = await streaming.getSignedEpisodeUrl(ep.id);
@@ -189,6 +207,16 @@ export default function PlayerScreen() {
         }
       }
 
+      // 1b. Resolve URLs for the neighbours too, so their players can mount and
+      // buffer in the background (fire-and-forget; failures just skip preload).
+      for (const n of [episodes?.[activeIndex + 1], episodes?.[activeIndex - 1]]) {
+        if (!n || !shouldSignEpisode(n)) continue;
+        streaming
+          .getSignedEpisodeUrl(n.id)
+          .then((s) => setSignedUrls((prev) => (prev[n.id] === s.url ? prev : { ...prev, [n.id]: s.url })))
+          .catch(() => {});
+      }
+
       // 2. Resume position from watch_history.
       try {
         const session = await getSession();
@@ -200,8 +228,15 @@ export default function PlayerScreen() {
             setResumeSeconds(match.progress_seconds);
             // If onLoad already fired (video buffered before history fetch returned),
             // seek now — otherwise onLoad will pick it up from the ref.
-            if (durationRef.current > 0 && match.progress_seconds < durationRef.current - 5) {
-              videoRef.current?.seek(match.progress_seconds);
+            // Only jump if the player hasn't already moved past the start (e.g. a
+            // revisited episode keeps its own position).
+            if (
+              durationRef.current > 0 &&
+              match.progress_seconds < durationRef.current - 5 &&
+              (positionsRef.current[ep.id] ?? 0) < 1
+            ) {
+              videoRefs.current[ep.id]?.seek(match.progress_seconds);
+              positionsRef.current[ep.id] = match.progress_seconds;
               currentTimeRef.current = match.progress_seconds;
             }
           }
@@ -216,11 +251,10 @@ export default function PlayerScreen() {
         if (!cancelled) setViewCount(count);
       } catch { /* non-critical */ }
 
-      // 4. Preload adjacent episode signed URLs so both swipe directions are instant.
-      const next = episodes?.[activeIndex + 1];
-      if (next) streaming.prefetchEpisodeUrl(next.id);
-      const prev = episodes?.[activeIndex - 1];
-      if (prev) streaming.prefetchEpisodeUrl(prev.id);
+      // 4. Warm the URL two ahead, so the next neighbour can mount right away
+      // after the following swipe.
+      const ahead = episodes?.[activeIndex + 2];
+      if (ahead && shouldSignEpisode(ahead)) streaming.prefetchEpisodeUrl(ahead.id);
     })();
 
     return () => { cancelled = true; };
@@ -256,6 +290,25 @@ export default function PlayerScreen() {
     return () => { clearInterval(interval); flush(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, drama?.id, paused, episodes]);
+
+  // View count + playback_started, once per episode activation. Runs when the
+  // active episode has a drawn frame — for a preloaded neighbour that is
+  // immediately on swipe, since its first frame was drawn while hidden.
+  const activeReady = !!(episodes?.[activeIndex] && readyIds[episodes[activeIndex].id]);
+  useEffect(() => {
+    const ep = episodes?.[activeIndex];
+    if (!ep || !drama || !activeReady || viewIncrementedRef.current) return;
+    viewIncrementedRef.current = true;
+    viewing.incrementViewCount(ep.id).then((n) => setViewCount(n)).catch(() => {});
+    analytics.track({
+      sessionId: sessionIdRef.current,
+      dramaId: drama.id,
+      episodeId: ep.id,
+      episodeNumber: ep.number,
+      event: 'playback_started',
+      durationSeconds: Math.floor(durationRef.current),
+    });
+  }, [activeIndex, activeReady, episodes, drama]);
 
   if (episodes === null) {
     return (
@@ -322,11 +375,30 @@ export default function PlayerScreen() {
   };
 
   const activeEpisode = episodes[activeIndex];
-  const activeUnlocked = isUnlocked(activeIndex);
-  // The resolved URI for the active episode. Empty string when no URL is available yet.
-  const videoSource = (typeof activeEpisode.videoUrl === 'string' ? activeEpisode.videoUrl : '')
-    || signedUrls[activeEpisode.id]
-    || '';
+  const firstFrameDrawn = !!readyIds[activeEpisode.id];
+
+  // Resolved URI for an episode. Empty string while no URL is available yet.
+  const sourceFor = (ep: Episode) =>
+    (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
+
+  // Mount players for the previous, active and next episodes. Neighbours stay
+  // paused and invisible but load + buffer in the background, so a swipe just
+  // switches which one is visible and playing. The active one renders last (on top).
+  const playerEpisodes = [activeIndex - 1, activeIndex + 1, activeIndex]
+    .filter((i) => i >= 0 && i < episodes.length && isUnlocked(i) && !!sourceFor(episodes[i]))
+    .map((i) => episodes[i]);
+
+  const trackFor = (ep: Episode, event: analytics.PlaybackEventName, extra?: Partial<analytics.PlaybackEvent>) => {
+    if (!drama) return;
+    analytics.track({
+      sessionId: sessionIdRef.current,
+      dramaId: drama.id,
+      episodeId: ep.id,
+      episodeNumber: ep.number,
+      event,
+      ...extra,
+    });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -340,9 +412,7 @@ export default function PlayerScreen() {
         collapsable={false}
         pointerEvents="none"
       >
-        {/* Poster shown while the video is loading/buffering, regardless of whether
-            videoUrl is set. Hides only after the first frame is drawn so the user
-            never sees a blank black screen during source switches (e.g. swiping back). */}
+        {/* Poster shown until the active episode's first frame is drawn. */}
         {!firstFrameDrawn ? (
           <Image
             source={{ uri: activeEpisode.posterUrl }}
@@ -351,128 +421,102 @@ export default function PlayerScreen() {
           />
         ) : null}
 
-        {/* Only mount Video when we have a valid source — avoids a 20-30s hang
-            caused by AVPlayer trying to load an empty URI and timing out. */}
-        {activeUnlocked && videoSource ? (
-          <View style={StyleSheet.absoluteFill} collapsable={false}>
-            <Video
-              ref={videoRef}
-              source={{ uri: videoSource }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-              paused={paused}
-              repeat={false}
-              controls={false}
-              muted={false}
-              playInBackground={false}
-              playWhenInactive={false}
-              onLoad={(d: OnLoadData) => {
-                durationRef.current = d.duration;
-                // Supabase-fetched seconds (set async) take priority.
-                // Fall back to persisted store progress — by the time onLoad fires
-                // (video has buffered, typically seconds after mount), AsyncStorage
-                // has fully rehydrated the store, so this read is always up-to-date.
-                let resume = resumeSecondsRef.current;
-                if (resume === 0) {
-                  const ep = episodes?.[activeIndex];
-                  const stored = ep
-                    ? useAppStore.getState().watchProgressMap[ep.id]
-                    : null;
-                  if (stored && !stored.completed && stored.progress > 0) {
-                    resume = Math.floor(stored.progress * d.duration);
+        {playerEpisodes.map((ep) => {
+          const isActive = ep.id === activeEpisode.id;
+          return (
+            <View
+              key={ep.id}
+              style={[StyleSheet.absoluteFill, { opacity: isActive ? 1 : 0 }]}
+              collapsable={false}
+            >
+              <Video
+                ref={(r) => { videoRefs.current[ep.id] = r; }}
+                source={{ uri: sourceFor(ep) }}
+                style={StyleSheet.absoluteFill}
+                // TextureView so hidden (opacity 0) neighbours don't bleed through on Android.
+                viewType={Platform.OS === 'android' ? ViewType.TEXTURE : undefined}
+                resizeMode="cover"
+                paused={!isActive || paused}
+                repeat={false}
+                controls={false}
+                muted={false}
+                playInBackground={false}
+                playWhenInactive={false}
+                onLoad={(d: OnLoadData) => {
+                  durationsRef.current[ep.id] = d.duration;
+                  if (isActive) durationRef.current = d.duration;
+                  // Supabase-fetched seconds (active episode only) take priority,
+                  // then the persisted store progress.
+                  let resume = isActive ? resumeSecondsRef.current : 0;
+                  if (resume === 0) {
+                    const stored = useAppStore.getState().watchProgressMap[ep.id];
+                    if (stored && !stored.completed && stored.progress > 0) {
+                      resume = Math.floor(stored.progress * d.duration);
+                    }
                   }
-                }
-                if (resume > 0 && resume < d.duration - 5) {
-                  videoRef.current?.seek(resume);
-                  currentTimeRef.current = resume;
-                }
-              }}
-              onProgress={({ currentTime }: OnProgressData) => {
-                currentTimeRef.current = currentTime;
-                const d = durationRef.current;
-                if (d > 0) {
-                  setProgress(currentTime / d);
-                  if (!endedRef.current && currentTime >= d - 0.3) {
+                  if (resume > 0 && resume < d.duration - 5) {
+                    videoRefs.current[ep.id]?.seek(resume);
+                    positionsRef.current[ep.id] = resume;
+                    if (isActive) currentTimeRef.current = resume;
+                  }
+                }}
+                onProgress={({ currentTime }: OnProgressData) => {
+                  positionsRef.current[ep.id] = currentTime;
+                  if (!isActive) return;
+                  currentTimeRef.current = currentTime;
+                  const d = durationRef.current;
+                  if (d > 0) {
+                    setProgress(currentTime / d);
+                    if (!endedRef.current && currentTime >= d - 0.3) {
+                      endedRef.current = true;
+                      goToNext();
+                    }
+                  }
+                }}
+                onReadyForDisplay={() => {
+                  setReadyIds((prev) => (prev[ep.id] ? prev : { ...prev, [ep.id]: true }));
+                }}
+                onEnd={() => {
+                  if (!isActive) return;
+                  trackFor(ep, 'playback_completed', { durationSeconds: Math.floor(durationRef.current) });
+                  if (!endedRef.current) {
                     endedRef.current = true;
                     goToNext();
                   }
-                }
-              }}
-              onReadyForDisplay={() => {
-                setFirstFrameDrawn(true);
-                const ep = episodes?.[activeIndex];
-                // Increment view count once per episode load.
-                if (ep && !viewIncrementedRef.current) {
-                  viewIncrementedRef.current = true;
-                  viewing.incrementViewCount(ep.id).then((n) => setViewCount(n)).catch(() => {});
-                }
-                if (ep && drama) {
-                  analytics.track({
-                    sessionId: sessionIdRef.current,
-                    dramaId: drama.id,
-                    episodeId: ep.id,
-                    episodeNumber: ep.number,
-                    event: 'playback_started',
-                    durationSeconds: Math.floor(durationRef.current),
+                }}
+                onError={(err: any) => {
+                  setReadyIds((prev) => {
+                    if (!prev[ep.id]) return prev;
+                    const next = { ...prev };
+                    delete next[ep.id];
+                    return next;
                   });
-                }
-              }}
-              onEnd={() => {
-                const ep = episodes?.[activeIndex];
-                if (ep && drama) {
-                  analytics.track({
-                    sessionId: sessionIdRef.current,
-                    dramaId: drama.id,
-                    episodeId: ep.id,
-                    episodeNumber: ep.number,
-                    event: 'playback_completed',
-                    durationSeconds: Math.floor(durationRef.current),
-                  });
-                }
-                if (!endedRef.current) {
-                  endedRef.current = true;
-                  goToNext();
-                }
-              }}
-              onError={(err: any) => {
-                setFirstFrameDrawn(false);
-                // If we had a signed URL it may have expired — evict and re-fetch.
-                setSignedUrls((prev) => {
-                  if (prev[activeEpisode.id]) refreshSignedUrl();
-                  const next = { ...prev };
-                  delete next[activeEpisode.id];
-                  return next;
-                });
-                const ep = episodes?.[activeIndex];
-                if (ep && drama) {
-                  analytics.track({
-                    sessionId: sessionIdRef.current,
-                    dramaId: drama.id,
-                    episodeId: ep.id,
-                    episodeNumber: ep.number,
-                    event: 'playback_errored',
+                  // If we had a signed URL it may have expired — evict and re-fetch.
+                  if (signedUrls[ep.id]) {
+                    streaming.evictCachedEpisodeUrl(ep.id);
+                    setSignedUrls((prev) => { const next = { ...prev }; delete next[ep.id]; return next; });
+                    streaming
+                      .getSignedEpisodeUrl(ep.id)
+                      .then((s) => setSignedUrls((prev) => ({ ...prev, [ep.id]: s.url })))
+                      .catch(() => {});
+                  }
+                  trackFor(ep, 'playback_errored', {
                     errorCode: err?.error?.code ? String(err.error.code) : 'unknown',
                     payload: { message: err?.error?.errorString ?? null },
                   });
-                }
-              }}
-              onBuffer={({ isBuffering }: { isBuffering: boolean }) => {
-                const ep = episodes?.[activeIndex];
-                if (!ep || !drama) return;
-                analytics.track({
-                  sessionId: sessionIdRef.current,
-                  dramaId: drama.id,
-                  episodeId: ep.id,
-                  episodeNumber: ep.number,
-                  event: isBuffering ? 'playback_buffered' : 'playback_resumed_buffer',
-                  positionSeconds: Math.floor(currentTimeRef.current),
-                });
-              }}
-              progressUpdateInterval={300}
-              ignoreSilentSwitch="ignore"
-            />
-          </View>
-        ) : null}
+                }}
+                onBuffer={({ isBuffering }: { isBuffering: boolean }) => {
+                  if (!isActive) return;
+                  trackFor(ep, isBuffering ? 'playback_buffered' : 'playback_resumed_buffer', {
+                    positionSeconds: Math.floor(currentTimeRef.current),
+                  });
+                }}
+                progressUpdateInterval={300}
+                ignoreSilentSwitch="ignore"
+              />
+            </View>
+          );
+        })}
       </View>
 
       {/* === Transparent swipeable overlay list ===
