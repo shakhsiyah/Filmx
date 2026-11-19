@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  AppState,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -54,6 +55,27 @@ export default function PlayerScreen() {
 
   // Flush analytics on unmount so we don't drop the last batch.
   useEffect(() => () => { analytics.flushAnalytics(); }, []);
+
+  // Re-fetch the signed URL for the current episode (called on error or foreground resume).
+  const refreshSignedUrl = useCallback(async () => {
+    const ep = episodes?.[activeIndex];
+    if (!ep) return;
+    try {
+      streaming.evictCachedEpisodeUrl(ep.id);
+      const signed = await streaming.getSignedEpisodeUrl(ep.id);
+      setSignedUrl(signed.url);
+    } catch {
+      setSignedUrl(null); // fall back to episode.videoUrl
+    }
+  }, [episodes, activeIndex]);
+
+  // Refresh the signed URL when the app comes back to the foreground (handles expiry after idle).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshSignedUrl();
+    });
+    return () => sub.remove();
+  }, [refreshSignedUrl]);
 
   // Fetch drama + episodes from services on mount / dramaId change.
   useEffect(() => {
@@ -323,6 +345,12 @@ export default function PlayerScreen() {
               }}
               onError={(err: any) => {
                 setFirstFrameDrawn(false);
+                // If we were using a signed URL it may have expired — clear it so the
+                // Video falls back to episode.videoUrl, then re-fetch a fresh signed URL.
+                setSignedUrl((prev) => {
+                  if (prev !== null) refreshSignedUrl();
+                  return null;
+                });
                 const ep = episodes?.[activeIndex];
                 if (ep && drama) {
                   analytics.track({

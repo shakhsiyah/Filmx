@@ -66,3 +66,7 @@ export const getCachedEpisodeUrl = (episodeId: string): SignedEpisodeUrl | null 
   }
   return cached.url;
 };
+
+export const evictCachedEpisodeUrl = (episodeId: string): void => {
+  prefetchCache.delete(episodeId);
+};

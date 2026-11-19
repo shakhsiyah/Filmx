@@ -71,13 +71,31 @@ serve(async (req) => {
   if (!entitled) return json({ error: 'forbidden' }, 403, cors);
 
   // ---- 5. Sign the R2 object URL -----------------------------------
-  // Convention: HLS master at `dramas/{dramaId}/episodes/{episodeId}/hls/master.m3u8`.
-  // Fallback: raw MP4 at `media/{videoId}` if the episode hasn't been HLS-packaged yet.
-  const dramaId = typeof ep.drama === 'string' ? ep.drama : ep.drama?.id;
-  const videoId = typeof ep.video === 'string' ? ep.video : ep.video?.id;
-  const objectKey =
-    ep.hlsMasterKey ??
-    `dramas/${dramaId}/episodes/${ep.id}/hls/master.m3u8`;
+  // Priority:
+  //   1. hlsMasterKey — set by the video-processing pipeline once HLS is packaged.
+  //   2. videos/{filename} — the raw upload path Payload uses for the `videos` collection.
+  //   3. Fall back to unsigned episode.videoUrl if the video object carries a full URL
+  //      (happens when NEXT_PUBLIC_R2_PUBLIC_URL is configured and the file is public).
+  const videoObj = ep.video && typeof ep.video === 'object' ? ep.video : null;
+  const videoFilename = videoObj?.filename;
+
+  let objectKey: string | null = null;
+  if (ep.hlsMasterKey) {
+    objectKey = ep.hlsMasterKey;
+  } else if (videoFilename) {
+    objectKey = `videos/${videoFilename}`;
+  }
+
+  if (!objectKey) {
+    // No signable key — return the public URL from Payload directly (no signing needed).
+    const publicUrl = videoObj?.url ?? null;
+    if (!publicUrl) return json({ error: 'no_video' }, 404, cors);
+    return json(
+      { url: publicUrl, expiresInSeconds: 0, format: 'mp4', episodeId: ep.id, fallbackMp4: null },
+      200,
+      cors,
+    );
+  }
 
   const signedUrl = await signR2GetUrl(objectKey, URL_TTL_SECONDS);
 
@@ -87,7 +105,7 @@ serve(async (req) => {
       expiresInSeconds: URL_TTL_SECONDS,
       format: objectKey.endsWith('.m3u8') ? 'hls' : 'mp4',
       episodeId: ep.id,
-      fallbackMp4: videoId ? await signR2GetUrl(`media/${videoId}`, URL_TTL_SECONDS) : null,
+      fallbackMp4: null,
     },
     200,
     cors,
@@ -101,7 +119,7 @@ type PayloadEpisode = {
   status: string;
   access: 'free' | 'coins' | 'vip';
   drama: string | { id: string };
-  video?: string | { id: string };
+  video?: string | { id: string; url?: string; filename?: string };
   hlsMasterKey?: string; // populated by the processing pipeline once HLS is ready
 };
 
