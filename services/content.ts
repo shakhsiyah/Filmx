@@ -68,7 +68,7 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
   synopsis: e.synopsis ?? '',
   durationSec: e.durationSeconds,
   thumbnailUrl: asMediaUrl(e.thumbnail, 'card') ?? '',
-  videoUrl: asMediaUrl(e.video) ?? '',
+  videoUrl: e.videoUrl ?? asMediaUrl(e.video) ?? '',
   posterUrl: asMediaUrl(e.thumbnail, 'poster') ?? asMediaUrl(e.thumbnail) ?? '',
   access: e.access === 'free' ? 'free' : e.access === 'vip' ? 'vip' : 'coin',
   coinPrice: e.coinPrice,

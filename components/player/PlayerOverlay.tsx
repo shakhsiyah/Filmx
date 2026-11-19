@@ -23,6 +23,7 @@ type Props = {
   paused: boolean;
   onRequestUnlock: () => void;
   onTogglePlay: () => void;
+  onEpisodesPress: () => void;
 };
 
 /**
@@ -41,6 +42,7 @@ export function PlayerOverlay({
   paused,
   onRequestUnlock,
   onTogglePlay,
+  onEpisodesPress,
 }: Props) {
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -105,9 +107,8 @@ export function PlayerOverlay({
       <View style={styles.rail}>
         <RailButton icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
         <RailButton icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
-        <RailButton icon="chatbubble-outline" label="3.2K" />
-        <RailButton icon="share-social-outline" label="Share" />
-        <RailButton icon="list" label="Episodes" />
+<RailButton icon="share-social-outline" label="Share" />
+        <RailButton icon="list" label="Episodes" onPress={onEpisodesPress} />
       </View>
 
       {/* Bottom info block */}

@@ -90,7 +90,8 @@ export type PayloadEpisode = {
   title: string;
   synopsis?: string;
   thumbnail: PayloadMedia | string;
-  video: PayloadVideo | string;
+  video?: PayloadVideo | string;
+  videoUrl?: string;
   durationSeconds: number;
   access: 'free' | 'coins' | 'vip';
   coinPrice?: number;

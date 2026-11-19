@@ -416,6 +416,7 @@ export default function PlayerScreen() {
             paused={paused}
             onRequestUnlock={() => requestUnlock(index)}
             onTogglePlay={() => setPaused((p) => !p)}
+            onEpisodesPress={() => setEpisodesOpen(true)}
           />
         )}
       />
@@ -445,14 +446,6 @@ export default function PlayerScreen() {
         <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.65)" />
         <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)' }}>Swipe up for next episode</Text>
       </View>
-
-      <Pressable
-        onPress={() => setEpisodesOpen(true)}
-        style={[styles.episodeFab, { bottom: insets.bottom + 24 }]}
-      >
-        <Ionicons name="list" size={18} color={colors.text} />
-        <Text variant="caption" style={{ fontWeight: '700' }}>Episodes</Text>
-      </Pressable>
 
       {/* Settings modal */}
       <Modal visible={settingsOpen} transparent animationType="slide" onRequestClose={() => setSettingsOpen(false)}>
@@ -551,19 +544,6 @@ const styles = StyleSheet.create({
     left: 0, right: 0,
     alignItems: 'center',
     gap: 2,
-  },
-  episodeFab: {
-    position: 'absolute',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
   },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: {
