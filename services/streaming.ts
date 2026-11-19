@@ -17,6 +17,18 @@ const urlCache = new Map<string, { url: SignedEpisodeUrl; expiresAt: number }>()
 // call rather than triggering two concurrent cold starts.
 const inFlight = new Map<string, Promise<SignedEpisodeUrl>>();
 
+// expiresInSeconds <= 0 means a public URL that never expires (the Edge Function
+// returns 0 for plain R2/Payload URLs) — keep it for hours instead of treating it
+// as already expired. Signed URLs are kept until 30s before they really expire,
+// so a URL prefetched while the user watches the previous episode is still
+// valid when they swipe to it.
+const PUBLIC_URL_CACHE_MS = 6 * 60 * 60 * 1000;
+const EXPIRY_MARGIN_MS = 30_000;
+const cacheExpiry = (expiresInSeconds: number): number =>
+  expiresInSeconds <= 0
+    ? Date.now() + PUBLIC_URL_CACHE_MS
+    : Date.now() + Math.max(0, expiresInSeconds * 1000 - EXPIRY_MARGIN_MS);
+
 /**
  * Fetch (or return cached) signed URL for an episode.
  * - Returns the cached URL immediately if still valid.
@@ -47,7 +59,7 @@ export const getSignedEpisodeUrl = async (episodeId: string): Promise<SignedEpis
     if (!data?.url) throw new Error('Signed URL missing from response');
     urlCache.set(episodeId, {
       url: data,
-      expiresAt: Date.now() + Math.min(data.expiresInSeconds * 1000, 120_000),
+      expiresAt: cacheExpiry(data.expiresInSeconds),
     });
     return data;
   })();
