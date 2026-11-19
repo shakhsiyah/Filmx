@@ -148,3 +148,21 @@ export const unlikeDrama = async (dramaId: string): Promise<void> => {
     .eq('target_id', dramaId);
   if (error) throw error;
 };
+
+// --- View counts ----------------------------------------------------------
+
+export const getViewCount = async (episodeId: string): Promise<number> => {
+  if (shouldUseMock()) return 0;
+  const { data } = await supabase()
+    .from('episode_view_counts')
+    .select('count')
+    .eq('episode_id', episodeId)
+    .maybeSingle();
+  return (data?.count as number) ?? 0;
+};
+
+export const incrementViewCount = async (episodeId: string): Promise<number> => {
+  if (shouldUseMock()) return 0;
+  const { data } = await supabase().rpc('increment_episode_view', { p_episode_id: episodeId });
+  return (data as number) ?? 0;
+};

@@ -108,6 +108,9 @@ export default function PlayerScreen() {
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const unlockEpisode = useAppStore((s) => s.unlockEpisode);
 
+  const [viewCount, setViewCount] = useState(0);
+  const viewIncrementedRef = useRef(false);
+
   const [quality, setQuality] = useState<'Auto' | '1080p' | '720p' | '480p'>('Auto');
   const [subtitle, setSubtitle] = useState<string>('English');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -129,6 +132,8 @@ export default function PlayerScreen() {
     setResumeSeconds(0);
     setProgress(0);
     setFirstFrameDrawn(false);
+    setViewCount(0);
+    viewIncrementedRef.current = false;
     endedRef.current = false;
     currentTimeRef.current = 0;
     lastFlushedTimeRef.current = 0;
@@ -157,7 +162,13 @@ export default function PlayerScreen() {
         // no-op
       }
 
-      // 3. Preload the next episode's signed URL in the background.
+      // 3. Fetch current view count for display.
+      try {
+        const count = await viewing.getViewCount(ep.id);
+        if (!cancelled) setViewCount(count);
+      } catch { /* non-critical */ }
+
+      // 4. Preload the next episode's signed URL in the background.
       const next = episodes?.[activeIndex + 1];
       if (next) streaming.prefetchEpisodeUrl(next.id);
     })();
@@ -315,6 +326,11 @@ export default function PlayerScreen() {
               onReadyForDisplay={() => {
                 setFirstFrameDrawn(true);
                 const ep = episodes?.[activeIndex];
+                // Increment view count once per episode load.
+                if (ep && !viewIncrementedRef.current) {
+                  viewIncrementedRef.current = true;
+                  viewing.incrementViewCount(ep.id).then((n) => setViewCount(n)).catch(() => {});
+                }
                 if (ep && drama) {
                   analytics.track({
                     sessionId: sessionIdRef.current,
@@ -414,6 +430,7 @@ export default function PlayerScreen() {
             height={SCREEN_HEIGHT}
             progress={progress}
             paused={paused}
+            viewCount={index === activeIndex ? viewCount : 0}
             onRequestUnlock={() => requestUnlock(index)}
             onTogglePlay={() => setPaused((p) => !p)}
             onEpisodesPress={() => setEpisodesOpen(true)}

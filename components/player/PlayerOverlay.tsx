@@ -21,6 +21,7 @@ type Props = {
   height: number;
   progress: number;
   paused: boolean;
+  viewCount: number;
   onRequestUnlock: () => void;
   onTogglePlay: () => void;
   onEpisodesPress: () => void;
@@ -31,6 +32,12 @@ type Props = {
  * This component does NOT host the <Video> itself — that lives at the root
  * of PlayerScreen so iOS can give AVPlayerLayer a stable backing view.
  */
+const formatCount = (n: number): string => {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+};
+
 export function PlayerOverlay({
   drama,
   episode,
@@ -40,6 +47,7 @@ export function PlayerOverlay({
   height,
   progress,
   paused,
+  viewCount,
   onRequestUnlock,
   onTogglePlay,
   onEpisodesPress,
@@ -105,6 +113,14 @@ export function PlayerOverlay({
 
       {/* Right-side action rail */}
       <View style={styles.rail}>
+        {viewCount > 0 ? (
+          <View style={styles.railBtn}>
+            <View style={styles.railIcon}>
+              <Ionicons name="eye-outline" size={22} color={colors.text} />
+            </View>
+            <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
+          </View>
+        ) : null}
         <RailButton icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
         <RailButton icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
 <RailButton icon="share-social-outline" label="Share" />
