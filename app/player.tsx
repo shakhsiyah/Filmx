@@ -107,6 +107,10 @@ export default function PlayerScreen() {
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const unlockEpisode = useAppStore((s) => s.unlockEpisode);
+  const favorites = useAppStore((s) => s.favorites);
+  const watchlist = useAppStore((s) => s.watchlist);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
 
   const [viewCount, setViewCount] = useState(0);
   const viewIncrementedRef = useRef(false);
@@ -405,6 +409,7 @@ export default function PlayerScreen() {
         ref={listRef}
         data={episodes}
         keyExtractor={(e) => e.id}
+        extraData={[favorites, watchlist, activeIndex, progress, paused, viewCount]}
         pagingEnabled
         snapToInterval={SCREEN_HEIGHT}
         decelerationRate="fast"
@@ -431,9 +436,13 @@ export default function PlayerScreen() {
             progress={progress}
             paused={paused}
             viewCount={index === activeIndex ? viewCount : 0}
+            isLiked={favorites.includes(item.dramaId)}
+            isSaved={watchlist.includes(item.dramaId)}
             onRequestUnlock={() => requestUnlock(index)}
             onTogglePlay={() => setPaused((p) => !p)}
             onEpisodesPress={() => setEpisodesOpen(true)}
+            onToggleLike={() => toggleFavorite(item.dramaId)}
+            onToggleSave={() => toggleWatchlist(item.dramaId)}
           />
         )}
       />

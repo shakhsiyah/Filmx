@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,9 +22,13 @@ type Props = {
   progress: number;
   paused: boolean;
   viewCount: number;
+  isLiked: boolean;
+  isSaved: boolean;
   onRequestUnlock: () => void;
   onTogglePlay: () => void;
   onEpisodesPress: () => void;
+  onToggleLike: () => void;
+  onToggleSave: () => void;
 };
 
 /**
@@ -48,12 +52,14 @@ export function PlayerOverlay({
   progress,
   paused,
   viewCount,
+  isLiked,
+  isSaved,
   onRequestUnlock,
   onTogglePlay,
   onEpisodesPress,
+  onToggleLike,
+  onToggleSave,
 }: Props) {
-  const [liked, setLiked] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   return (
     <View style={[styles.wrap, { width, height }]} pointerEvents="box-none">
@@ -121,8 +127,8 @@ export function PlayerOverlay({
             <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
           </View>
         ) : null}
-        <RailButton icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
-        <RailButton icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
+        <RailButton icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
+        <RailButton icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
 <RailButton icon="share-social-outline" label="Share" />
         <RailButton icon="list" label="Episodes" onPress={onEpisodesPress} />
       </View>

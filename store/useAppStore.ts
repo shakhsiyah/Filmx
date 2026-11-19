@@ -83,8 +83,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (nowFaved) await viewing.likeDrama(dramaId);
       else await viewing.unlikeDrama(dramaId);
     } catch (err) {
-      set({ favorites: prev });
-      if (__DEV__) console.warn('toggleFavorite failed', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[toggleFavorite] failed:', msg, err);
+      // Keep optimistic update if unauthenticated — like persists for the session.
+      if (msg !== 'not_authenticated') {
+        set({ favorites: prev });
+      }
     }
   },
 
@@ -96,8 +100,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (nowOn) await viewing.addToWatchlist(dramaId);
       else await viewing.removeFromWatchlist(dramaId);
     } catch (err) {
-      set({ watchlist: prev });
-      if (__DEV__) console.warn('toggleWatchlist failed', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[toggleWatchlist] failed:', msg, err);
+      if (msg !== 'not_authenticated') {
+        set({ watchlist: prev });
+      }
     }
   },
 

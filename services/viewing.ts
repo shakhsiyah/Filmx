@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { shouldUseMock } from '@/lib/env';
+import { getSession } from '@/services/auth';
 import { CONTINUE_WATCHING, MY_WATCHLIST, MY_LIST_FAVORITES, WATCH_HISTORY } from '@/data/mock/user';
 
 export type WatchHistoryRow = {
@@ -108,13 +109,17 @@ export const listWatchlist = async (userId: string): Promise<string[]> => {
 
 export const addToWatchlist = async (dramaId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const { error } = await supabase().from('watchlist').insert({ drama_id: dramaId });
-  if (error && error.code !== '23505') throw error; // 23505 = unique violation (already there)
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase().from('watchlist').insert({ drama_id: dramaId, user_id: session.userId });
+  if (error && error.code !== '23505') throw error;
 };
 
 export const removeFromWatchlist = async (dramaId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const { error } = await supabase().from('watchlist').delete().eq('drama_id', dramaId);
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase().from('watchlist').delete().eq('user_id', session.userId).eq('drama_id', dramaId);
   if (error) throw error;
 };
 
@@ -133,17 +138,22 @@ export const listFavorites = async (userId: string): Promise<string[]> => {
 
 export const likeDrama = async (dramaId: string): Promise<void> => {
   if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
-    .insert({ target_type: 'drama', target_id: dramaId });
+    .insert({ target_type: 'drama', target_id: dramaId, user_id: session.userId });
   if (error && error.code !== '23505') throw error;
 };
 
 export const unlikeDrama = async (dramaId: string): Promise<void> => {
   if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
     .delete()
+    .eq('user_id', session.userId)
     .eq('target_type', 'drama')
     .eq('target_id', dramaId);
   if (error) throw error;

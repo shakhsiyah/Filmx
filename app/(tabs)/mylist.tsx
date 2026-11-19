@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -35,29 +35,31 @@ export default function MyListScreen() {
   const [continueRows, setContinueRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        const session = await getSession();
-        const [allDramas, cont, hist] = await Promise.all([
-          content.listDramas({ limit: 100 }),
-          session ? viewing.listContinueWatching(session.userId, 30) : Promise.resolve([]),
-          session ? viewing.listWatchHistory(session.userId, 50) : Promise.resolve([]),
-        ]);
-        if (cancelled) return;
-        setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
-        setContinueRows(cont);
-        setHistoryRows(hist);
-      } catch (e) {
-        if (__DEV__) console.warn('MyList load failed', e);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        setLoading(true);
+        try {
+          const session = await getSession();
+          const [allDramas, cont, hist] = await Promise.all([
+            content.listDramas({ limit: 200 }),
+            session ? viewing.listContinueWatching(session.userId, 30) : Promise.resolve([]),
+            session ? viewing.listWatchHistory(session.userId, 50) : Promise.resolve([]),
+          ]);
+          if (cancelled) return;
+          setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
+          setContinueRows(cont);
+          setHistoryRows(hist);
+        } catch (e) {
+          if (__DEV__) console.warn('MyList load failed', e);
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+      return () => { cancelled = true; };
+    }, []),
+  );
 
   const favoriteDramas = useMemo(
     () => favorites.map((id) => dramasById[id]).filter(Boolean) as Drama[],
@@ -155,7 +157,12 @@ export default function MyListScreen() {
         </Pressable>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabsScroll}
+        contentContainerStyle={styles.tabsRow}
+      >
         {TABS.map((t) => (
           <Chip key={t} label={t} active={tab === t} onPress={() => setTab(t)} />
         ))}
@@ -177,7 +184,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
-  tabsRow: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  tabsScroll: { flexGrow: 0, flexShrink: 0 },
+  tabsRow: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
   empty: {
     alignItems: 'center',
