@@ -33,13 +33,7 @@ export const MOCK_USER: User = {
   totalEpisodesWatched: 318,
 };
 
-export const CONTINUE_WATCHING: ContinueWatchingItem[] = [
-  { dramaId: 'd-03', episodeId: 'd-03-ep-12', progress: 0.62, updatedAt: new Date().toISOString() },
-  { dramaId: 'd-01', episodeId: 'd-01-ep-7', progress: 0.34, updatedAt: new Date().toISOString() },
-  { dramaId: 'd-05', episodeId: 'd-05-ep-21', progress: 0.81, updatedAt: new Date().toISOString() },
-  { dramaId: 'd-12', episodeId: 'd-12-ep-4', progress: 0.12, updatedAt: new Date().toISOString() },
-  { dramaId: 'd-16', episodeId: 'd-16-ep-30', progress: 0.47, updatedAt: new Date().toISOString() },
-];
+export const CONTINUE_WATCHING: ContinueWatchingItem[] = [];
 
 export const MY_LIST_FAVORITES = ['d-03', 'd-05', 'd-07', 'd-09', 'd-12', 'd-16', 'd-19'];
 export const MY_WATCHLIST = ['d-02', 'd-10', 'd-20', 'd-22'];

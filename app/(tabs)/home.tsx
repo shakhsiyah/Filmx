@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -15,16 +15,22 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { GENRES, getContinueWatching } from '@/data';
-import type { Drama, Genre } from '@/data/types';
+import { GENRES } from '@/data';
+import type { Drama, Episode, Genre } from '@/data/types';
 import * as content from '@/services/content';
+import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMockContent, env } from '@/lib/env';
+
+type ContinueItem = { drama: Drama; episode: Episode; progress: number };
 
 export default function HomeScreen() {
   console.log('[home] render start');
   const insets = useSafeAreaInsets();
   const [dramas, setDramas] = useState<Drama[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
+  // Episode details keyed by episodeId — used to verify an episode has a real video.
+  const [continueEpMap, setContinueEpMap] = useState<Record<string, Episode>>({});
 
   useEffect(() => {
     console.log('[home] effect: fetching dramas');
@@ -44,6 +50,66 @@ export default function HomeScreen() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Stable key representing the set of dramas that have continue-watching entries.
+  // Changes only when a new drama is first watched — not on every 10s heartbeat.
+  const continueWatchDramaIds = useMemo(
+    () => [...new Set(Object.values(watchProgressMap).map((v) => v.dramaId))].sort().join(','),
+    [watchProgressMap],
+  );
+
+  // Fetch episode details for every drama that has a continue-watching entry so we
+  // can filter out episodes that don't have a real video URL in the current CMS state.
+  useEffect(() => {
+    if (!dramas || !continueWatchDramaIds) return;
+    const ids = continueWatchDramaIds.split(',').filter(Boolean);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    Promise.all(ids.map((id) => content.listEpisodes(id)))
+      .then((lists) => {
+        if (cancelled) return;
+        const map: Record<string, Episode> = {};
+        for (const list of lists) for (const ep of list) map[ep.id] = ep;
+        setContinueEpMap(map);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [dramas, continueWatchDramaIds]);
+
+  // Derive continue watching reactively from the store — no Supabase round-trip needed.
+  // The store is updated synchronously by the player on every heartbeat flush,
+  // so this reflects progress immediately when the user navigates back.
+  // Episodes without a videoUrl in the CMS are excluded so only real videos appear.
+  const continueItems = useMemo<ContinueItem[]>(() => {
+    if (!dramas) return [];
+    const dramaMap = Object.fromEntries(dramas.map((d) => [d.id, d]));
+    return Object.entries(watchProgressMap)
+      .filter(([, v]) => !v.completed && v.progress > 0)
+      .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
+      .slice(0, 10)
+      .map(([episodeId, v]) => {
+        const drama = dramaMap[v.dramaId];
+        if (!drama) return null;
+        const knownEp = continueEpMap[episodeId];
+        // Once episode data is fetched, exclude episodes with no video URL.
+        if (knownEp && !knownEp.videoUrl) return null;
+        const episode: Episode = {
+          id: episodeId,
+          dramaId: v.dramaId,
+          number: v.episodeNumber,
+          title: `Ep ${v.episodeNumber}`,
+          synopsis: '',
+          durationSec: knownEp?.durationSec ?? 0,
+          thumbnailUrl: knownEp?.thumbnailUrl ?? drama.backdropUrl,
+          videoUrl: knownEp?.videoUrl ?? '',
+          posterUrl: knownEp?.posterUrl ?? drama.posterUrl,
+          access: knownEp?.access ?? 'free',
+          releasedAt: v.ts,
+        };
+        return { drama, episode, progress: v.progress };
+      })
+      .filter(Boolean) as ContinueItem[];
+  }, [dramas, watchProgressMap, continueEpMap]);
 
   // Loading: haven't fetched yet.
   if (dramas === null) {
@@ -84,7 +150,6 @@ export default function HomeScreen() {
   const featured = dramas[0];
   const trending = dramas.filter((d) => d.trending).length > 0 ? dramas.filter((d) => d.trending) : dramas.slice(0, 8);
   const topTen = dramas.slice(0, Math.min(10, dramas.length));
-  const continueWatching = getContinueWatching(); // still mock — user data not wired yet
   const newReleases = [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
   const popular = dramas.slice(0, 12);
   const exclusives = dramas.filter((d) => d.isExclusive);
@@ -111,12 +176,12 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        {continueWatching.length > 0 && (
+        {continueItems.length > 0 && (
           <View style={{ marginBottom: spacing.xxl }}>
             <SectionHeader title="Continue Watching" />
             <Carousel
-              data={continueWatching}
-              keyExtractor={(c) => `${c.dramaId}-${c.episodeId}`}
+              data={continueItems}
+              keyExtractor={(c) => `${c.drama.id}-${c.episode.id}`}
               renderItem={(c) => (
                 <ContinueWatchingCard drama={c.drama} episode={c.episode} progress={c.progress} />
               )}

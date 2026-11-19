@@ -63,9 +63,10 @@ export default function PlayerScreen() {
     try {
       streaming.evictCachedEpisodeUrl(ep.id);
       const signed = await streaming.getSignedEpisodeUrl(ep.id);
-      setSignedUrl(signed.url);
+      setSignedUrls((prev) => ({ ...prev, [ep.id]: signed.url }));
     } catch {
-      setSignedUrl(null); // fall back to episode.videoUrl
+      // Clear the stale cached URL for this episode; fallback to episode.videoUrl
+      setSignedUrls((prev) => { const next = { ...prev }; delete next[ep.id]; return next; });
     }
   }, [episodes, activeIndex]);
 
@@ -92,6 +93,16 @@ export default function PlayerScreen() {
         setEpisodes(eps);
         const startIndex = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
         setActiveIndex(startIndex === -1 ? 0 : startIndex);
+
+        // Pre-warm signed URLs for the starting episode and the next few so the
+        // Edge Function is hot before the user starts swiping. This turns a 20-30s
+        // cold start into a one-time cost paid while the user watches ep1, not while
+        // they wait for ep2/ep3 to load.
+        const idx = startIndex === -1 ? 0 : startIndex;
+        const warmEnd = Math.min(eps.length, idx + 5);
+        for (let i = idx; i < warmEnd; i++) {
+          streaming.prefetchEpisodeUrl(eps[i].id);
+        }
       } catch (e) {
         if (!cancelled) {
           setDrama(null);
@@ -122,7 +133,10 @@ export default function PlayerScreen() {
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [firstFrameDrawn, setFirstFrameDrawn] = useState(false);
-  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  // Per-episode signed URL cache — keyed by episode ID so going back to a
+  // previously-visited episode reuses the fetched URL immediately instead of
+  // waiting 30s for a new Edge Function call.
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [resumeSeconds, setResumeSeconds] = useState(0);
   const resumeSecondsRef = useRef(0);
 
@@ -133,7 +147,6 @@ export default function PlayerScreen() {
     if (!ep) return;
     let cancelled = false;
 
-    setSignedUrl(null);
     setResumeSeconds(0);
     resumeSecondsRef.current = 0;
     setProgress(0);
@@ -145,13 +158,15 @@ export default function PlayerScreen() {
     lastFlushedTimeRef.current = 0;
 
     (async () => {
-      // 1. Signed URL (checks entitlement server-side).
+      // 1. Signed URL — getSignedEpisodeUrl now caches + deduplicates, so this
+      // is instant on revisit and shares the in-flight promise with any concurrent
+      // prefetch calls. Store the result regardless of `cancelled` so going back
+      // to this episode later finds the URL ready in signedUrls state.
       try {
-        const cached = streaming.getCachedEpisodeUrl(ep.id);
-        const signed = cached ?? await streaming.getSignedEpisodeUrl(ep.id);
-        if (!cancelled) setSignedUrl(signed.url);
+        const signed = await streaming.getSignedEpisodeUrl(ep.id);
+        setSignedUrls((prev) => ({ ...prev, [ep.id]: signed.url }));
       } catch (e) {
-        if (!cancelled && __DEV__) console.warn('sign-url failed', e);
+        if (__DEV__) console.warn('sign-url failed', e);
       }
 
       // 2. Resume position from watch_history.
@@ -160,7 +175,7 @@ export default function PlayerScreen() {
         if (session && !cancelled) {
           const rows = await viewing.listWatchHistory(session.userId, 50);
           const match = rows.find((r) => r.episode_id === ep.id);
-          if (match && !match.completed && match.progress_seconds > 10) {
+          if (match && !match.completed && match.progress_seconds > 0) {
             resumeSecondsRef.current = match.progress_seconds;
             setResumeSeconds(match.progress_seconds);
             // If onLoad already fired (video buffered before history fetch returned),
@@ -181,9 +196,11 @@ export default function PlayerScreen() {
         if (!cancelled) setViewCount(count);
       } catch { /* non-critical */ }
 
-      // 4. Preload the next episode's signed URL in the background.
+      // 4. Preload adjacent episode signed URLs so both swipe directions are instant.
       const next = episodes?.[activeIndex + 1];
       if (next) streaming.prefetchEpisodeUrl(next.id);
+      const prev = episodes?.[activeIndex - 1];
+      if (prev) streaming.prefetchEpisodeUrl(prev.id);
     })();
 
     return () => { cancelled = true; };
@@ -201,6 +218,9 @@ export default function PlayerScreen() {
       if (dur <= 0 || now <= 0) return;
       if (now === lastFlushedTimeRef.current) return;
       lastFlushedTimeRef.current = now;
+      // Update local store synchronously so home screen reflects progress immediately
+      // without waiting for the Supabase round-trip to complete.
+      useAppStore.getState().cacheWatchProgress(ep.id, drama.id, ep.number, Math.floor(now), Math.floor(dur));
       viewing
         .recordWatchProgress({
           dramaId: drama.id,
@@ -283,6 +303,10 @@ export default function PlayerScreen() {
 
   const activeEpisode = episodes[activeIndex];
   const activeUnlocked = isUnlocked(activeIndex);
+  // The resolved URI for the active episode. Empty string when no URL is available yet.
+  const videoSource = (typeof activeEpisode.videoUrl === 'string' ? activeEpisode.videoUrl : '')
+    || signedUrls[activeEpisode.id]
+    || '';
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -296,8 +320,10 @@ export default function PlayerScreen() {
         collapsable={false}
         pointerEvents="none"
       >
-        {/* Poster only when there is no video URL — avoids flash when video is available */}
-        {!activeEpisode.videoUrl ? (
+        {/* Poster shown while the video is loading/buffering, regardless of whether
+            videoUrl is set. Hides only after the first frame is drawn so the user
+            never sees a blank black screen during source switches (e.g. swiping back). */}
+        {!firstFrameDrawn ? (
           <Image
             source={{ uri: activeEpisode.posterUrl }}
             style={StyleSheet.absoluteFill}
@@ -305,11 +331,13 @@ export default function PlayerScreen() {
           />
         ) : null}
 
-        {activeUnlocked ? (
+        {/* Only mount Video when we have a valid source — avoids a 20-30s hang
+            caused by AVPlayer trying to load an empty URI and timing out. */}
+        {activeUnlocked && videoSource ? (
           <View style={StyleSheet.absoluteFill} collapsable={false}>
             <Video
               ref={videoRef}
-              source={{ uri: activeEpisode.videoUrl || signedUrl || '' }}
+              source={{ uri: videoSource }}
               style={StyleSheet.absoluteFill}
               resizeMode="cover"
               paused={paused}
@@ -320,7 +348,20 @@ export default function PlayerScreen() {
               playWhenInactive={false}
               onLoad={(d: OnLoadData) => {
                 durationRef.current = d.duration;
-                const resume = resumeSecondsRef.current;
+                // Supabase-fetched seconds (set async) take priority.
+                // Fall back to persisted store progress — by the time onLoad fires
+                // (video has buffered, typically seconds after mount), AsyncStorage
+                // has fully rehydrated the store, so this read is always up-to-date.
+                let resume = resumeSecondsRef.current;
+                if (resume === 0) {
+                  const ep = episodes?.[activeIndex];
+                  const stored = ep
+                    ? useAppStore.getState().watchProgressMap[ep.id]
+                    : null;
+                  if (stored && !stored.completed && stored.progress > 0) {
+                    resume = Math.floor(stored.progress * d.duration);
+                  }
+                }
                 if (resume > 0 && resume < d.duration - 5) {
                   videoRef.current?.seek(resume);
                   currentTimeRef.current = resume;
@@ -375,11 +416,12 @@ export default function PlayerScreen() {
               }}
               onError={(err: any) => {
                 setFirstFrameDrawn(false);
-                // If we were using a signed URL it may have expired — clear it so the
-                // Video falls back to episode.videoUrl, then re-fetch a fresh signed URL.
-                setSignedUrl((prev) => {
-                  if (prev !== null) refreshSignedUrl();
-                  return null;
+                // If we had a signed URL it may have expired — evict and re-fetch.
+                setSignedUrls((prev) => {
+                  if (prev[activeEpisode.id]) refreshSignedUrl();
+                  const next = { ...prev };
+                  delete next[activeEpisode.id];
+                  return next;
                 });
                 const ep = episodes?.[activeIndex];
                 if (ep && drama) {

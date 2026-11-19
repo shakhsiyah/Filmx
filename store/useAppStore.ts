@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   MOCK_USER,
   MY_LIST_FAVORITES,
@@ -11,6 +13,14 @@ import * as viewing from '@/services/viewing';
 import * as monetisation from '@/services/monetisation';
 import { shouldUseMock } from '@/lib/env';
 
+type WatchProgressEntry = {
+  dramaId: string;
+  episodeNumber: number;
+  progress: number; // 0-1 ratio
+  ts: string; // ISO timestamp — used to sort and deduplicate
+  completed: boolean;
+};
+
 type AppState = {
   user: User;
   authed: boolean;
@@ -21,6 +31,11 @@ type AppState = {
   unlockedDramas: string[]; // drama ids (VIP-unlocked / trial)
   unlockedEpisodes: string[]; // episode ids
 
+  // In-memory watch progress cache, keyed by episodeId.
+  // Updated synchronously by the player so the home screen reflects new progress
+  // immediately without waiting for the Supabase write to complete.
+  watchProgressMap: Record<string, WatchProgressEntry>;
+
   // Actions
   login: () => void;
   logout: () => void;
@@ -28,6 +43,9 @@ type AppState = {
 
   /** Replace local state with values fetched from services. Called once at app boot. */
   hydrateFromServices: (userId: string) => Promise<void>;
+
+  /** Record a watch-progress update locally (home screen reads this; Supabase write is async). */
+  cacheWatchProgress: (episodeId: string, dramaId: string, episodeNumber: number, progressSeconds: number, durationSeconds: number, ts?: string) => void;
 
   toggleFavorite: (dramaId: string) => Promise<void>;
   toggleWatchlist: (dramaId: string) => Promise<void>;
@@ -38,7 +56,9 @@ type AppState = {
   activateVip: () => void;
 };
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
   user: MOCK_USER,
   authed: true, // start authed for UI-only review; splash/onboarding/login still reachable
   onboardingComplete: true,
@@ -47,25 +67,58 @@ export const useAppStore = create<AppState>((set, get) => ({
   watchlist: [...MY_WATCHLIST],
   unlockedDramas: [...UNLOCKED_DRAMAS],
   unlockedEpisodes: [...PURCHASED_EPISODES],
+  watchProgressMap: {},
 
   login: () => set({ authed: true }),
   logout: () => set({ authed: false }),
   completeOnboarding: () => set({ onboardingComplete: true }),
 
+  cacheWatchProgress: (episodeId, dramaId, episodeNumber, progressSeconds, durationSeconds, ts) => {
+    if (durationSeconds <= 0) return;
+    const progress = progressSeconds / durationSeconds;
+    const completed = progressSeconds >= durationSeconds - 5;
+    const finalTs = ts ?? new Date().toISOString();
+    set((s) => {
+      const existing = s.watchProgressMap[episodeId];
+      // Don't overwrite a more recent local entry with older Supabase data
+      if (existing && existing.ts > finalTs) return s;
+      return {
+        watchProgressMap: {
+          ...s.watchProgressMap,
+          [episodeId]: { dramaId, episodeNumber, progress, ts: finalTs, completed },
+        },
+      };
+    });
+  },
+
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
     try {
-      const [favorites, watchlist, unlockedEpisodes, wallet] = await Promise.all([
+      const [favorites, watchlist, unlockedEpisodes, wallet, continueRows] = await Promise.all([
         viewing.listFavorites(userId),
         viewing.listWatchlist(userId),
         monetisation.listUnlockedEpisodes(userId),
         monetisation.getWallet(userId),
+        viewing.listContinueWatching(userId, 50),
       ]);
+      const progressMap: Record<string, WatchProgressEntry> = {};
+      for (const row of continueRows) {
+        if (row.duration_seconds > 0) {
+          progressMap[row.episode_id] = {
+            dramaId: row.drama_id,
+            episodeNumber: row.episode_number,
+            progress: row.progress_seconds / row.duration_seconds,
+            ts: row.last_watched_at,
+            completed: row.completed,
+          };
+        }
+      }
       set((s) => ({
         favorites,
         watchlist,
         unlockedEpisodes,
         user: wallet ? { ...s.user, coins: wallet.balance } : s.user,
+        watchProgressMap: { ...s.watchProgressMap, ...progressMap },
       }));
     } catch (err) {
       // Don't crash the app on hydration failure — mock defaults stay in place.
@@ -154,4 +207,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         vipExpiry: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       },
     })),
-}));
+    }),
+    {
+      name: 'filmx-watch-progress',
+      storage: createJSONStorage(() => AsyncStorage),
+      // Only persist watch progress — auth/user/lists reset on each boot.
+      partialize: (state) => ({ watchProgressMap: state.watchProgressMap }),
+    },
+  )
+);
