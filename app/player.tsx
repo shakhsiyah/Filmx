@@ -118,6 +118,16 @@ export default function PlayerScreen() {
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const unlockEpisode = useAppStore((s) => s.unlockEpisode);
+
+  // True when we should call the Edge Function to sign a URL for this episode.
+  // Skips episodes that already have a direct URL (no signing needed) and ones
+  // the user can't access (Edge Function would 403 / 404 and spam warnings).
+  const shouldSignEpisode = useCallback((ep: Episode): boolean => {
+    if (typeof ep.videoUrl === 'string' && ep.videoUrl.length > 0) return false;
+    if (ep.access === 'vip' && !vipActive) return false;
+    if (ep.access === 'coins' && !unlockedEpisodes.includes(ep.id)) return false;
+    return true;
+  }, [vipActive, unlockedEpisodes]);
   const favorites = useAppStore((s) => s.favorites);
   const watchlist = useAppStore((s) => s.watchlist);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
@@ -162,11 +172,21 @@ export default function PlayerScreen() {
       // is instant on revisit and shares the in-flight promise with any concurrent
       // prefetch calls. Store the result regardless of `cancelled` so going back
       // to this episode later finds the URL ready in signedUrls state.
-      try {
-        const signed = await streaming.getSignedEpisodeUrl(ep.id);
-        setSignedUrls((prev) => ({ ...prev, [ep.id]: signed.url }));
-      } catch (e) {
-        if (__DEV__) console.warn('sign-url failed', e);
+      // Skip the Edge Function entirely when the episode already has a direct
+      // URL from Payload — the Video component will use ep.videoUrl via videoSource.
+      if (shouldSignEpisode(ep)) {
+        try {
+          const signed = await streaming.getSignedEpisodeUrl(ep.id);
+          setSignedUrls((prev) => ({ ...prev, [ep.id]: signed.url }));
+        } catch (e) {
+          // Non-2xx from the Edge Function is an expected outcome when the user
+          // isn't authenticated, the episode isn't published, or they lack access.
+          // The Video falls back to its poster and onError triggers a retry later;
+          // we don't surface these as warnings because they're not actionable here.
+          const msg = e instanceof Error ? e.message : String(e);
+          const expected = msg.includes('non-2xx') || msg.includes('FunctionsHttpError');
+          if (__DEV__ && !expected) console.warn('sign-url failed', e);
+        }
       }
 
       // 2. Resume position from watch_history.
