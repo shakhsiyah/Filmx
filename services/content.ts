@@ -145,17 +145,17 @@ export const listEpisodes = async (dramaId: string): Promise<Episode[]> => {
 export const searchDramas = async (query: string): Promise<Drama[]> => {
   const q = query.trim();
   if (!q) return [];
-  const res = await payload.find<PayloadDrama>('dramas', {
-    where: {
-      and: [PUBLISHED, { or: [
-        { title: { like: q } },
-        { synopsis: { like: q } },
-      ] }],
-    },
-    depth: 1,
-    limit: 50,
-  });
-  return res.docs.map(payloadDramaToDrama);
+  // Fetch a wide page and filter client-side. Lets us match title, synopsis,
+  // genres, and cast with a single case-insensitive substring check — Payload's
+  // `like` on array fields (genres, cast) is unreliable across configs.
+  const all = await listDramas({ limit: 200 });
+  const needle = q.toLowerCase();
+  return all.filter((d) =>
+    d.title.toLowerCase().includes(needle) ||
+    (d.synopsis ?? '').toLowerCase().includes(needle) ||
+    d.genres.some((g) => g.toLowerCase().includes(needle)) ||
+    (d.cast ?? []).some((c) => c.name.toLowerCase().includes(needle)),
+  );
 };
 
 export const listTrending = async (): Promise<Drama[]> => listDramas({ featured: true, limit: 20 });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -9,8 +9,9 @@ import { DramaCard } from '@/components/drama/DramaCard';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
-import { SEARCH_SUGGESTIONS, GENRES } from '@/data';
+import { GENRES } from '@/data';
 import * as content from '@/services/content';
+import * as search from '@/services/search';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_PADDING = 16;
@@ -22,18 +23,52 @@ export default function SearchScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q ?? '');
   const [results, setResults] = useState<Drama[]>([]);
+  const [trending, setTrending] = useState<string[]>([]);
+  const [popular, setPopular] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => { if (q) setQuery(q); }, [q]);
 
-  // Debounced search — 300ms after the user stops typing.
+  // Load all three suggestion lists from Supabase in parallel. Failures leave
+  // the respective list empty so the section just hides.
+  const loadSuggestions = useCallback(async () => {
+    try {
+      const [t, p, r] = await Promise.all([
+        search.listTrendingSearches(3).catch(() => [] as string[]),
+        search.listPopularSearches(6).catch(() => [] as string[]),
+        search.listRecentSearches(6).catch(() => [] as string[]),
+      ]);
+      setTrending(t);
+      setPopular(p);
+      setRecent(r);
+    } catch { /* noop */ }
+  }, []);
+
+  useEffect(() => { loadSuggestions(); }, [loadSuggestions]);
+
+  const clearRecent = useCallback(() => {
+    setRecent([]);
+    search.clearRecentSearches().catch(() => {});
+  }, []);
+
+  // Debounced search — 300ms after the user stops typing. Logs successful
+  // searches so they bubble up into Trending / Popular / Recent on next load.
   useEffect(() => {
     if (!query.trim()) { setResults([]); return; }
     let cancelled = false;
     const t = setTimeout(() => {
-      content.searchDramas(query).then((r) => { if (!cancelled) setResults(r); }).catch(() => {});
+      content.searchDramas(query)
+        .then((r) => {
+          if (cancelled) return;
+          setResults(r);
+          if (r.length > 0) {
+            search.logSearch(query).then(loadSuggestions).catch(() => {});
+          }
+        })
+        .catch(() => {});
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [query]);
+  }, [query, loadSuggestions]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -59,35 +94,52 @@ export default function SearchScreen() {
       >
         {query.length === 0 ? (
           <View>
-            <Text variant="overline" muted style={styles.sectionLabel}>TRENDING</Text>
-            <View style={styles.tagRow}>
-              {SEARCH_SUGGESTIONS.filter((s) => s.type === 'trending').map((s, i) => (
-                <Pressable key={s.id} onPress={() => setQuery(s.label)} style={styles.tag}>
-                  <Text variant="small" style={{ color: colors.brand, fontWeight: '700', marginRight: 6 }}>#{i + 1}</Text>
-                  <Text variant="caption">{s.label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            {trending.length > 0 && (
+              <>
+                <Text variant="overline" muted style={styles.sectionLabel}>TRENDING</Text>
+                <View style={styles.tagRow}>
+                  {trending.map((term, i) => (
+                    <Pressable key={term} onPress={() => setQuery(term)} style={styles.tag}>
+                      <Text variant="small" style={{ color: colors.brand, fontWeight: '700', marginRight: 6 }}>#{i + 1}</Text>
+                      <Text variant="caption">{term}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
 
-            <Text variant="overline" muted style={styles.sectionLabel}>POPULAR SEARCHES</Text>
-            <View style={styles.tagRow}>
-              {SEARCH_SUGGESTIONS.filter((s) => s.type === 'popular').map((s) => (
-                <Pressable key={s.id} onPress={() => setQuery(s.label)} style={styles.tag}>
-                  <Ionicons name="trending-up" size={12} color={colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text variant="caption">{s.label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            {popular.length > 0 && (
+              <>
+                <Text variant="overline" muted style={styles.sectionLabel}>POPULAR SEARCHES</Text>
+                <View style={styles.tagRow}>
+                  {popular.map((term) => (
+                    <Pressable key={term} onPress={() => setQuery(term)} style={styles.tag}>
+                      <Ionicons name="trending-up" size={12} color={colors.textMuted} style={{ marginRight: 4 }} />
+                      <Text variant="caption">{term}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
 
-            <Text variant="overline" muted style={styles.sectionLabel}>RECENT</Text>
-            <View style={styles.tagRow}>
-              {SEARCH_SUGGESTIONS.filter((s) => s.type === 'recent').map((s) => (
-                <Pressable key={s.id} onPress={() => setQuery(s.label)} style={styles.tag}>
-                  <Ionicons name="time" size={12} color={colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text variant="caption">{s.label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            {recent.length > 0 && (
+              <>
+                <View style={styles.sectionHeaderRow}>
+                  <Text variant="overline" muted>RECENT</Text>
+                  <Pressable onPress={clearRecent} hitSlop={8}>
+                    <Text variant="caption" muted>Clear</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.tagRow}>
+                  {recent.map((term) => (
+                    <Pressable key={term} onPress={() => setQuery(term)} style={styles.tag}>
+                      <Ionicons name="time" size={12} color={colors.textMuted} style={{ marginRight: 4 }} />
+                      <Text variant="caption">{term}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
 
             <Text variant="overline" muted style={styles.sectionLabel}>BROWSE GENRES</Text>
             <View style={[styles.tagRow, { marginBottom: spacing.xxl }]}>
@@ -133,6 +185,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   sectionLabel: {
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: spacing.lg,
     marginTop: spacing.xl,
     marginBottom: spacing.sm,

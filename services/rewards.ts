@@ -26,12 +26,58 @@ export const listRewardTasks = async (): Promise<RewardTask[]> => {
 
 // --- Daily check-in -------------------------------------------------------
 
+export type DailyCheckInStatus = {
+  streak: number;
+  dayOfCycle: number;      // 1-7
+  coinsToday: number;      // what would be granted if you tapped claim now
+  claimedToday: boolean;
+};
+
+export type DailyCheckInClaimResult = {
+  coins: number;
+  streak: number;
+  alreadyClaimed: boolean;
+  dayOfCycle: number;
+};
+
 export const getDailyCheckIn = async (_userId: string): Promise<DailyCheckInDay[]> => {
   if (shouldUseMock()) return [...DAILY_CHECK_IN];
-  // Real implementation queries reward_claims for the current week's daily
-  // check-ins. Deferred until the mobile check-in UI is wired through
-  // claim_reward_task.
+  // Legacy — the 7-day grid in the Rewards tab now renders from
+  // getDailyCheckInStatus() + the fixed reward_for_day table. Kept here for
+  // any callers that still consume the old shape.
   return [];
+};
+
+/** Read-only snapshot of the user's check-in state. */
+export const getDailyCheckInStatus = async (): Promise<DailyCheckInStatus> => {
+  if (shouldUseMock()) {
+    return { streak: 6, dayOfCycle: 7, coinsToday: 80, claimedToday: false };
+  }
+  const { data, error } = await supabase().rpc('daily_check_in_status');
+  if (error) throw error;
+  const row = (data as any[])?.[0] ?? {};
+  return {
+    streak: row.streak ?? 0,
+    dayOfCycle: row.day_of_cycle ?? 1,
+    coinsToday: row.coins_today ?? 0,
+    claimedToday: Boolean(row.claimed_today),
+  };
+};
+
+/** Claim today's check-in. Idempotent — safe to call twice the same day. */
+export const claimDailyCheckIn = async (): Promise<DailyCheckInClaimResult> => {
+  if (shouldUseMock()) {
+    return { coins: 80, streak: 7, alreadyClaimed: false, dayOfCycle: 7 };
+  }
+  const { data, error } = await supabase().rpc('claim_daily_check_in');
+  if (error) throw error;
+  const row = (data as any[])?.[0] ?? {};
+  return {
+    coins: row.coins ?? 0,
+    streak: row.streak ?? 0,
+    alreadyClaimed: Boolean(row.already_claimed),
+    dayOfCycle: row.day_of_cycle ?? 1,
+  };
 };
 
 // --- Claim ----------------------------------------------------------------

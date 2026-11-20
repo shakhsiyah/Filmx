@@ -107,6 +107,11 @@ export const payload = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Fetch a Payload Global by slug. Globals are singleton docs (e.g.
+  // monetization-settings) living under /api/globals/<slug>.
+  findGlobal: <T>(slug: string, depth = 0): Promise<T> =>
+    request<T>(`/api/globals/${slug}?depth=${depth}`),
 };
 
 export { PayloadError };

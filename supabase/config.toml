@@ -1,0 +1,8 @@
+# Supabase local-dev + deploy config. Only override what's non-default.
+# Everything else inherits Supabase CLI defaults.
+
+# admob-ssv is a public webhook called by Google's AdMob servers — they don't
+# carry a Supabase JWT, so JWT verification must be off for this function only.
+# Security is enforced inside the function by ECDSA signature verification.
+[functions.admob-ssv]
+verify_jwt = false

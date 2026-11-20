@@ -23,6 +23,8 @@ import { Button } from '@/components/ui/Button';
 import { CoinPill } from '@/components/drama/CoinPill';
 import { Chip } from '@/components/ui/Chip';
 import { PlayerOverlay } from '@/components/player/PlayerOverlay';
+import { PaywallModal } from '@/components/player/PaywallModal';
+import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
@@ -30,6 +32,8 @@ import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as streaming from '@/services/streaming';
 import * as analytics from '@/services/analytics';
+import * as rewardedAds from '@/services/rewardedAds';
+import { getMonetizationSettings, useMonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -154,6 +158,7 @@ export default function PlayerScreen() {
 
   const coins = useAppStore((s) => s.user.coins);
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
+  const playerMonet = useMonetizationSettings();
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const unlockEpisode = useAppStore((s) => s.unlockEpisode);
 
@@ -191,6 +196,29 @@ export default function PlayerScreen() {
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [resumeSeconds, setResumeSeconds] = useState(0);
   const resumeSecondsRef = useRef(0);
+
+  // Sequential unlock-flow modal state. Paywall opens first on every lock-tap.
+  // If the user closes the paywall AND ads are available, the ad prompt opens
+  // automatically. Any explicit action (Watch ad, Use coins, Join VIP) closes
+  // the whole flow.
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const [unlockPrompt, setUnlockPrompt] = useState<{
+    open: boolean;
+    episodeIndex: number;
+    dailyRemaining: number;
+    dailyLimit: number;
+    episodesUnlockedPerAd: number;
+    watchingAd: boolean;
+    canShowAfterPaywall: boolean;
+  }>({
+    open: false,
+    episodeIndex: 0,
+    dailyRemaining: 0,
+    dailyLimit: 5,
+    episodesUnlockedPerAd: 1,
+    watchingAd: false,
+    canShowAfterPaywall: false,
+  });
 
   // Fetch signed URL + resume position when the active episode changes.
   // Also preload the next episode's URL so swipe-up is instant.
@@ -378,35 +406,109 @@ export default function PlayerScreen() {
     return unlockedEpisodes.includes(ep.id);
   };
 
-  const requestUnlock = (epIndex: number) => {
+  const requestUnlock = async (epIndex: number) => {
     const ep = episodes[epIndex];
     if (!ep) return;
     if (ep.access === 'vip') {
       router.push('/vip');
       return;
     }
-    const cost = ep.coinPrice ?? 15;
+
+    // Pre-compute daily-remaining so if the user ultimately bounces the paywall
+    // and lands on the ad-prompt, the counter is accurate from the first paint.
+    let remaining = 0;
+    let limit = playerMonet?.dailyLimitPerUser ?? 5;
+    let canShowAd = false;
+    try {
+      const settings = await getMonetizationSettings();
+      limit = settings.dailyLimitPerUser;
+      if (settings.rewardedAdEnabled && settings.allowEpisodeUnlockViaAd) {
+        const session = await getSession();
+        if (session) {
+          remaining = await rewardedAds.dailyRewardsRemaining(session.userId, limit, settings.adCapResetHours);
+          canShowAd = true;
+        }
+      }
+    } catch { /* leave remaining=0 */ }
+
+    // Stash ad-prompt params so the paywall's onClose can promote them.
+    setUnlockPrompt({
+      open: false,
+      episodeIndex: epIndex,
+      dailyRemaining: remaining,
+      dailyLimit: limit,
+      episodesUnlockedPerAd: playerMonet?.episodesUnlockedPerAd ?? 1,
+      watchingAd: false,
+      canShowAfterPaywall: canShowAd,
+    });
+    setPaywallOpen(true);
+  };
+
+  const handlePaywallClose = () => {
+    setPaywallOpen(false);
+    // If ads are available, chain into the secondary "Watch free" modal.
+    // Short delay lets the paywall finish its fade-out before the next modal
+    // fades in — otherwise iOS stacks two Modal instances awkwardly.
+    if (unlockPrompt.canShowAfterPaywall) {
+      setTimeout(() => setUnlockPrompt((s) => ({ ...s, open: true })), 180);
+    }
+  };
+
+  const closeUnlockPrompt = () => setUnlockPrompt((s) => ({ ...s, open: false }));
+
+  const handleUnlockViaAd = async () => {
+    const idx = unlockPrompt.episodeIndex;
+    const ep = episodes[idx];
+    if (!ep) return;
+    setUnlockPrompt((s) => ({ ...s, watchingAd: true }));
+    try {
+      const result = await rewardedAds.showRewardedAd({ unit: 'episode_unlock', episodeId: ep.id });
+      if (!result.granted) {
+        Alert.alert('Ad reward failed', failureReason(result.reason));
+        setUnlockPrompt((s) => ({ ...s, watchingAd: false }));
+        return;
+      }
+      const session = await getSession();
+      if (session) await useAppStore.getState().hydrateFromServices(session.userId);
+      setUnlockPrompt((s) => ({ ...s, open: false, watchingAd: false }));
+    } catch {
+      Alert.alert('Ad reward failed', 'Please try again in a moment.');
+      setUnlockPrompt((s) => ({ ...s, watchingAd: false }));
+    }
+  };
+
+  const handleUnlockViaCoins = async () => {
+    const idx = unlockPrompt.episodeIndex;
+    const ep = episodes[idx];
+    if (!ep) return;
+    const cost = ep.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20;
     if (coins < cost) {
-      Alert.alert('Not enough coins', `You need ${cost} coins. Top up your wallet to continue watching.`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Buy coins', onPress: () => router.push('/coin-store') },
-      ]);
+      router.push('/coin-store');
       return;
     }
-    Alert.alert('Unlock episode', `Spend ${cost} coins to unlock Ep ${ep.number}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Unlock',
-        onPress: async () => {
-          try {
-            await unlockEpisode(ep.dramaId, ep.id, cost);
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : 'unlock_failed';
-            Alert.alert('Unlock failed', msg, [{ text: 'OK' }]);
-          }
-        },
-      },
-    ]);
+    setUnlockPrompt((s) => ({ ...s, open: false }));
+    try {
+      await unlockEpisode(ep.dramaId, ep.id, cost);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'unlock_failed';
+      Alert.alert('Unlock failed', msg, [{ text: 'OK' }]);
+    }
+  };
+
+  const handleGoVipFromModal = () => {
+    setUnlockPrompt((s) => ({ ...s, open: false }));
+    router.push('/vip');
+  };
+
+  // Human-friendly messages for the RewardResult.reason codes.
+  const failureReason = (reason?: string): string => {
+    switch (reason) {
+      case 'daily_limit': return "You've used all your free unlocks for today. Come back tomorrow.";
+      case 'no_fill': return 'No ads available right now. Try again in a minute.';
+      case 'not_eligible': return "This episode can't be unlocked with an ad.";
+      case 'verification_failed': return "We couldn't verify the reward. Please try again.";
+      default: return 'Please try again.';
+    }
   };
 
   const goToNext = () => {
@@ -656,7 +758,12 @@ export default function PlayerScreen() {
             </Text>
           </Pressable>
           <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-            <CoinPill coins={coins} size="sm" onPress={() => router.push('/coin-store')} />
+            <CoinPill
+              coins={coins}
+              size="sm"
+              lowThreshold={playerMonet?.minEpisodeCost}
+              onPress={() => router.push('/coin-store')}
+            />
             <Pressable onPress={() => setSettingsOpen(true)} hitSlop={10} style={styles.iconBtn}>
               <Ionicons name="settings-outline" size={20} color={colors.text} />
             </Pressable>
@@ -669,6 +776,35 @@ export default function PlayerScreen() {
         <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.65)" />
         <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)' }}>Swipe up for next episode</Text>
       </View>
+
+      {/* Primary paywall — opens first on every lock-tap. Users who dismiss
+          fall through to the UnlockPromptModal below. */}
+      <PaywallModal
+        visible={paywallOpen}
+        episodeNumber={episodes[unlockPrompt.episodeIndex]?.number ?? 0}
+        posterUrl={drama?.posterUrl ?? ''}
+        cost={episodes[unlockPrompt.episodeIndex]?.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20}
+        coinBalance={coins}
+        onUseCoins={() => { setPaywallOpen(false); handleUnlockViaCoins(); }}
+        onBuyCoins={() => { setPaywallOpen(false); router.push('/coin-store'); }}
+        onGoVip={() => { setPaywallOpen(false); router.push('/vip'); }}
+        onClose={handlePaywallClose}
+      />
+
+      {/* Secondary "Watch for free" fallback — shown when the paywall is
+          dismissed AND rewarded ads are available. ReelShort-style retention
+          save. */}
+      <UnlockPromptModal
+        visible={unlockPrompt.open}
+        episodeNumber={episodes[unlockPrompt.episodeIndex]?.number ?? 0}
+        posterUrl={drama?.posterUrl ?? ''}
+        dailyRemaining={unlockPrompt.dailyRemaining}
+        dailyLimit={unlockPrompt.dailyLimit}
+        episodesUnlockedPerAd={unlockPrompt.episodesUnlockedPerAd}
+        watchingAd={unlockPrompt.watchingAd}
+        onWatchAd={handleUnlockViaAd}
+        onClose={closeUnlockPrompt}
+      />
 
       {/* Settings modal */}
       <Modal visible={settingsOpen} transparent animationType="slide" onRequestClose={() => setSettingsOpen(false)}>

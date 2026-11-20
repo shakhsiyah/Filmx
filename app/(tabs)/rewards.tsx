@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,16 +13,27 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 // Daily check-in + achievements are still display-only mocks.
 // REWARD_TASKS now comes from Payload via services.rewards.
-import { ACHIEVEMENTS, DAILY_CHECK_IN, MOCK_USER, REWARD_HISTORY } from '@/data';
+import { ACHIEVEMENTS, MOCK_USER, REWARD_HISTORY } from '@/data';
 import type { RewardTask } from '@/data/types';
 import * as rewardsService from '@/services/rewards';
+import * as rewardedAds from '@/services/rewardedAds';
+import { getMonetizationSettings, type MonetizationSettings } from '@/services/monetizationSettings';
+import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function RewardsScreen() {
   const addCoins = useAppStore((s) => s.addCoins);
   const coins = useAppStore((s) => s.user.coins);
-  const streak = useAppStore((s) => s.user.streakDays);
   const [rewardTasks, setRewardTasks] = useState<RewardTask[]>([]);
+  const [adSettings, setAdSettings] = useState<MonetizationSettings | null>(null);
+  const [adRemaining, setAdRemaining] = useState<number | null>(null);
+  const [adWatching, setAdWatching] = useState(false);
+
+  // Server-backed daily check-in state. Replaces the hardcoded client-side
+  // addCoins(80) call which was spoofable from a modified client.
+  const [checkInStatus, setCheckInStatus] = useState<rewardsService.DailyCheckInStatus | null>(null);
+  const [checkInClaiming, setCheckInClaiming] = useState(false);
+  const streak = checkInStatus?.streak ?? 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -30,14 +41,90 @@ export default function RewardsScreen() {
       .listRewardTasks()
       .then((tasks) => { if (!cancelled) setRewardTasks(tasks); })
       .catch(() => {});
+    rewardsService
+      .getDailyCheckInStatus()
+      .then((s) => { if (!cancelled) setCheckInStatus(s); })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
+
+  const handleClaimCheckIn = async () => {
+    if (checkInClaiming || checkInStatus?.claimedToday) return;
+    setCheckInClaiming(true);
+    try {
+      const result = await rewardsService.claimDailyCheckIn();
+      if (result.alreadyClaimed) {
+        // Someone else's device or a tab that beat us to it — just refresh.
+        const fresh = await rewardsService.getDailyCheckInStatus();
+        setCheckInStatus(fresh);
+        return;
+      }
+      addCoins(result.coins);
+      setCheckInStatus({
+        streak: result.streak,
+        dayOfCycle: result.dayOfCycle,
+        coinsToday: result.coins,
+        claimedToday: true,
+      });
+      Alert.alert('Daily reward', `+${result.coins} coins · ${result.streak}-day streak`);
+    } catch (e) {
+      Alert.alert('Check-in failed', 'Please try again in a moment.');
+    } finally {
+      setCheckInClaiming(false);
+    }
+  };
+
+  // Pull the Payload-driven caps + today's remaining count from the ad_rewards
+  // ledger. Exposed via a refresher so we can update after each successful watch.
+  const loadAdState = useCallback(async () => {
+    try {
+      const settings = await getMonetizationSettings();
+      setAdSettings(settings);
+      if (settings.rewardedAdEnabled) {
+        const session = await getSession();
+        if (session) {
+          const left = await rewardedAds.dailyRewardsRemaining(session.userId, settings.dailyLimitPerUser, settings.adCapResetHours);
+          setAdRemaining(left);
+        } else {
+          setAdRemaining(settings.dailyLimitPerUser);
+        }
+      }
+    } catch { /* leaves card hidden */ }
+  }, []);
+  useEffect(() => { loadAdState(); }, [loadAdState]);
+
+  const handleWatchAdForCoins = async () => {
+    if (adWatching) return;
+    setAdWatching(true);
+    try {
+      const result = await rewardedAds.showRewardedAd({ unit: 'coin_bonus' });
+      if (result.granted && typeof result.coins === 'number') {
+        addCoins(result.coins);
+        Alert.alert('Reward earned', `+${result.coins} coins credited to your wallet.`);
+      } else {
+        const msg = result.reason === 'daily_limit'
+          ? "You've used all your free rewards for today."
+          : result.reason === 'no_fill'
+            ? 'No ads available right now. Try again in a minute.'
+            : 'Please try again.';
+        Alert.alert('Ad reward failed', msg);
+      }
+      await loadAdState();
+    } finally {
+      setAdWatching(false);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
       <View style={styles.header}>
         <Text variant="h2">Rewards</Text>
-        <CoinPill coins={coins} size="md" onPress={() => router.push('/coin-store')} />
+        <CoinPill
+          coins={coins}
+          size="md"
+          lowThreshold={adSettings?.minEpisodeCost}
+          onPress={() => router.push('/coin-store')}
+        />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
@@ -54,24 +141,85 @@ export default function RewardsScreen() {
             </View>
           </View>
 
-          {/* Daily check-in */}
+          {/* Daily check-in — grid is driven by the fixed 7-day reward curve,
+              highlights come from server-side streak state. */}
           <View style={styles.daysRow}>
-            {DAILY_CHECK_IN.map((d) => (
-              <View key={d.day} style={[styles.dayCell, d.isToday && styles.dayToday, d.claimed && styles.dayClaimed]}>
-                <Ionicons
-                  name={d.claimed ? 'checkmark' : 'logo-usd'}
-                  size={14}
-                  color={d.claimed ? colors.success : d.isToday ? '#000' : colors.coin}
-                />
-                <Text variant="small" style={{ fontWeight: '700', color: d.claimed ? colors.success : d.isToday ? '#000' : colors.text }}>
-                  +{d.reward}
-                </Text>
-                <Text variant="small" muted>Day {d.day}</Text>
-              </View>
-            ))}
+            {[
+              { day: 1, reward: 10 },
+              { day: 2, reward: 10 },
+              { day: 3, reward: 15 },
+              { day: 4, reward: 20 },
+              { day: 5, reward: 20 },
+              { day: 6, reward: 30 },
+              { day: 7, reward: 80 },
+            ].map((d) => {
+              const todayDay = checkInStatus?.dayOfCycle ?? 1;
+              const isToday = d.day === todayDay;
+              const claimed = d.day < todayDay || (isToday && !!checkInStatus?.claimedToday);
+              return (
+                <View key={d.day} style={[styles.dayCell, isToday && styles.dayToday, claimed && styles.dayClaimed]}>
+                  <Ionicons
+                    name={claimed ? 'checkmark' : 'logo-usd'}
+                    size={14}
+                    color={claimed ? colors.success : isToday ? '#000' : colors.coin}
+                  />
+                  <Text variant="small" style={{ fontWeight: '700', color: claimed ? colors.success : isToday ? '#000' : colors.text }}>
+                    +{d.reward}
+                  </Text>
+                  <Text variant="small" muted>Day {d.day}</Text>
+                </View>
+              );
+            })}
           </View>
-          <Button title="Claim today's 80 coins" icon="gift" onPress={() => addCoins(80)} fullWidth style={{ marginTop: spacing.md }} />
+          <Button
+            title={
+              checkInStatus?.claimedToday
+                ? 'Come back tomorrow'
+                : checkInClaiming
+                  ? 'Claiming…'
+                  : `Claim today's ${checkInStatus?.coinsToday ?? 10} coins`
+            }
+            icon="gift"
+            disabled={checkInStatus?.claimedToday || checkInClaiming}
+            onPress={handleClaimCheckIn}
+            fullWidth
+            style={{ marginTop: spacing.md }}
+          />
         </LinearGradient>
+
+        {/* Watch-ad card — shown only when the Payload MonetizationSettings
+            global has rewardedAdEnabled=true. Hidden silently otherwise.
+            Copy adapts when the user is below minEpisodeCost so the goal is
+            clear ("watch N more ads to unlock an episode"). */}
+        {adSettings?.rewardedAdEnabled && adRemaining !== null && (
+          <View style={{ marginTop: spacing.xxl, paddingHorizontal: spacing.lg }}>
+            <View style={styles.watchAdCard}>
+              <View style={styles.watchAdIcon}>
+                <Ionicons name="play" size={22} color={colors.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyBold">Watch an ad, get {adSettings.coinsPerAd} coins</Text>
+                <Text variant="small" muted style={{ marginTop: 2 }}>
+                  {(() => {
+                    if (adRemaining === 0) return 'Come back tomorrow for more free rewards';
+                    const needed = Math.max(0, adSettings.minEpisodeCost - coins);
+                    if (needed > 0) {
+                      const adsNeeded = Math.ceil(needed / adSettings.coinsPerAd);
+                      return `${needed} coins to unlock an episode · ~${adsNeeded} more ${adsNeeded === 1 ? 'ad' : 'ads'}`;
+                    }
+                    return `${adRemaining} of ${adSettings.dailyLimitPerUser} free rewards left today`;
+                  })()}
+                </Text>
+              </View>
+              <Button
+                title={adWatching ? 'Loading…' : 'Watch'}
+                size="sm"
+                disabled={adRemaining === 0 || adWatching}
+                onPress={handleWatchAdForCoins}
+              />
+            </View>
+          </View>
+        )}
 
         {/* Earn coins tasks */}
         <View style={{ marginTop: spacing.xxl }}>
@@ -96,11 +244,12 @@ export default function RewardsScreen() {
                     ) : null}
                   </View>
                   <Button
-                    title={isAd ? `+${t.reward}` : t.cta ?? 'Go'}
+                    title={isAd ? (adWatching ? '…' : `+${t.reward}`) : t.cta ?? 'Go'}
                     icon={isAd ? 'play' : undefined}
                     size="sm"
                     variant={isAd ? 'primary' : 'outline'}
-                    onPress={() => isAd && addCoins(t.reward)}
+                    disabled={isAd && (adWatching || adRemaining === 0)}
+                    onPress={() => { if (isAd) handleWatchAdForCoins(); }}
                   />
                 </View>
               );
@@ -200,6 +349,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     backgroundColor: colors.surface, padding: spacing.md,
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+  },
+  watchAdCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: 'rgba(229,9,20,0.08)',
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1, borderColor: 'rgba(229,9,20,0.35)',
+  },
+  watchAdIcon: {
+    width: 46, height: 46, borderRadius: 23,
+    backgroundColor: 'rgba(229,9,20,0.25)',
+    alignItems: 'center', justifyContent: 'center',
   },
   taskIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(229,9,20,0.14)', alignItems: 'center', justifyContent: 'center' },
   referCard: {

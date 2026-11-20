@@ -7,7 +7,9 @@
     "scheme": "filmx",
     "userInterfaceStyle": "dark",
     "newArchEnabled": false,
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.originmax.app",
@@ -18,7 +20,8 @@
       }
     },
     "android": {
-      "package": "com.originmax.app"
+      "package": "com.originmax.app",
+      "permissions": []
     },
     "web": {
       "bundler": "metro",
@@ -46,10 +49,28 @@
           "backgroundColor": "#000000",
           "resizeMode": "cover"
         }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-7132965563548034~7263387582",
+          "iosAppId": "ca-app-pub-7132965563548034~8207310303",
+          "userTrackingUsageDescription": "This lets us show you ads that match your interests. You'll still get the same free unlocks either way."
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2be6d0a1-fa59-4fb5-8d9d-a7771127057d"
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { CoinPill } from './CoinPill';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import { useMonetizationSettings } from '@/services/monetizationSettings';
 
 type Props = {
   variant?: 'logo' | 'title';
@@ -18,6 +19,7 @@ type Props = {
 
 export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Props) {
   const coins = useAppStore((s) => s.user.coins);
+  const monet = useMonetizationSettings();
 
   return (
     <View style={styles.row}>
@@ -38,7 +40,12 @@ export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Pro
       <View style={styles.right}>
         {right ?? (
           <>
-            <CoinPill coins={coins} size="sm" onPress={() => router.push('/coin-store')} />
+            <CoinPill
+              coins={coins}
+              size="sm"
+              lowThreshold={monet?.minEpisodeCost}
+              onPress={() => router.push('/coin-store')}
+            />
             <Pressable hitSlop={8} onPress={() => router.push('/notifications')}>
               <Ionicons name="notifications-outline" size={22} color={colors.text} />
             </Pressable>

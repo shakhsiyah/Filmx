@@ -26,6 +26,12 @@ export const env = {
   // Defaults to true in dev so the app still boots with no backend configured.
   // Set EXPO_PUBLIC_USE_MOCK_DATA=false to hit real Supabase + Payload.
   useMockData: readBool('EXPO_PUBLIC_USE_MOCK_DATA', true),
+
+  // AdMob rewarded-video ad unit IDs. Leave blank in dev — the rewardedAds
+  // service falls back to Google's TestIds so you don't need an AdMob account
+  // to test the flow. Replace with the real ad unit IDs for production builds.
+  admobIosRewardedUnitId: readString('EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID'),
+  admobAndroidRewardedUnitId: readString('EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID'),
 } as const;
 
 // Narrower helpers used by services.

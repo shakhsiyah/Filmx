@@ -149,8 +149,14 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="drama/[id]" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="player" options={{ animation: 'fade', presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="coin-store" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="vip" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="coin-store"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="vip"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+          />
           <Stack.Screen name="purchase-history" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
