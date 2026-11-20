@@ -27,10 +27,12 @@ type TabKey = typeof TABS[number];
 export default function MyListScreen() {
   const [tab, setTab] = useState<TabKey>('Saved');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  // Subscribe to the live watch-progress map so Continue updates reactively —
+  // same source as the Home screen's Continue Watching row.
+  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
 
   const [loading, setLoading] = useState(true);
   const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
-  const [continueRows, setContinueRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
   // Episode details for the saved rows, keyed by episodeId. Fetched per-drama.
@@ -43,15 +45,14 @@ export default function MyListScreen() {
         setLoading(true);
         try {
           const session = await getSession();
-          const [allDramas, cont, hist, saved] = await Promise.all([
+          // Continue is derived from the live store (same as Home), so no fetch here.
+          const [allDramas, hist, saved] = await Promise.all([
             content.listDramas({ limit: 200 }),
-            session ? viewing.listContinueWatching(session.userId, 30) : Promise.resolve([]),
             session ? viewing.listWatchHistory(session.userId, 50) : Promise.resolve([]),
             session ? viewing.listSavedEpisodes(session.userId) : Promise.resolve([]),
           ]);
           if (cancelled) return;
           setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
-          setContinueRows(cont);
           setHistoryRows(hist);
           setSavedRows(saved);
 
@@ -76,6 +77,15 @@ export default function MyListScreen() {
       return () => { cancelled = true; };
     }, []),
   );
+
+  // Reactively derive Continue items from the store — matches Home exactly, so
+  // progress updates while watching show up here without a refetch.
+  const continueItems = useMemo(() => {
+    return Object.entries(watchProgressMap)
+      .filter(([, v]) => !v.completed && v.progress > 0)
+      .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
+      .map(([episodeId, v]) => ({ episodeId, ...v }));
+  }, [watchProgressMap]);
 
   const purchasedDramas = useMemo(() => {
     // Group unlocked episodes by drama and surface the drama cards.
@@ -145,6 +155,38 @@ export default function MyListScreen() {
     </View>
   );
 
+  const renderContinueItems = (
+    items: { episodeId: string; dramaId: string; episodeNumber: number; progress: number; ts: string }[],
+    dramasByIdMap: Record<string, Drama>,
+  ) => (
+    <View style={{ paddingHorizontal: GRID_PADDING }}>
+      {items.map((it) => {
+        const d = dramasByIdMap[it.dramaId];
+        if (!d) return null;
+        return (
+          <Pressable
+            key={it.episodeId}
+            onPress={() =>
+              router.push({
+                pathname: '/player',
+                params: { dramaId: d.id, episodeNumber: String(it.episodeNumber) },
+              })
+            }
+            style={styles.historyRow}
+          >
+            <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyBold" numberOfLines={1}>{d.title}</Text>
+              <Text variant="small" muted>Ep {it.episodeNumber} · {new Date(it.ts).toLocaleDateString()}</Text>
+              <Text variant="small" muted style={{ marginTop: 2 }}>{Math.round(it.progress * 100)}% watched</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
   const renderRows = (rows: viewing.WatchHistoryRow[], completedBadge: boolean) => (
     <View style={{ paddingHorizontal: GRID_PADDING }}>
       {rows.map((h) => {
@@ -186,7 +228,9 @@ export default function MyListScreen() {
           ? renderSavedEpisodes(savedRows, dramasById, episodeById)
           : renderEmpty('Tap the bookmark on any episode to save it here.', 'bookmark-outline');
       case 'Continue':
-        return continueRows.length ? renderRows(continueRows, false) : renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
+        return continueItems.length
+          ? renderContinueItems(continueItems, dramasById)
+          : renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
       case 'History':
         return historyRows.length ? renderRows(historyRows, true) : renderEmpty('Your watch history will appear here.', 'time-outline');
       case 'Purchased':
