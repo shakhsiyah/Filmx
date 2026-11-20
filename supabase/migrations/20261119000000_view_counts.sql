@@ -1,11 +1,12 @@
 -- Episode view counts: one row per episode, atomically incremented on each play.
-create table public.episode_view_counts (
+create table if not exists public.episode_view_counts (
   episode_id text primary key,
   count       bigint not null default 0
 );
 
 alter table public.episode_view_counts enable row level security;
 
+drop policy if exists "Public read view counts" on public.episode_view_counts;
 create policy "Public read view counts"
   on public.episode_view_counts for select using (true);
 

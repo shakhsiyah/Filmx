@@ -104,7 +104,7 @@ In RevenueCat dashboard:
 
 ## 5. App Store Connect setup
 
-- [ ] Create the app record (bundle id `com.filmx.app`).
+- [ ] Create the app record (bundle id `com.originmax.app`).
 - [ ] Create IAP products — subscriptions in a single group named "Filmx VIP";
   consumables for coin packs.
 - [ ] Accept Paid Apps Agreement + complete banking/tax forms.
@@ -117,7 +117,7 @@ In RevenueCat dashboard:
 
 ## 6. Google Play Console setup
 
-- [ ] Create app (package `com.filmx.app`).
+- [ ] Create app (package `com.originmax.app`).
 - [ ] Monetize → Subscriptions → create matching products.
 - [ ] Add RevenueCat's service account to Google Play Console with Financial permissions.
 - [ ] Complete the Data Safety form.
@@ -129,7 +129,7 @@ In RevenueCat dashboard:
 - [ ] **Icons:** 1024×1024 master. Run `npx expo-icon` or paste into `assets/icon.png`.
 - [ ] **Splash:** `assets/splash.png` 1242×2436 — brand background.
 - [ ] **Version numbers:** bump `app.json` `version` + ios.buildNumber + android.versionCode.
-- [ ] **Bundle ID verified:** `com.filmx.app` matches App Store Connect record exactly.
+- [ ] **Bundle ID verified:** `com.originmax.app` matches App Store Connect record exactly.
 
 ## 8. EAS Build
 

@@ -159,6 +159,83 @@ export const unlikeDrama = async (dramaId: string): Promise<void> => {
   if (error) throw error;
 };
 
+// --- Episode-level bookmarks (TikTok-style per-video save) --------------
+
+export type SavedEpisodeRow = {
+  episode_id: string;
+  drama_id: string;
+  created_at: string;
+};
+
+export const listSavedEpisodes = async (userId: string): Promise<SavedEpisodeRow[]> => {
+  if (shouldUseMock()) return [];
+  const { data, error } = await supabase()
+    .from('episode_bookmarks')
+    .select('episode_id, drama_id, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as SavedEpisodeRow[];
+};
+
+export const saveEpisode = async (episodeId: string, dramaId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase()
+    .from('episode_bookmarks')
+    .insert({ episode_id: episodeId, drama_id: dramaId, user_id: session.userId });
+  if (error && error.code !== '23505') throw error;
+};
+
+export const unsaveEpisode = async (episodeId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase()
+    .from('episode_bookmarks')
+    .delete()
+    .eq('user_id', session.userId)
+    .eq('episode_id', episodeId);
+  if (error) throw error;
+};
+
+// --- Episode-level likes (TikTok-style per-video heart) -----------------
+
+export const listLikedEpisodes = async (userId: string): Promise<string[]> => {
+  if (shouldUseMock()) return [];
+  const { data, error } = await supabase()
+    .from('likes')
+    .select('target_id')
+    .eq('user_id', userId)
+    .eq('target_type', 'episode');
+  if (error) throw error;
+  return (data ?? []).map((r) => r.target_id as string);
+};
+
+export const likeEpisode = async (episodeId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase()
+    .from('likes')
+    .insert({ target_type: 'episode', target_id: episodeId, user_id: session.userId });
+  if (error && error.code !== '23505') throw error;
+};
+
+export const unlikeEpisode = async (episodeId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  const session = await getSession();
+  if (!session) throw new Error('not_authenticated');
+  const { error } = await supabase()
+    .from('likes')
+    .delete()
+    .eq('user_id', session.userId)
+    .eq('target_type', 'episode')
+    .eq('target_id', episodeId);
+  if (error) throw error;
+};
+
 // --- View counts ----------------------------------------------------------
 
 export const getViewCount = async (episodeId: string): Promise<number> => {

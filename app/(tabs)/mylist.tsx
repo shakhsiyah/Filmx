@@ -21,19 +21,20 @@ const GRID_GAP = 10;
 const GRID_COLUMNS = 3;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
-const TABS = ['Favorites', 'Watchlist', 'Continue', 'History', 'Purchased'] as const;
+const TABS = ['Saved', 'Continue', 'History', 'Purchased'] as const;
 type TabKey = typeof TABS[number];
 
 export default function MyListScreen() {
-  const [tab, setTab] = useState<TabKey>('Favorites');
-  const favorites = useAppStore((s) => s.favorites);
-  const watchlist = useAppStore((s) => s.watchlist);
+  const [tab, setTab] = useState<TabKey>('Saved');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
 
   const [loading, setLoading] = useState(true);
   const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
   const [continueRows, setContinueRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
+  const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
+  // Episode details for the saved rows, keyed by episodeId. Fetched per-drama.
+  const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -42,15 +43,30 @@ export default function MyListScreen() {
         setLoading(true);
         try {
           const session = await getSession();
-          const [allDramas, cont, hist] = await Promise.all([
+          const [allDramas, cont, hist, saved] = await Promise.all([
             content.listDramas({ limit: 200 }),
             session ? viewing.listContinueWatching(session.userId, 30) : Promise.resolve([]),
             session ? viewing.listWatchHistory(session.userId, 50) : Promise.resolve([]),
+            session ? viewing.listSavedEpisodes(session.userId) : Promise.resolve([]),
           ]);
           if (cancelled) return;
           setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
           setContinueRows(cont);
           setHistoryRows(hist);
+          setSavedRows(saved);
+
+          // Fetch episodes for each distinct drama in the saved list so we can
+          // render episode numbers/titles — one listEpisodes call per drama.
+          const dramaIds = Array.from(new Set(saved.map((r) => r.drama_id)));
+          if (dramaIds.length > 0) {
+            const lists = await Promise.all(dramaIds.map((id) => content.listEpisodes(id).catch(() => [])));
+            if (cancelled) return;
+            const map: Record<string, { number: number; title: string }> = {};
+            for (const list of lists) for (const ep of list) map[ep.id] = { number: ep.number, title: ep.title };
+            setEpisodeById(map);
+          } else {
+            setEpisodeById({});
+          }
         } catch (e) {
           if (__DEV__) console.warn('MyList load failed', e);
         } finally {
@@ -61,14 +77,6 @@ export default function MyListScreen() {
     }, []),
   );
 
-  const favoriteDramas = useMemo(
-    () => favorites.map((id) => dramasById[id]).filter(Boolean) as Drama[],
-    [favorites, dramasById],
-  );
-  const watchlistDramas = useMemo(
-    () => watchlist.map((id) => dramasById[id]).filter(Boolean) as Drama[],
-    [watchlist, dramasById],
-  );
   const purchasedDramas = useMemo(() => {
     // Group unlocked episodes by drama and surface the drama cards.
     const dramaIds = new Set<string>();
@@ -96,6 +104,44 @@ export default function MyListScreen() {
           <DramaCard drama={d} width={CARD_WIDTH} />
         </View>
       ))}
+    </View>
+  );
+
+  const renderSavedEpisodes = (
+    rows: viewing.SavedEpisodeRow[],
+    dramasByIdMap: Record<string, Drama>,
+    epMap: Record<string, { number: number; title: string }>,
+  ) => (
+    <View style={{ paddingHorizontal: GRID_PADDING }}>
+      {rows.map((r) => {
+        const d = dramasByIdMap[r.drama_id];
+        if (!d) return null;
+        const ep = epMap[r.episode_id];
+        return (
+          <Pressable
+            key={r.episode_id}
+            onPress={() =>
+              router.push({
+                pathname: '/player',
+                params: { dramaId: d.id, episodeNumber: String(ep?.number ?? 1) },
+              })
+            }
+            style={styles.historyRow}
+          >
+            <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyBold" numberOfLines={1}>{d.title}</Text>
+              <Text variant="small" muted>
+                {ep ? `Ep ${ep.number}${ep.title ? ` · ${ep.title}` : ''}` : 'Episode'}
+              </Text>
+              <Text variant="small" muted style={{ marginTop: 2 }}>
+                Saved {new Date(r.created_at).toLocaleDateString()}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 
@@ -135,10 +181,10 @@ export default function MyListScreen() {
       return <View style={styles.empty}><ActivityIndicator color={colors.brand} /></View>;
     }
     switch (tab) {
-      case 'Favorites':
-        return favoriteDramas.length ? renderGrid(favoriteDramas) : renderEmpty('Tap the heart on any drama to save it here.', 'heart-outline');
-      case 'Watchlist':
-        return watchlistDramas.length ? renderGrid(watchlistDramas) : renderEmpty('Build a watchlist of dramas to catch up on.', 'bookmark-outline');
+      case 'Saved':
+        return savedRows.length
+          ? renderSavedEpisodes(savedRows, dramasById, episodeById)
+          : renderEmpty('Tap the bookmark on any episode to save it here.', 'bookmark-outline');
       case 'Continue':
         return continueRows.length ? renderRows(continueRows, false) : renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
       case 'History':

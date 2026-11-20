@@ -1,4 +1,4 @@
-package com.filmx.app
+package com.originmax.app
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

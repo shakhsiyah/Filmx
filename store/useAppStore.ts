@@ -26,8 +26,10 @@ type AppState = {
   authed: boolean;
   onboardingComplete: boolean;
 
-  favorites: string[]; // drama ids
-  watchlist: string[]; // drama ids
+  favorites: string[]; // drama ids (My List tab)
+  watchlist: string[]; // drama ids (My List tab)
+  likedEpisodes: string[]; // episode ids — TikTok-style per-video like
+  savedEpisodes: string[]; // episode ids — TikTok-style per-video save/bookmark
   unlockedDramas: string[]; // drama ids (VIP-unlocked / trial)
   unlockedEpisodes: string[]; // episode ids
 
@@ -49,6 +51,8 @@ type AppState = {
 
   toggleFavorite: (dramaId: string) => Promise<void>;
   toggleWatchlist: (dramaId: string) => Promise<void>;
+  toggleLikeEpisode: (episodeId: string) => Promise<void>;
+  toggleSaveEpisode: (episodeId: string, dramaId: string) => Promise<void>;
 
   spendCoins: (amount: number) => boolean;
   addCoins: (amount: number) => void;
@@ -63,10 +67,16 @@ export const useAppStore = create<AppState>()(
   authed: true, // start authed for UI-only review; splash/onboarding/login still reachable
   onboardingComplete: true,
 
-  favorites: [...MY_LIST_FAVORITES],
-  watchlist: [...MY_WATCHLIST],
-  unlockedDramas: [...UNLOCKED_DRAMAS],
-  unlockedEpisodes: [...PURCHASED_EPISODES],
+  // Seed from mock arrays only in mock mode — otherwise the real-mode session
+  // would inherit mock drama/episode IDs and incorrectly show Like/Save/unlocks
+  // as active for any real content whose ID happens to collide with the mock list.
+  // In real mode these are populated by hydrateFromServices from Supabase.
+  favorites: shouldUseMock() ? [...MY_LIST_FAVORITES] : [],
+  watchlist: shouldUseMock() ? [...MY_WATCHLIST] : [],
+  likedEpisodes: [],
+  savedEpisodes: [],
+  unlockedDramas: shouldUseMock() ? [...UNLOCKED_DRAMAS] : [],
+  unlockedEpisodes: shouldUseMock() ? [...PURCHASED_EPISODES] : [],
   watchProgressMap: {},
 
   login: () => set({ authed: true }),
@@ -94,13 +104,16 @@ export const useAppStore = create<AppState>()(
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
     try {
-      const [favorites, watchlist, unlockedEpisodes, wallet, continueRows] = await Promise.all([
+      const [favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes, wallet, continueRows] = await Promise.all([
         viewing.listFavorites(userId),
         viewing.listWatchlist(userId),
+        viewing.listLikedEpisodes(userId),
+        viewing.listSavedEpisodes(userId),
         monetisation.listUnlockedEpisodes(userId),
         monetisation.getWallet(userId),
         viewing.listContinueWatching(userId, 50),
       ]);
+      const savedEpisodes = savedRows.map((r) => r.episode_id);
       const progressMap: Record<string, WatchProgressEntry> = {};
       for (const row of continueRows) {
         if (row.duration_seconds > 0) {
@@ -116,6 +129,8 @@ export const useAppStore = create<AppState>()(
       set((s) => ({
         favorites,
         watchlist,
+        likedEpisodes,
+        savedEpisodes,
         unlockedEpisodes,
         user: wallet ? { ...s.user, coins: wallet.balance } : s.user,
         watchProgressMap: { ...s.watchProgressMap, ...progressMap },
@@ -157,6 +172,41 @@ export const useAppStore = create<AppState>()(
       console.error('[toggleWatchlist] failed:', msg, err);
       if (msg !== 'not_authenticated') {
         set({ watchlist: prev });
+      }
+    }
+  },
+
+  // Per-episode like — syncs to Supabase likes table with target_type='episode'.
+  toggleLikeEpisode: async (episodeId) => {
+    const prev = get().likedEpisodes;
+    const nowLiked = !prev.includes(episodeId);
+    set({ likedEpisodes: nowLiked ? [episodeId, ...prev] : prev.filter((x) => x !== episodeId) });
+    try {
+      if (nowLiked) await viewing.likeEpisode(episodeId);
+      else await viewing.unlikeEpisode(episodeId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[toggleLikeEpisode] failed:', msg, err);
+      if (msg !== 'not_authenticated') {
+        set({ likedEpisodes: prev });
+      }
+    }
+  },
+
+  // Per-episode save — syncs to Supabase episode_bookmarks table. dramaId is
+  // stored alongside so the My List tab can group/filter bookmarks by drama.
+  toggleSaveEpisode: async (episodeId, dramaId) => {
+    const prev = get().savedEpisodes;
+    const nowSaved = !prev.includes(episodeId);
+    set({ savedEpisodes: nowSaved ? [episodeId, ...prev] : prev.filter((x) => x !== episodeId) });
+    try {
+      if (nowSaved) await viewing.saveEpisode(episodeId, dramaId);
+      else await viewing.unsaveEpisode(episodeId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[toggleSaveEpisode] failed:', msg, err);
+      if (msg !== 'not_authenticated') {
+        set({ savedEpisodes: prev });
       }
     }
   },
@@ -211,7 +261,8 @@ export const useAppStore = create<AppState>()(
     {
       name: 'filmx-watch-progress',
       storage: createJSONStorage(() => AsyncStorage),
-      // Only persist watch progress — auth/user/lists reset on each boot.
+      // Only persist watch progress — likes and saves come back from Supabase on
+      // hydrate, so they don't need to be written to AsyncStorage.
       partialize: (state) => ({ watchProgressMap: state.watchProgressMap }),
     },
   )
