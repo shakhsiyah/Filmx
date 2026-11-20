@@ -38,6 +38,18 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 // How often to flush watch progress to Supabase.
 const WATCH_HEARTBEAT_MS = 10_000;
 
+// Player buffering (applied on Android/ExoPlayer). Up to four players are
+// mounted at once (previous, active, next two), so keep each one's buffer small
+// to limit memory on low-end phones, and start playback after 1s of buffered
+// video instead of ExoPlayer's default 2.5s so episodes begin sooner.
+// Module-level constant so the object identity is stable across renders.
+const BUFFER_CONFIG = {
+  minBufferMs: 5_000,
+  maxBufferMs: 15_000,
+  bufferForPlaybackMs: 1_000,
+  bufferForPlaybackAfterRebufferMs: 2_000,
+};
+
 export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const { dramaId, episodeNumber } = useLocalSearchParams<{ dramaId: string; episodeNumber?: string }>();
@@ -52,6 +64,19 @@ export default function PlayerScreen() {
   const durationsRef = useRef<Record<string, number>>({});   // per-episode duration (s)
   const positionsRef = useRef<Record<string, number>>({});   // per-episode last position (s)
   const durationRef = useRef(0);           // duration of the ACTIVE episode
+  // A player can be unmounted (scrolled out of the preload window) and mounted
+  // again later. Each mount gets a fresh token so "ready" flags and positions
+  // from an earlier mount are never reused for a player that is loading anew.
+  const mountTokensRef = useRef<Record<string, number>>({});
+  const tokenCounterRef = useRef(0);
+  const userDraggedRef = useRef(false);
+  // Stall watchdog: whether the active episode has actually started moving since
+  // it became active, and where it was at that moment.
+  const activeStartedRef = useRef(false);
+  const activeStartPosRef = useRef(0);
+  const pausedRef = useRef(false);
+  const readyRef = useRef<Record<string, number>>({}); // mirror of readyIds for timers
+  const [, forceRender] = useState(0);
   const currentTimeRef = useRef(0);        // seconds, updated by onProgress
   const lastFlushedTimeRef = useRef(0);    // last currentTime we pushed to Supabase
   const endedRef = useRef(false);
@@ -145,10 +170,13 @@ export default function PlayerScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  pausedRef.current = paused;
   const [progress, setProgress] = useState(0);
   // Episodes whose player has drawn its first frame. Preloaded neighbours get
   // here while hidden, so swiping to them shows video immediately.
-  const [readyIds, setReadyIds] = useState<Record<string, true>>({});
+  const [readyIds, setReadyIds] = useState<Record<string, number>>({});
+  const isReady = (id: string) =>
+    readyIds[id] !== undefined && readyIds[id] === mountTokensRef.current[id];
   // Per-episode signed URL cache — keyed by episode ID so going back to a
   // previously-visited episode reuses the fetched URL immediately instead of
   // waiting 30s for a new Edge Function call.
@@ -185,6 +213,20 @@ export default function PlayerScreen() {
     lastFlushedTimeRef.current = pos;
     setProgress(dur > 0 ? pos / dur : 0);
 
+    // Safety net: if the player reports ready but hasn't started moving a few
+    // seconds after the episode became active (a stalled player shows a black
+    // or frozen picture), remount it once. The poster covers it while it
+    // reloads, and it resumes from the same position.
+    activeStartedRef.current = false;
+    activeStartPosRef.current = pos;
+    const watchdog = setTimeout(() => {
+      if (cancelled || activeStartedRef.current || pausedRef.current) return;
+      const token = mountTokensRef.current[ep.id];
+      if (token === undefined || readyRef.current[ep.id] !== token) return; // still loading, or no player
+      mountTokensRef.current[ep.id] = ++tokenCounterRef.current;
+      forceRender((n) => n + 1);
+    }, 4000);
+
     (async () => {
       // 1. Signed URL — getSignedEpisodeUrl now caches + deduplicates, so this
       // is instant on revisit and shares the in-flight promise with any concurrent
@@ -209,7 +251,7 @@ export default function PlayerScreen() {
 
       // 1b. Resolve URLs for the neighbours too, so their players can mount and
       // buffer in the background (fire-and-forget; failures just skip preload).
-      for (const n of [episodes?.[activeIndex + 1], episodes?.[activeIndex - 1]]) {
+      for (const n of [episodes?.[activeIndex + 1], episodes?.[activeIndex + 2], episodes?.[activeIndex - 1]]) {
         if (!n || !shouldSignEpisode(n)) continue;
         streaming
           .getSignedEpisodeUrl(n.id)
@@ -222,6 +264,9 @@ export default function PlayerScreen() {
         const session = await getSession();
         if (session && !cancelled) {
           const rows = await viewing.listWatchHistory(session.userId, 50);
+          // The user may have swiped on while this was loading; applying the
+          // result now would seek / resume the wrong episode.
+          if (cancelled) return;
           const match = rows.find((r) => r.episode_id === ep.id);
           if (match && !match.completed && match.progress_seconds > 0) {
             resumeSecondsRef.current = match.progress_seconds;
@@ -251,13 +296,13 @@ export default function PlayerScreen() {
         if (!cancelled) setViewCount(count);
       } catch { /* non-critical */ }
 
-      // 4. Warm the URL two ahead, so the next neighbour can mount right away
-      // after the following swipe.
-      const ahead = episodes?.[activeIndex + 2];
+      // 4. Warm the URL three ahead, so the next preloaded player can mount
+      // right away after the following swipe.
+      const ahead = episodes?.[activeIndex + 3];
       if (ahead && shouldSignEpisode(ahead)) streaming.prefetchEpisodeUrl(ahead.id);
     })();
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(watchdog); };
   }, [activeIndex, episodes]);
 
   // Heartbeat: push watch progress to Supabase every 10s while playing.
@@ -294,7 +339,7 @@ export default function PlayerScreen() {
   // View count + playback_started, once per episode activation. Runs when the
   // active episode has a drawn frame — for a preloaded neighbour that is
   // immediately on swipe, since its first frame was drawn while hidden.
-  const activeReady = !!(episodes?.[activeIndex] && readyIds[episodes[activeIndex].id]);
+  const activeReady = !!(episodes?.[activeIndex] && isReady(episodes[activeIndex].id));
   useEffect(() => {
     const ep = episodes?.[activeIndex];
     if (!ep || !drama || !activeReady || viewIncrementedRef.current) return;
@@ -375,18 +420,34 @@ export default function PlayerScreen() {
   };
 
   const activeEpisode = episodes[activeIndex];
-  const firstFrameDrawn = !!readyIds[activeEpisode.id];
 
   // Resolved URI for an episode. Empty string while no URL is available yet.
   const sourceFor = (ep: Episode) =>
     (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
 
-  // Mount players for the previous, active and next episodes. Neighbours stay
-  // paused and invisible but load + buffer in the background, so a swipe just
-  // switches which one is visible and playing. The active one renders last (on top).
-  const playerEpisodes = [activeIndex - 1, activeIndex + 1, activeIndex]
+  // Mount players for the previous, active and next two episodes. Neighbours
+  // stay paused and invisible but load + buffer in the background, so a swipe
+  // just switches which one is visible and playing — even two quick swipes in a
+  // row. The active one renders last (on top).
+  const playerEpisodes = [activeIndex - 1, activeIndex + 2, activeIndex + 1, activeIndex]
     .filter((i) => i >= 0 && i < episodes.length && isUnlocked(i) && !!sourceFor(episodes[i]))
     .map((i) => episodes[i]);
+
+  // Give newly mounted players a fresh token and forget any position/duration
+  // left over from a previous mount of the same episode.
+  const nextTokens: Record<string, number> = {};
+  for (const ep of playerEpisodes) {
+    const existing = mountTokensRef.current[ep.id];
+    if (existing !== undefined) {
+      nextTokens[ep.id] = existing;
+    } else {
+      nextTokens[ep.id] = ++tokenCounterRef.current;
+      delete positionsRef.current[ep.id];
+      delete durationsRef.current[ep.id];
+    }
+  }
+  mountTokensRef.current = nextTokens;
+  const firstFrameDrawn = isReady(activeEpisode.id);
 
   const trackFor = (ep: Episode, event: analytics.PlaybackEventName, extra?: Partial<analytics.PlaybackEvent>) => {
     if (!drama) return;
@@ -425,13 +486,13 @@ export default function PlayerScreen() {
           const isActive = ep.id === activeEpisode.id;
           return (
             <View
-              key={ep.id}
+              key={`${ep.id}:${mountTokensRef.current[ep.id]}`}
               style={[StyleSheet.absoluteFill, { opacity: isActive ? 1 : 0 }]}
               collapsable={false}
             >
               <Video
                 ref={(r) => { videoRefs.current[ep.id] = r; }}
-                source={{ uri: sourceFor(ep) }}
+                source={{ uri: sourceFor(ep), bufferConfig: BUFFER_CONFIG }}
                 style={StyleSheet.absoluteFill}
                 // TextureView so hidden (opacity 0) neighbours don't bleed through on Android.
                 viewType={Platform.OS === 'android' ? ViewType.TEXTURE : undefined}
@@ -448,6 +509,9 @@ export default function PlayerScreen() {
                   // Supabase-fetched seconds (active episode only) take priority,
                   // then the persisted store progress.
                   let resume = isActive ? resumeSecondsRef.current : 0;
+                  if (resume === 0 && (positionsRef.current[ep.id] ?? 0) > 0) {
+                    resume = positionsRef.current[ep.id]; // remounted by the stall watchdog
+                  }
                   if (resume === 0) {
                     const stored = useAppStore.getState().watchProgressMap[ep.id];
                     if (stored && !stored.completed && stored.progress > 0) {
@@ -463,6 +527,9 @@ export default function PlayerScreen() {
                 onProgress={({ currentTime }: OnProgressData) => {
                   positionsRef.current[ep.id] = currentTime;
                   if (!isActive) return;
+                  if (!activeStartedRef.current && Math.abs(currentTime - activeStartPosRef.current) > 0.1) {
+                    activeStartedRef.current = true;
+                  }
                   currentTimeRef.current = currentTime;
                   const d = durationRef.current;
                   if (d > 0) {
@@ -474,7 +541,9 @@ export default function PlayerScreen() {
                   }
                 }}
                 onReadyForDisplay={() => {
-                  setReadyIds((prev) => (prev[ep.id] ? prev : { ...prev, [ep.id]: true }));
+                  const token = mountTokensRef.current[ep.id];
+                  readyRef.current[ep.id] = token;
+                  setReadyIds((prev) => (prev[ep.id] === token ? prev : { ...prev, [ep.id]: token }));
                 }}
                 onEnd={() => {
                   if (!isActive) return;
@@ -486,7 +555,7 @@ export default function PlayerScreen() {
                 }}
                 onError={(err: any) => {
                   setReadyIds((prev) => {
-                    if (!prev[ep.id]) return prev;
+                    if (prev[ep.id] === undefined) return prev;
                     const next = { ...prev };
                     delete next[ep.id];
                     return next;
@@ -532,10 +601,21 @@ export default function PlayerScreen() {
         showsVerticalScrollIndicator={false}
         getItemLayout={(_, index) => ({ length: SCREEN_HEIGHT, offset: SCREEN_HEIGHT * index, index })}
         initialScrollIndex={activeIndex}
+        onScrollBeginDrag={() => { userDraggedRef.current = true; }}
         onMomentumScrollEnd={(e) => {
           const i = Math.round(e.nativeEvent.contentOffset.y / SCREEN_HEIGHT);
-          setActiveIndex(i);
+          setActiveIndex(Math.max(0, Math.min(episodes.length - 1, i)));
         }}
+        // A slow drag released right on a page can end without momentum, so
+        // onMomentumScrollEnd never fires. Also switch whenever a user scroll
+        // comes to rest exactly on a page (setState with the same index is a no-op).
+        onScroll={(e) => {
+          if (!userDraggedRef.current) return;
+          const y = e.nativeEvent.contentOffset.y;
+          const i = Math.round(y / SCREEN_HEIGHT);
+          if (Math.abs(y - i * SCREEN_HEIGHT) < 1 && i >= 0 && i < episodes.length) setActiveIndex(i);
+        }}
+        scrollEventThrottle={16}
         windowSize={3}
         initialNumToRender={2}
         maxToRenderPerBatch={2}
