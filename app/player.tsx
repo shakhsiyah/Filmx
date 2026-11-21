@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -202,6 +202,12 @@ export default function PlayerScreen() {
   // automatically. Any explicit action (Watch ad, Use coins, Join VIP) closes
   // the whole flow.
   const [paywallOpen, setPaywallOpen] = useState(false);
+  // Set when the user navigates away from the paywall to /coin-store or /vip.
+  // When the player regains focus, if this ref is true AND ads are available
+  // we open the UnlockPromptModal — same retention save as closing the paywall.
+  // A ref (not state) because useFocusEffect's callback fires synchronously on
+  // return, before any pending setState has committed.
+  const openAdPromptOnReturnRef = useRef(false);
   const [unlockPrompt, setUnlockPrompt] = useState<{
     open: boolean;
     episodeIndex: number;
@@ -219,6 +225,22 @@ export default function PlayerScreen() {
     watchingAd: false,
     canShowAfterPaywall: false,
   });
+
+  // When returning from coin-store / vip modal screens, chain into the ad
+  // prompt if the user bailed without buying. Same conversion save as closing
+  // the primary paywall. Must sit AFTER the unlockPrompt state declaration —
+  // the dep array reads unlockPrompt.canShowAfterPaywall.
+  useFocusEffect(
+    useCallback(() => {
+      if (!openAdPromptOnReturnRef.current) return;
+      openAdPromptOnReturnRef.current = false;
+      if (!unlockPrompt.canShowAfterPaywall) return;
+      // Small delay lets the modal-screen dismissal animation finish before
+      // the ad prompt fades in — otherwise iOS stacks two animations.
+      const t = setTimeout(() => setUnlockPrompt((s) => ({ ...s, open: true })), 200);
+      return () => clearTimeout(t);
+    }, [unlockPrompt.canShowAfterPaywall]),
+  );
 
   // Fetch signed URL + resume position when the active episode changes.
   // Also preload the next episode's URL so swipe-up is instant.
@@ -786,8 +808,18 @@ export default function PlayerScreen() {
         cost={episodes[unlockPrompt.episodeIndex]?.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20}
         coinBalance={coins}
         onUseCoins={() => { setPaywallOpen(false); handleUnlockViaCoins(); }}
-        onBuyCoins={() => { setPaywallOpen(false); router.push('/coin-store'); }}
-        onGoVip={() => { setPaywallOpen(false); router.push('/vip'); }}
+        onBuyCoins={() => {
+          setPaywallOpen(false);
+          // Mark intent: when the player regains focus after the user dismisses
+          // the coin-store modal, open the ad prompt automatically.
+          openAdPromptOnReturnRef.current = true;
+          router.push('/coin-store');
+        }}
+        onGoVip={() => {
+          setPaywallOpen(false);
+          openAdPromptOnReturnRef.current = true;
+          router.push('/vip');
+        }}
         onClose={handlePaywallClose}
       />
 
