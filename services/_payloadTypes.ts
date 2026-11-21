@@ -102,7 +102,7 @@ export type PayloadEpisode = {
   }>;
   status: 'draft' | 'scheduled' | 'published' | 'archived';
   publishAt?: string;
-  scrubSprite?: PayloadMedia | string;
+  scrubSpriteUrl?: string;
   scrubSpriteColumns?: number;
   scrubSpriteRows?: number;
   scrubSpriteIntervalSec?: number;

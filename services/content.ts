@@ -64,7 +64,9 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
   // Only surface the sprite when ALL four fields are present. The mobile
   // Scrubber falls back to the static poster otherwise, so partial config is
   // worse than none.
-  const spriteUrl = asMediaUrl(e.scrubSprite);
+  const spriteUrl = typeof e.scrubSpriteUrl === 'string' && e.scrubSpriteUrl.length > 0
+    ? e.scrubSpriteUrl
+    : null;
   const scrubSprite =
     spriteUrl &&
     typeof e.scrubSpriteColumns === 'number' && e.scrubSpriteColumns > 0 &&
