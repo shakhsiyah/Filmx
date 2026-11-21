@@ -92,38 +92,44 @@ serve(async (req) => {
   }
   if (recipients.length === 0) return json({ sent: 0, reason: 'no_recipients' });
 
-  // --- 3. Respect per-user notification_preferences (skipped for test sends) ---
-  if (!body.bypassPreferences) {
-    const { data: prefs } = await admin
-      .from('notification_preferences')
-      .select('user_id, push_enabled, new_episodes, new_dramas, rewards, promotions, vip_updates')
-      .in('user_id', recipients);
-    const prefsByUser = new Map<string, any>();
-    for (const p of prefs ?? []) prefsByUser.set(p.user_id, p);
-
-    const kindAllowed = (userId: string): boolean => {
-      const p = prefsByUser.get(userId);
-      if (!p) return true; // no preference row = defaults are all-on
-      if (!p.push_enabled) return false;
-      switch (template.kind) {
-        case 'new_episode': return p.new_episodes !== false;
-        case 'drama_released': return p.new_dramas !== false;
-        case 'reward_earned':
-        case 'coin_received':
-        case 'daily_reward':
-        case 'check_in_reminder':
-          return p.rewards !== false;
-        case 'vip_expiring': return p.vip_updates !== false;
-        case 'promo':
-        case 'story_recommendation':
-        case 'comeback':
-        case 'cliffhanger':
-          return p.promotions !== false;
-        default: return true;
-      }
-    };
-    recipients = recipients.filter(kindAllowed);
-    if (recipients.length === 0) return json({ sent: 0, reason: 'preferences' });
+  // --- 3. Central eligibility gate (skipped for test sends) ------------------
+  // One RPC per user wraps: push toggle + per-kind preference + quiet hours in
+  // user TZ + cross-template frequency caps (promo bucket, continue-watching).
+  // Reason strings get logged below so admins can grep the ledger for skips.
+  const skipReasons = new Map<string, string>();
+  if (!body.bypassPreferences && recipients.length > 0) {
+    const caps = await loadNotificationCaps();
+    const results = await Promise.all(
+      recipients.map(async (userId) => {
+        const { data, error } = await admin.rpc('notification_eligibility_check', {
+          p_user_id: userId,
+          p_template_kind: template.kind,
+          p_max_promos_per_day: caps.maxPromosPerDay,
+          p_max_continue_watching_per_day: caps.maxContinueWatchingPerDay,
+        });
+        if (error) {
+          // Fail OPEN on RPC errors — better to let a push through than to
+          // silently drop everything because of a transient RPC glitch.
+          console.warn('eligibility_rpc_failed', { userId, error: error.message });
+          return { userId, reason: null as string | null };
+        }
+        return { userId, reason: (data as string | null) ?? null };
+      }),
+    );
+    const eligibleIds: string[] = [];
+    for (const r of results) {
+      if (r.reason) skipReasons.set(r.userId, r.reason);
+      else eligibleIds.push(r.userId);
+    }
+    recipients = eligibleIds;
+    if (recipients.length === 0) {
+      await persistSkipRows(admin, template, Array.from(skipReasons.entries()), title, bodyText, isTest, triggeredByAdmin);
+      return json({
+        sent: 0,
+        reason: 'all_skipped',
+        skipped: Array.from(skipReasons.values()),
+      });
+    }
   }
 
   // --- 4. Write in-app notifications rows (skipped for test sends) ---
@@ -247,15 +253,93 @@ serve(async (req) => {
     }
   }
 
+  // --- 6b. Persist SKIP rows for users eligibility blocked (partial skip case) ---
+  // These are the users who were in the original recipient list but got
+  // filtered out by the eligibility gate. Writing them with status='skipped' +
+  // the reason lets admins audit "why didn't user X get this push?".
+  if (skipReasons.size > 0) {
+    await persistSkipRows(admin, template, Array.from(skipReasons.entries()), title, bodyText, isTest, triggeredByAdmin);
+  }
+
   return json({
     sent,
     failed,
+    skipped: skipReasons.size,
     recipients: recipients.length,
     devices: deviceRows.length,
     template: template.key,
     isTest,
   });
 });
+
+// ---------------------------------------------------------------------------
+// Stage 6: eligibility caps + skip logging
+// ---------------------------------------------------------------------------
+
+type NotificationCaps = {
+  maxPromosPerDay: number;
+  maxContinueWatchingPerDay: number;
+};
+
+let capsCache: { ts: number; value: NotificationCaps } | null = null;
+const CAPS_CACHE_MS = 60_000; // refresh at most once per minute
+
+/** Pull caps from the Payload global, with a 60s in-process cache so we don't
+ *  hammer the CMS. Falls back to safe defaults if the global or CMS is down. */
+async function loadNotificationCaps(): Promise<NotificationCaps> {
+  const now = Date.now();
+  if (capsCache && now - capsCache.ts < CAPS_CACHE_MS) return capsCache.value;
+
+  const fallback: NotificationCaps = { maxPromosPerDay: 3, maxContinueWatchingPerDay: 1 };
+  try {
+    const res = await fetch(`${PAYLOAD_API_URL}/api/globals/notification-settings?depth=0`);
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    const data = await res.json();
+    const value: NotificationCaps = {
+      maxPromosPerDay: Math.max(0, Number(data?.caps?.maxPromosPerDay ?? fallback.maxPromosPerDay)),
+      maxContinueWatchingPerDay: Math.max(
+        0,
+        Number(data?.caps?.maxContinueWatchingPerDay ?? fallback.maxContinueWatchingPerDay),
+      ),
+    };
+    capsCache = { ts: now, value };
+    return value;
+  } catch (e: any) {
+    // Cache the fallback too so a dead CMS doesn't thrash the fetch.
+    capsCache = { ts: now, value: fallback };
+    console.warn('notification_caps_fetch_failed', { error: e?.message });
+    return fallback;
+  }
+}
+
+/** Write status='skipped' delivery rows so admins can grep "why didn't X get Y". */
+async function persistSkipRows(
+  admin: any,
+  template: any,
+  entries: Array<[userId: string, reason: string]>,
+  title: string,
+  bodyText: string,
+  isTest: boolean,
+  triggeredByAdmin: string | null,
+): Promise<void> {
+  if (entries.length === 0) return;
+  const rows = entries.map(([userId, reason]) => ({
+    template_key: template.key,
+    kind: template.kind,
+    user_id: userId,
+    token_last6: '',
+    platform: 'skipped',
+    title,
+    body: bodyText,
+    status: 'skipped',
+    error_code: reason,
+    error_message: `eligibility: ${reason}`,
+    is_test: isTest,
+    triggered_by_admin: triggeredByAdmin,
+  }));
+  const { error } = await admin.from('notification_deliveries').insert(rows);
+  if (error) console.error('skip_log_insert_failed', error);
+}
 
 /**
  * Replace {foo} / {{foo}} tokens with values from data. Accepts both brace
