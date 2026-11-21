@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet, Image } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -8,6 +8,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import { useMonetizationSettings } from '@/services/monetizationSettings';
+import { useBranding } from '@/services/branding';
 
 type Props = {
   variant?: 'logo' | 'title';
@@ -20,6 +21,9 @@ type Props = {
 export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Props) {
   const coins = useAppStore((s) => s.user.coins);
   const monet = useMonetizationSettings();
+  const branding = useBranding();
+  // Prefer dark-theme variant when available — the app is dark-mode by default.
+  const logoUri = branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl;
 
   return (
     <View style={styles.row}>
@@ -30,9 +34,13 @@ export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Pro
           </Pressable>
         ) : null}
         {variant === 'logo' ? (
-          <Text variant="h3" style={{ color: colors.brand, letterSpacing: 2, fontWeight: '900' }}>
-            FILMX
-          </Text>
+          logoUri ? (
+            <Image source={{ uri: logoUri }} style={styles.logoImg} resizeMode="contain" />
+          ) : (
+            <Text variant="h3" style={{ color: colors.brand, letterSpacing: 2, fontWeight: '900' }}>
+              {branding.appDisplayName}
+            </Text>
+          )
         ) : (
           <Text variant="h3">{title}</Text>
         )}
@@ -70,4 +78,7 @@ const styles = StyleSheet.create({
   },
   left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Reserve a fixed display box so a wide/tall logo doesn't shove the top bar
+  // layout around. 128 × 32 matches the recommended CMS upload (512 × 128 @0.25).
+  logoImg: { width: 128, height: 32 },
 });

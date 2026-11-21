@@ -1,14 +1,16 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Image } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/theme/colors';
 import { useAppStore } from '@/store/useAppStore';
+import { useBranding } from '@/services/branding';
 
 export default function SplashScreen() {
   const authed = useAppStore((s) => s.authed);
   const onboardingComplete = useAppStore((s) => s.onboardingComplete);
+  const branding = useBranding();
   console.log('[splash] render', { authed, onboardingComplete });
 
   useEffect(() => {
@@ -33,20 +35,31 @@ export default function SplashScreen() {
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.logoWrap}>
-        <Text variant="display" style={styles.logoLetter}>
-          F
-        </Text>
-        <View style={styles.logoAccent} />
-      </View>
+      {/* CMS-driven overlay logo wins over the built-in F badge when set.
+          Fall back to the hand-crafted one so cold-start without network still
+          looks like the brand. */}
+      {branding.splashLogoOverrideUrl ? (
+        <Image
+          source={{ uri: branding.splashLogoOverrideUrl }}
+          style={styles.overrideLogo}
+          resizeMode="contain"
+        />
+      ) : (
+        <View style={styles.logoWrap}>
+          <Text variant="display" style={styles.logoLetter}>
+            F
+          </Text>
+          <View style={styles.logoAccent} />
+        </View>
+      )}
       <View>
         <Text variant="h1" style={styles.brand}>
-          FILMX
+          {branding.appDisplayName}
         </Text>
       </View>
       <View>
         <Text variant="caption" muted align="center" style={styles.tag}>
-          Premium short dramas · All in one place
+          {branding.tagline ?? 'Premium short dramas · All in one place'}
         </Text>
       </View>
     </View>
@@ -82,4 +95,5 @@ const styles = StyleSheet.create({
   },
   brand: { letterSpacing: 8, marginBottom: 8 },
   tag: { marginTop: 4 },
+  overrideLogo: { width: 180, height: 180, marginBottom: 20 },
 });

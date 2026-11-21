@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Switch, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Switch, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,15 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as account from '@/services/account';
+import { useBranding } from '@/services/branding';
+
+function appVersion(): string | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const C = require('expo-constants') as typeof import('expo-constants');
+    return ((C.default ?? C) as any)?.expoConfig?.version ?? null;
+  } catch { return null; }
+}
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -44,6 +53,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function SettingsScreen() {
+  const branding = useBranding();
+  const version = appVersion();
   const [notifEpisodes, setNotifEpisodes] = useState(true);
   const [notifPromos, setNotifPromos] = useState(true);
   const [notifRewards, setNotifRewards] = useState(true);
@@ -103,7 +114,38 @@ export default function SettingsScreen() {
         <Section title="SUPPORT">
           <Row icon="help-circle-outline" label="Help center" />
           <Row icon="chatbubble-ellipses-outline" label="Contact support" hint="We reply within 24 hours" />
-          <Row icon="star-outline" label="Rate Filmx" />
+          <Row icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
+        </Section>
+
+        <Section title="ABOUT">
+          <View style={styles.aboutCard}>
+            {branding.inAppLogoDarkUrl || branding.inAppLogoUrl ? (
+              <Image
+                source={{ uri: (branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl)! }}
+                style={styles.aboutLogo}
+                resizeMode="contain"
+              />
+            ) : (
+              <View style={styles.aboutLogoFallback}>
+                <Text variant="h2" style={{ color: colors.text, fontWeight: '900' }}>
+                  {branding.appDisplayName.slice(0, 1)}
+                </Text>
+              </View>
+            )}
+            <Text variant="h3" style={{ marginTop: spacing.md }}>
+              {branding.appDisplayName}
+            </Text>
+            {branding.tagline ? (
+              <Text variant="small" muted align="center" style={{ marginTop: 4 }}>
+                {branding.tagline}
+              </Text>
+            ) : null}
+            {version ? (
+              <Text variant="small" muted style={{ marginTop: spacing.sm }}>
+                Version {version}
+              </Text>
+            ) : null}
+          </View>
         </Section>
 
         <Section title="ACCOUNT ACTIONS">
@@ -137,9 +179,8 @@ export default function SettingsScreen() {
           />
         </Section>
 
-        <Text variant="small" dim align="center" style={{ marginTop: spacing.xl }}>
-          Filmx · v0.1.0 (build 0001)
-        </Text>
+        {/* Hardcoded footer removed — the ABOUT section above now carries
+            the CMS-driven brand name + the real app version. */}
       </ScrollView>
     </SafeAreaView>
   );
@@ -180,6 +221,20 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aboutCard: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+  },
+  aboutLogo: { width: 96, height: 96 },
+  aboutLogoFallback: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
