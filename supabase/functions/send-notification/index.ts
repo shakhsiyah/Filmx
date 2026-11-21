@@ -63,8 +63,10 @@ serve(async (req) => {
   const triggeredByAdmin = body.triggeredByAdmin ?? null;
 
   // --- 1. Fetch the template from Payload ---
+  // depth=1 resolves the richImage upload relation to the full Media doc so we
+  // can read its URL without a second round-trip.
   const tplRes = await fetch(
-    `${PAYLOAD_API_URL}/api/notification-templates?where[key][equals]=${encodeURIComponent(body.templateKey)}&limit=1`,
+    `${PAYLOAD_API_URL}/api/notification-templates?where[key][equals]=${encodeURIComponent(body.templateKey)}&limit=1&depth=1`,
   );
   if (!tplRes.ok) return json({ error: 'template_fetch_failed' }, 502);
   const tplJson = await tplRes.json();
@@ -165,6 +167,11 @@ serve(async (req) => {
     template.interruptionLevel ?? 'active';
   const isUrgent = interruptionLevel === 'time-sensitive' || interruptionLevel === 'critical';
 
+  // Resolve richImage → absolute URL. depth=1 above expanded the upload
+  // relation to the full Media doc; we pull its `.url` and guard against
+  // relative URLs (shouldn't happen with S3 storage but cheap insurance).
+  const richImageUrl = resolveMediaUrl(template.richImage);
+
   const messages = deviceRows.map((d: any) => ({
     to: d.expo_push_token,
     title,
@@ -176,6 +183,10 @@ serve(async (req) => {
     // Android: map to the nearest FCM concepts.
     priority: isUrgent ? 'high' : 'default',
     channelId: interruptionLevel === 'time-sensitive' ? 'time-sensitive' : 'default',
+    // Rich notification body. Android (SDK 52+) renders `richContent.image`
+    // as the FCM `bigPicture`. iOS renders it only when the app ships a
+    // Notification Service Extension — otherwise the banner stays plain text.
+    ...(richImageUrl ? { richContent: { image: richImageUrl } } : {}),
   }));
 
   // Expo accepts up to 100 per request. We batch + log results per message.
@@ -339,6 +350,22 @@ async function persistSkipRows(
   }));
   const { error } = await admin.from('notification_deliveries').insert(rows);
   if (error) console.error('skip_log_insert_failed', error);
+}
+
+/** Extract a usable https URL from a Payload upload field (depth=1 populated).
+ *  Payload stores media URLs as site-relative paths (e.g.
+ *  `/api/media/file/foo.jpg`); we prepend the CMS base so push payloads
+ *  carry absolute URLs — Expo rejects relative ones silently. */
+function resolveMediaUrl(media: any): string | null {
+  if (!media || typeof media !== 'object') return null;
+  const raw = media.url;
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const base =
+    Deno.env.get('MEDIA_PUBLIC_URL')?.replace(/\/$/, '') ??
+    PAYLOAD_API_URL?.replace(/\/$/, '');
+  if (base && raw.startsWith('/')) return `${base}${raw}`;
+  return null;
 }
 
 /**
