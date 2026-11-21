@@ -33,6 +33,13 @@ export type Episode = {
   access: EpisodeAccess;
   coinPrice?: number;
   releasedAt: string;
+  /** Scrub-preview sprite — only set when the episode has one uploaded. */
+  scrubSprite?: {
+    url: string;
+    columns: number;
+    rows: number;
+    intervalSec: number;
+  };
 };
 
 export type CastMember = {

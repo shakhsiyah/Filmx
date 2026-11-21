@@ -92,6 +92,10 @@ export default function PlayerScreen() {
   const [hasSwitched, setHasSwitched] = useState(false);
   const currentTimeRef = useRef(0);        // seconds, updated by onProgress
   const lastFlushedTimeRef = useRef(0);    // last currentTime we pushed to Supabase
+  // True while the user is dragging the scrub bar. onProgress stops writing to
+  // the `progress` state during this window so the thumb follows the finger
+  // instead of snapping back to the video's current time.
+  const isScrubbingRef = useRef(false);
   const endedRef = useRef(false);
   const sessionIdRef = useRef(analytics.createPlaybackSessionId());
 
@@ -184,6 +188,10 @@ export default function PlayerScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  // Mirrors isScrubbingRef as React state so the FlatList can re-render with
+  // scrollEnabled=false the moment the drag begins. Ref alone can't do this —
+  // FlatList only reacts to prop changes.
+  const [isScrubbing, setIsScrubbing] = useState(false);
   const [progress, setProgress] = useState(0);
   // Episodes whose player has drawn its first frame. Preloaded neighbours get
   // here while hidden, so swiping to them shows video immediately.
@@ -659,7 +667,11 @@ export default function PlayerScreen() {
                   currentTimeRef.current = currentTime;
                   const d = durationRef.current;
                   if (d > 0) {
-                    setProgress(currentTime / d);
+                    // Skip the UI write while the user is scrubbing — the
+                    // Scrubber component is driving `progress` from the drag
+                    // position, and we don't want the video's current time to
+                    // yank the thumb back under the finger.
+                    if (!isScrubbingRef.current) setProgress(currentTime / d);
                     if (!endedRef.current && currentTime >= d - 0.3) {
                       endedRef.current = true;
                       goToNext();
@@ -719,8 +731,13 @@ export default function PlayerScreen() {
         ref={listRef}
         data={episodes}
         keyExtractor={(e) => e.id}
-        extraData={[likedEpisodes, savedEpisodes, activeIndex, progress, paused, viewCount]}
+        extraData={[likedEpisodes, savedEpisodes, activeIndex, progress, paused, viewCount, isScrubbing]}
         pagingEnabled
+        // While the user is dragging the scrub bar, kill the pager's own scroll
+        // response — otherwise the native vertical ScrollView tracks the finger
+        // and the video "shifts" visually (bounce / rubber-band behaviour). The
+        // Scrubber resumes paging as soon as the finger lifts.
+        scrollEnabled={!isScrubbing}
         snapToInterval={SCREEN_HEIGHT}
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
@@ -764,6 +781,29 @@ export default function PlayerScreen() {
             onEpisodesPress={() => setEpisodesOpen(true)}
             onToggleLike={() => toggleLikeEpisode(item.id)}
             onToggleSave={() => toggleSaveEpisode(item.id, item.dramaId)}
+            onSeekStart={() => {
+              isScrubbingRef.current = true;
+              setIsScrubbing(true);
+            }}
+            onSeekEnd={(fraction) => {
+              const dur = durationsRef.current[item.id] ?? durationRef.current;
+              isScrubbingRef.current = false;
+              setIsScrubbing(false);
+              if (dur > 0) {
+                // Clamp a hair below the end so we don't accidentally trigger
+                // the "video completed → goToNext" path on release at 1.0.
+                const target = Math.min(dur - 0.5, Math.max(0, fraction * dur));
+                safeSeek(videoRefs.current[item.id], target);
+                positionsRef.current[item.id] = target;
+                if (index === activeIndex) {
+                  currentTimeRef.current = target;
+                  setProgress(target / dur);
+                  // Fresh scrub → let the end-of-video handler fire again if
+                  // the user drags back past 95%.
+                  endedRef.current = false;
+                }
+              }
+            }}
           />
         )}
       />

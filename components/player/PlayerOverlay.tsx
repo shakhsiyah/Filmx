@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Scrubber } from '@/components/player/Scrubber';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
@@ -29,6 +29,12 @@ type Props = {
   onEpisodesPress: () => void;
   onToggleLike: () => void;
   onToggleSave: () => void;
+  /** Called when the user starts dragging the progress bar. Parent should
+   *  gate onProgress updates so they don't fight the drag. */
+  onSeekStart?: () => void;
+  /** Called once when the user releases the drag. Fraction is 0 – 1; parent
+   *  should map it to seconds via its duration ref and call seek(). */
+  onSeekEnd?: (fraction: number) => void;
 };
 
 /**
@@ -59,6 +65,8 @@ export function PlayerOverlay({
   onEpisodesPress,
   onToggleLike,
   onToggleSave,
+  onSeekStart,
+  onSeekEnd,
 }: Props) {
 
   return (
@@ -144,7 +152,17 @@ export function PlayerOverlay({
         <Text variant="caption" muted numberOfLines={2} style={{ marginTop: 4 }}>
           {episode.title.replace(`Ep ${episode.number} · `, '')}
         </Text>
-        <ProgressBar progress={isActive ? progress : 0} height={2} style={{ marginTop: spacing.md }} />
+        <View style={{ marginTop: spacing.sm }}>
+          <Scrubber
+            progress={isActive ? progress : 0}
+            durationSeconds={episode.durationSec}
+            sprite={episode.scrubSprite}
+            previewThumbnailUrl={episode.thumbnailUrl || episode.posterUrl || drama.portraitUrl}
+            onSeekStart={onSeekStart}
+            onSeekEnd={onSeekEnd}
+            disabled={!isUnlocked || !isActive}
+          />
+        </View>
       </View>
     </View>
   );

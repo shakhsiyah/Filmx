@@ -60,20 +60,40 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
     .filter((x): x is NonNullable<typeof x> => !!x),
 });
 
-const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode => ({
-  id: String(e.id),
-  dramaId,
-  number: e.number,
-  title: e.title,
-  synopsis: e.synopsis ?? '',
-  durationSec: e.durationSeconds,
-  thumbnailUrl: asMediaUrl(e.thumbnail, 'card') ?? '',
-  videoUrl: e.videoUrl ?? asMediaUrl(e.video) ?? '',
-  posterUrl: asMediaUrl(e.thumbnail, 'poster') ?? asMediaUrl(e.thumbnail) ?? '',
-  access: e.access === 'free' ? 'free' : e.access === 'vip' ? 'vip' : 'coin',
-  coinPrice: e.coinPrice,
-  releasedAt: e.publishAt ?? e.createdAt,
-});
+const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode => {
+  // Only surface the sprite when ALL four fields are present. The mobile
+  // Scrubber falls back to the static poster otherwise, so partial config is
+  // worse than none.
+  const spriteUrl = asMediaUrl(e.scrubSprite);
+  const scrubSprite =
+    spriteUrl &&
+    typeof e.scrubSpriteColumns === 'number' && e.scrubSpriteColumns > 0 &&
+    typeof e.scrubSpriteRows === 'number' && e.scrubSpriteRows > 0 &&
+    typeof e.scrubSpriteIntervalSec === 'number' && e.scrubSpriteIntervalSec > 0
+      ? {
+          url: spriteUrl,
+          columns: e.scrubSpriteColumns,
+          rows: e.scrubSpriteRows,
+          intervalSec: e.scrubSpriteIntervalSec,
+        }
+      : undefined;
+
+  return {
+    id: String(e.id),
+    dramaId,
+    number: e.number,
+    title: e.title,
+    synopsis: e.synopsis ?? '',
+    durationSec: e.durationSeconds,
+    thumbnailUrl: asMediaUrl(e.thumbnail, 'card') ?? '',
+    videoUrl: e.videoUrl ?? asMediaUrl(e.video) ?? '',
+    posterUrl: asMediaUrl(e.thumbnail, 'poster') ?? asMediaUrl(e.thumbnail) ?? '',
+    access: e.access === 'free' ? 'free' : e.access === 'vip' ? 'vip' : 'coin',
+    coinPrice: e.coinPrice,
+    releasedAt: e.publishAt ?? e.createdAt,
+    scrubSprite,
+  };
+};
 
 // --- Catalog queries ------------------------------------------------------
 
