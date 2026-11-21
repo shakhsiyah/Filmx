@@ -72,10 +72,11 @@ serve(async (req) => {
 
   // Fire wallet.coins_credited so the Coins credited template fans out.
   // Fire-and-forget — reward success must not block on push delivery.
+  // Keys match the {{coins}} + {{reason}} placeholders on the coins_credited template.
   dispatchNotificationEvent('wallet.coins_credited', {
     userId: user.id,
-    amount: rewardCoins,
-    source: `reward:${task.kind}`,
+    coins: rewardCoins,
+    reason: `reward:${task.kind}`,
     taskId: task.id,
   }).catch(() => {});
 
