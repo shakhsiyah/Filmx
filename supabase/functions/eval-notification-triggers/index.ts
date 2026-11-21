@@ -84,6 +84,16 @@ serve(async (req) => {
     return json({ error: 'method_not_allowed' }, 405);
   }
 
+  // --- Dry-run mode (admin "Simulate" button) -----------------------------
+  // GET or POST with ?dryRun=1&templateKey=X evaluates ONE scheduled template
+  // and returns match + cooldown counts WITHOUT sending or writing anything.
+  // Ignores the hour/dayOfWeek gate so admins can preview any time.
+  const url = new URL(req.url);
+  if (url.searchParams.get('dryRun') === '1') {
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    return json(await dryRunEvaluate(admin, url.searchParams.get('templateKey')));
+  }
+
   const now = new Date();
   const hour = now.getUTCHours();
   const dayOfWeek = now.getUTCDay(); // 0 = Sunday
@@ -183,6 +193,54 @@ serve(async (req) => {
 
   return json(summary);
 });
+
+/**
+ * Dry-run: fetch ONE template by key, resolve candidates, apply cooldown, but
+ * do NOT dispatch. Lets the admin "Simulate" button answer "how many users
+ * would this reach right now?" without burning deliveries.
+ */
+async function dryRunEvaluate(admin: any, templateKey: string | null): Promise<unknown> {
+  if (!templateKey) return { error: 'templateKey required' };
+  const tplRes = await fetch(
+    `${PAYLOAD_API_URL}/api/notification-templates?where[key][equals]=${encodeURIComponent(templateKey)}&limit=1&depth=0`,
+  );
+  if (!tplRes.ok) return { error: 'template_fetch_failed', status: tplRes.status };
+  const tplJson = await tplRes.json();
+  const tpl = (tplJson.docs ?? [])[0] as TemplateDoc | undefined;
+  if (!tpl) return { error: 'template_not_found', templateKey };
+
+  if (tpl.trigger?.mode !== 'scheduled') {
+    return {
+      templateKey,
+      mode: tpl.trigger?.mode,
+      note: 'Simulation only runs for scheduled templates. Event templates need a real payload; manual never auto-fires.',
+    };
+  }
+
+  const activeCampaignRequired = tpl.trigger?.conditions?.activeCampaignRequired;
+  const campaignActive = activeCampaignRequired ? await anyActiveCampaign(admin) : true;
+
+  const candidates = await findMatchingUsers(admin, tpl.trigger?.conditions ?? {});
+  const cooldownHours = Math.max(0, tpl.trigger?.cooldownHours ?? 24);
+  const eligible = await filterByCooldown(admin, candidates, tpl.key, cooldownHours);
+  const cap = Math.max(1, tpl.trigger?.maxRecipientsPerRun ?? 10000);
+
+  return {
+    templateKey,
+    mode: tpl.trigger?.mode,
+    cadence: tpl.trigger?.cadence,
+    cooldownHours,
+    activeCampaignRequired: Boolean(activeCampaignRequired),
+    campaignActiveNow: campaignActive,
+    candidates: candidates.length,
+    eligibleAfterCooldown: eligible.length,
+    wouldSend: Math.min(eligible.length, cap),
+    cappedAt: eligible.length > cap ? cap : null,
+    note: activeCampaignRequired && !campaignActive
+      ? 'Would skip: activeCampaignRequired is on and no campaign is live right now.'
+      : undefined,
+  };
+}
 
 /** Write back trigger_last_fired_at + trigger_last_dispatch_count so the
  *  Payload admin page can show when each template last ran + how many pushes
