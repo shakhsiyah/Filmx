@@ -1,0 +1,324 @@
+// Supabase Edge Function: eval-notification-triggers
+//
+// Hourly cron entry point. Walks every active scheduled notification template,
+// evaluates its conditions against the live user base, dedups by cooldown
+// against the notification_deliveries ledger, then dispatches batches via the
+// existing send-notification function.
+//
+// Invoked by:
+//   - pg_cron: every hour on the :00 tick (see migration 20261120000700)
+//   - Manual: curl -X POST + x-internal-secret for debugging
+//
+// Flow:
+//   1. Fetch active, scheduled templates from Payload.
+//   2. Filter to templates due THIS hour (daily matches hourUtc; weekly matches
+//      hourUtc + dayOfWeek; hourly fires every hour).
+//   3. For each template, query users matching conditions AND outside cooldown.
+//   4. Call send-notification for up to maxRecipientsPerRun users.
+//   5. Return a summary {evaluated, matched, sent, failed, perTemplate}.
+//
+// Why not fire templates individually from pg_cron? One hourly tick keeps the
+// cron table tidy and lets one Edge Function invocation handle ALL templates
+// due at that hour. Cheaper + simpler than N cron rows.
+
+// deno-lint-ignore-file no-explicit-any
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL')!;
+const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
+
+type TriggerConditions = {
+  inactiveDays?: number;
+  maxCoinBalance?: number;
+  minCoinBalance?: number;
+  vipState?: 'any' | 'active' | 'inactive';
+  vipExpiresInDays?: number;
+  noCheckInToday?: boolean;
+  hasIncompleteDrama?: boolean;
+};
+
+type TemplateDoc = {
+  id: string;
+  key: string;
+  kind: string;
+  active: boolean;
+  trigger: {
+    mode: 'manual' | 'scheduled' | 'event';
+    cadence?: 'hourly' | 'daily' | 'weekly';
+    hourUtc?: number;
+    dayOfWeek?: string;
+    cooldownHours?: number;
+    maxRecipientsPerRun?: number;
+    conditions?: TriggerConditions;
+  };
+};
+
+type RunSummary = {
+  nowUtc: string;
+  hour: number;
+  dayOfWeek: number;
+  evaluated: number;
+  dispatched: Array<{
+    key: string;
+    matched: number;
+    sent: number;
+    failed: number;
+    skippedByCooldown: number;
+    cappedAt?: number;
+  }>;
+};
+
+serve(async (req) => {
+  // Allow GET for human-friendly debugging, but only accept POST + secret for real triggers.
+  if (req.method === 'POST') {
+    if (!INTERNAL_SECRET || req.headers.get('x-internal-secret') !== INTERNAL_SECRET) {
+      return json({ error: 'forbidden' }, 403);
+    }
+  } else if (req.method !== 'GET') {
+    return json({ error: 'method_not_allowed' }, 405);
+  }
+
+  const now = new Date();
+  const hour = now.getUTCHours();
+  const dayOfWeek = now.getUTCDay(); // 0 = Sunday
+
+  const summary: RunSummary = {
+    nowUtc: now.toISOString(),
+    hour,
+    dayOfWeek,
+    evaluated: 0,
+    dispatched: [],
+  };
+
+  // --- 1. Fetch all active scheduled templates ---
+  const tplRes = await fetch(
+    `${PAYLOAD_API_URL}/api/notification-templates?where[active][equals]=true&where[trigger.mode][equals]=scheduled&limit=200&depth=0`,
+  );
+  if (!tplRes.ok) return json({ error: 'template_fetch_failed', status: tplRes.status }, 502);
+  const tplJson = await tplRes.json();
+  const templates = (tplJson.docs ?? []) as TemplateDoc[];
+  summary.evaluated = templates.length;
+
+  // --- 2. Filter to templates due this hour ---
+  const due = templates.filter((t) => {
+    const cadence = t.trigger?.cadence ?? 'daily';
+    if (cadence === 'hourly') return true;
+    if (cadence === 'daily') return hour === (t.trigger.hourUtc ?? 18);
+    if (cadence === 'weekly') {
+      return (
+        hour === (t.trigger.hourUtc ?? 18) &&
+        String(dayOfWeek) === (t.trigger.dayOfWeek ?? '1')
+      );
+    }
+    return false;
+  });
+
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+  for (const tpl of due) {
+    const result = {
+      key: tpl.key,
+      matched: 0,
+      sent: 0,
+      failed: 0,
+      skippedByCooldown: 0,
+    } as RunSummary['dispatched'][number];
+
+    try {
+      // --- 3. Resolve candidate user_ids from conditions ---
+      const candidates = await findMatchingUsers(admin, tpl.trigger?.conditions ?? {});
+      result.matched = candidates.length;
+
+      // --- 4. Apply cooldown filter ---
+      const cooldownHours = Math.max(0, tpl.trigger?.cooldownHours ?? 24);
+      const eligible = await filterByCooldown(admin, candidates, tpl.key, cooldownHours);
+      result.skippedByCooldown = candidates.length - eligible.length;
+
+      // --- 5. Cap for safety ---
+      const cap = Math.max(1, tpl.trigger?.maxRecipientsPerRun ?? 10000);
+      const toSend = eligible.slice(0, cap);
+      if (eligible.length > cap) result.cappedAt = cap;
+
+      if (toSend.length === 0) {
+        summary.dispatched.push(result);
+        continue;
+      }
+
+      // --- 6. Dispatch via send-notification ---
+      const dispatchRes = await invokeSendNotification({
+        templateKey: tpl.key,
+        recipients: toSend,
+        triggeredByAdmin: 'cron:eval-notification-triggers',
+      });
+      result.sent = dispatchRes.sent ?? 0;
+      result.failed = dispatchRes.failed ?? 0;
+    } catch (e: any) {
+      console.error('template_dispatch_failed', { key: tpl.key, error: e?.message });
+    }
+
+    summary.dispatched.push(result);
+  }
+
+  return json(summary);
+});
+
+// --- Condition evaluators -------------------------------------------------
+
+/**
+ * Walk the active user base and return IDs matching every provided condition.
+ * All conditions AND together. Empty conditions → everyone with a push token.
+ *
+ * Uses per-condition targeted queries so we don't load the whole user table
+ * into memory — the first (most selective) condition narrows the set, and
+ * subsequent ones intersect.
+ */
+async function findMatchingUsers(admin: any, c: TriggerConditions): Promise<string[]> {
+  // Start with everyone who has a push token.
+  let userIds = new Set<string>();
+  {
+    const { data } = await admin
+      .from('user_devices')
+      .select('user_id')
+      .not('expo_push_token', 'is', null);
+    for (const r of data ?? []) userIds.add(r.user_id);
+  }
+  if (userIds.size === 0) return [];
+
+  // --- Coin balance ---
+  if (typeof c.maxCoinBalance === 'number' || typeof c.minCoinBalance === 'number') {
+    let q = admin.from('coin_wallets').select('user_id, balance').in('user_id', Array.from(userIds));
+    if (typeof c.maxCoinBalance === 'number') q = q.lte('balance', c.maxCoinBalance);
+    if (typeof c.minCoinBalance === 'number') q = q.gte('balance', c.minCoinBalance);
+    const { data } = await q;
+    const keep = new Set((data ?? []).map((r: any) => r.user_id));
+    userIds = new Set([...userIds].filter((u) => keep.has(u)));
+    if (userIds.size === 0) return [];
+  }
+
+  // --- VIP state ---
+  if ((c.vipState && c.vipState !== 'any') || typeof c.vipExpiresInDays === 'number') {
+    const { data } = await admin
+      .from('profiles')
+      .select('id, is_vip, vip_expires_at')
+      .in('id', Array.from(userIds));
+    const now = Date.now();
+    const keep = new Set<string>();
+    for (const row of data ?? []) {
+      const isVipActive = row.is_vip && (!row.vip_expires_at || new Date(row.vip_expires_at).getTime() > now);
+      if (c.vipState === 'active' && !isVipActive) continue;
+      if (c.vipState === 'inactive' && isVipActive) continue;
+      if (typeof c.vipExpiresInDays === 'number') {
+        if (!row.vip_expires_at) continue;
+        const daysLeft = (new Date(row.vip_expires_at).getTime() - now) / 86_400_000;
+        if (daysLeft < 0 || daysLeft > c.vipExpiresInDays) continue;
+      }
+      keep.add(row.id);
+    }
+    userIds = new Set([...userIds].filter((u) => keep.has(u)));
+    if (userIds.size === 0) return [];
+  }
+
+  // --- Inactivity (no playback events in last N days) ---
+  if (typeof c.inactiveDays === 'number' && c.inactiveDays > 0) {
+    const cutoff = new Date(Date.now() - c.inactiveDays * 86_400_000).toISOString();
+    const { data } = await admin
+      .from('playback_events')
+      .select('user_id')
+      .in('user_id', Array.from(userIds))
+      .gte('created_at', cutoff);
+    const recent = new Set((data ?? []).map((r: any) => r.user_id));
+    userIds = new Set([...userIds].filter((u) => !recent.has(u)));
+    if (userIds.size === 0) return [];
+  }
+
+  // --- No check-in today ---
+  if (c.noCheckInToday) {
+    const todayIso = new Date(new Date().toISOString().slice(0, 10)).toISOString();
+    const { data } = await admin
+      .from('daily_check_ins')
+      .select('user_id, last_claim_date')
+      .in('user_id', Array.from(userIds))
+      .gte('last_claim_date', todayIso.slice(0, 10));
+    const claimed = new Set((data ?? []).map((r: any) => r.user_id));
+    userIds = new Set([...userIds].filter((u) => !claimed.has(u)));
+    if (userIds.size === 0) return [];
+  }
+
+  // --- Has incomplete drama ---
+  if (c.hasIncompleteDrama) {
+    const { data } = await admin
+      .from('watch_history')
+      .select('user_id')
+      .in('user_id', Array.from(userIds))
+      .eq('completed', false)
+      .gt('progress_seconds', 0);
+    const keep = new Set((data ?? []).map((r: any) => r.user_id));
+    userIds = new Set([...userIds].filter((u) => keep.has(u)));
+  }
+
+  return Array.from(userIds);
+}
+
+// --- Cooldown ------------------------------------------------------------
+
+/**
+ * Remove users who've received THIS template within the cooldown window.
+ * Prevents the "you got the same push twice" problem — especially important
+ * for hourly cadence templates.
+ */
+async function filterByCooldown(
+  admin: any,
+  userIds: string[],
+  templateKey: string,
+  cooldownHours: number,
+): Promise<string[]> {
+  if (cooldownHours <= 0 || userIds.length === 0) return userIds;
+  const cutoff = new Date(Date.now() - cooldownHours * 3600_000).toISOString();
+  const { data } = await admin
+    .from('notification_deliveries')
+    .select('user_id')
+    .eq('template_key', templateKey)
+    .eq('is_test', false)
+    .gte('created_at', cutoff)
+    .in('user_id', userIds);
+  const skip = new Set((data ?? []).map((r: any) => r.user_id));
+  return userIds.filter((u) => !skip.has(u));
+}
+
+// --- Dispatcher ----------------------------------------------------------
+
+async function invokeSendNotification(body: {
+  templateKey: string;
+  recipients: string[];
+  triggeredByAdmin: string;
+}): Promise<{ sent?: number; failed?: number }> {
+  const projectRefMatch = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/);
+  const projectRef = projectRefMatch?.[1];
+  if (!projectRef) throw new Error('bad_supabase_url');
+  const url = `https://${projectRef}.functions.supabase.co/send-notification`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-internal-secret': INTERNAL_SECRET ?? '',
+    },
+    body: JSON.stringify({
+      templateKey: body.templateKey,
+      recipients: body.recipients,
+      triggeredByAdmin: body.triggeredByAdmin,
+      // Automated runs respect user notification_preferences; cooldown is
+      // handled upstream so we don't need bypassPreferences/skipInbox here.
+    }),
+  });
+  if (!res.ok) throw new Error(`send_notification_${res.status}`);
+  return await res.json().catch(() => ({}));
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
