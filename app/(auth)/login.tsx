@@ -11,8 +11,10 @@ import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as authService from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
+import { useBranding } from '@/services/branding';
 
 export default function LoginScreen() {
+  const branding = useBranding();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,7 +49,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.xxxl }}>
           <View style={styles.hero}>
-            <Text variant="title" style={{ color: colors.brand, letterSpacing: 4 }}>FILMX</Text>
+            <Text variant="title" style={{ color: colors.brand, letterSpacing: 4 }}>{branding.appDisplayName}</Text>
             <Text variant="h1" style={{ marginTop: spacing.xxl, marginBottom: spacing.sm }}>Welcome back</Text>
             <Text variant="body" muted>Sign in to continue watching your dramas.</Text>
           </View>

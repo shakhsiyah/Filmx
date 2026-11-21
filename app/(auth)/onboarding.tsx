@@ -10,6 +10,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { posterFor } from '@/data/images';
 import { useAppStore } from '@/store/useAppStore';
+import { useBranding } from '@/services/branding';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -32,6 +33,7 @@ const SLIDES = [
 ];
 
 export default function OnboardingScreen() {
+  const branding = useBranding();
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList>(null);
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
@@ -55,7 +57,7 @@ export default function OnboardingScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.topBar}>
-        <Text variant="title" style={{ color: colors.brand }}>FILMX</Text>
+        <Text variant="title" style={{ color: colors.brand }}>{branding.appDisplayName}</Text>
         <Pressable onPress={skip} hitSlop={10}>
           <Text variant="caption" muted>Skip</Text>
         </Pressable>

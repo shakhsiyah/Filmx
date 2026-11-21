@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import { useBranding } from '@/services/branding';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -35,6 +36,7 @@ function SettingsRow({ icon, label, hint, onPress, danger }: RowProps) {
 }
 
 export default function ProfileScreen() {
+  const branding = useBranding();
   const user = useAppStore((s) => s.user);
   const logout = useAppStore((s) => s.logout);
   const vipActive = user.vipStatus === 'active';
@@ -141,7 +143,7 @@ export default function ProfileScreen() {
         </View>
 
         <Text variant="small" dim align="center" style={{ marginTop: spacing.xl }}>
-          Filmx · v0.1.0
+          {branding.appDisplayName}
         </Text>
       </ScrollView>
     </SafeAreaView>

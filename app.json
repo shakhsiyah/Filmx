@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Filmx",
+    "name": "Origin Max",
     "slug": "filmx",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -10,6 +10,7 @@
     "assetBundlePatterns": [
       "**/*"
     ],
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.originmax.app",
@@ -24,7 +25,11 @@
     },
     "android": {
       "package": "com.originmax.app",
-      "permissions": []
+      "permissions": [],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -36,7 +41,8 @@
       [
         "expo-notifications",
         {
-          "color": "#E50914"
+          "color": "#E50914",
+          "icon": "./assets/notification-icon.png"
         }
       ],
       [
@@ -50,7 +56,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#000000",
-          "resizeMode": "cover"
+          "image": "./assets/splash.png",
+          "resizeMode": "contain"
         }
       ],
       [

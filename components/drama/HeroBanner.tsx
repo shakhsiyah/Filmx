@@ -32,7 +32,7 @@ export function HeroBanner({ drama }: Props) {
 
       <View style={styles.content}>
         <View style={styles.badgeRow}>
-          {drama.isExclusive ? <Badge tone="new" label="Filmx Original" /> : null}
+          {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
           {drama.isNew ? <Badge tone="default" label="New" /> : null}
           {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
         </View>

@@ -19,7 +19,7 @@ export type Branding = {
 };
 
 const DEFAULTS: Branding = {
-  appDisplayName: 'FILMX',
+  appDisplayName: 'ORIGIN MAX',
   tagline: null,
   inAppLogoUrl: null,
   inAppLogoDarkUrl: null,

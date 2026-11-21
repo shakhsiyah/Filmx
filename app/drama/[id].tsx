@@ -97,7 +97,7 @@ export default function DramaDetailsScreen() {
     });
 
   const share = () =>
-    Share.share({ title: drama.title, message: `Watching "${drama.title}" on Filmx. ${drama.tagline ?? ''}` });
+    Share.share({ title: drama.title, message: `Watching "${drama.title}" on Origin Max. ${drama.tagline ?? ''}` });
 
   return (
     <View style={styles.container}>
@@ -123,7 +123,7 @@ export default function DramaDetailsScreen() {
 
           <View style={styles.heroBottom}>
             <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md }}>
-              {drama.isExclusive ? <Badge tone="new" label="Filmx Original" /> : null}
+              {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
               {drama.isNew ? <Badge tone="default" label="New" /> : null}
               {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
               {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}

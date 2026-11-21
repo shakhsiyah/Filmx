@@ -204,7 +204,7 @@ export default function HomeScreen() {
         <CarouselSection title="New Releases" dramas={newReleases} variant="poster" />
         <CarouselSection title="Popular Short Dramas" dramas={popular} variant="poster" />
         {exclusives.length > 0 && (
-          <CarouselSection title="Filmx Originals" subtitle="Exclusive only on Filmx" dramas={exclusives} variant="posterLarge" />
+          <CarouselSection title="Origin Max Originals" subtitle="Exclusive only on Origin Max" dramas={exclusives} variant="posterLarge" />
         )}
         {genreRomance.length > 0 && (
           <CarouselSection title="Romance" dramas={genreRomance} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />

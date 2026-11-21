@@ -10,6 +10,7 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { VIP_PLANS } from '@/data';
 import { useAppStore } from '@/store/useAppStore';
+import { useBranding } from '@/services/branding';
 
 const PERKS = [
   { icon: 'infinite', title: 'Unlock all episodes', body: 'Stream every drama, every episode — no coins required.' },
@@ -21,6 +22,7 @@ const PERKS = [
 ] as const;
 
 export default function VipScreen() {
+  const branding = useBranding();
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const activateVip = useAppStore((s) => s.activateVip);
   const [selected, setSelected] = useState(VIP_PLANS.find((p) => p.featured)?.id ?? VIP_PLANS[0].id);
@@ -61,7 +63,7 @@ export default function VipScreen() {
         >
           <View style={styles.vipBadge}>
             <Ionicons name="star" size={16} color="#0A0A0C" />
-            <Text variant="caption" style={{ color: '#0A0A0C', fontWeight: '900', letterSpacing: 1.5 }}>FILMX VIP</Text>
+            <Text variant="caption" style={{ color: '#0A0A0C', fontWeight: '900', letterSpacing: 1.5 }}>{branding.appDisplayName} VIP</Text>
           </View>
           <Text variant="display" align="center" style={{ marginTop: spacing.lg }}>Unlock every drama.</Text>
           <Text variant="body" muted align="center" style={{ marginTop: spacing.sm, maxWidth: 320 }}>
