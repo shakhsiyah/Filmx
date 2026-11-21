@@ -45,6 +45,21 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
       importance: Notifications.AndroidImportance.DEFAULT,
       lightColor: '#E50914',
     });
+    // Dedicated channel for urgent pushes. The Edge Function sets
+    // channelId: 'time-sensitive' on messages where the notification-template's
+    // interruptionLevel is 'time-sensitive' or 'critical'. Without this channel
+    // registered, Android silently drops the channelId and falls back to default
+    // — which respects Do Not Disturb and defeats the whole point.
+    await Notifications.setNotificationChannelAsync('time-sensitive', {
+      name: 'Time Sensitive',
+      description: 'Urgent alerts — new episodes, VIP expiry, security events.',
+      importance: Notifications.AndroidImportance.HIGH,
+      bypassDnd: true,
+      sound: 'default',
+      enableVibrate: true,
+      lightColor: '#E50914',
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
   }
 
   // getExpoPushTokenAsync requires a real device + EAS project id.

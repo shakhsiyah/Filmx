@@ -120,15 +120,55 @@ export default function RootLayout() {
   }, []);
 
   // Handle notification taps — deep-link based on payload.
+  // Must stay in sync with the `action` enum in
+  // Filmx-cms/src/collections/NotificationTemplates.ts → deepLink.action.
   useEffect(() => {
     const unsub = onNotificationTapped((data) => {
       const kind = String(data.kind ?? '');
       const target = data.target ? String(data.target) : undefined;
-      if (kind === 'drama' && target) router.push({ pathname: '/drama/[id]', params: { id: target } });
-      else if (kind === 'episode' && target) router.push({ pathname: '/player', params: { dramaId: target } });
-      else if (kind === 'vip') router.push('/vip');
-      else if (kind === 'coins') router.push('/coin-store');
-      else if (kind === 'url' && target) router.push(target as any);
+
+      switch (kind) {
+        case 'drama':
+          if (target) router.push({ pathname: '/drama/[id]', params: { id: target } });
+          break;
+        case 'episode': {
+          // Target can be either "{dramaId}" (legacy) or "{dramaId}/{episodeId}".
+          if (!target) break;
+          const [dramaId, episodeId] = target.split('/');
+          router.push({
+            pathname: '/player',
+            params: episodeId ? { dramaId, episodeId } : { dramaId },
+          });
+          break;
+        }
+        case 'continue_watching':
+          // Same destination as `episode`, but conceptually "resume where you left off".
+          // The player picks up from watchProgressMap automatically for the dramaId.
+          if (target) router.push({ pathname: '/player', params: { dramaId: target } });
+          break;
+        case 'home':
+          router.push('/');
+          break;
+        case 'rewards':
+          router.push('/(tabs)/rewards');
+          break;
+        case 'coins':
+          router.push('/coin-store');
+          break;
+        case 'vip':
+          router.push('/vip');
+          break;
+        case 'profile':
+          router.push('/(tabs)/profile');
+          break;
+        case 'url':
+          if (target) router.push(target as any);
+          break;
+        case 'none':
+        default:
+          // No navigation — notification was informational only.
+          break;
+      }
     });
     return unsub;
   }, []);
