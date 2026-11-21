@@ -117,6 +117,10 @@ serve(async (req) => {
       });
       result.sent = sendRes.sent ?? 0;
       result.failed = sendRes.failed ?? 0;
+
+      // Mark template as fired so admin page can show freshness alongside the
+      // scheduled templates. Fire-and-forget — never block the response.
+      stampLastFired(admin, tpl.id, result.sent).catch(() => {});
     } catch (e: any) {
       result.reason = `error:${e?.message ?? 'unknown'}`;
       console.error('event_dispatch_failed', { event, key: tpl.key, error: e?.message });
@@ -269,8 +273,16 @@ async function usersWithPriorWatch(
 }
 
 // ---------------------------------------------------------------------------
-// Cooldown + dispatch (mirrors eval-notification-triggers)
+// Operational tracking + cooldown + dispatch (mirrors eval-notification-triggers)
 // ---------------------------------------------------------------------------
+
+async function stampLastFired(admin: any, templateId: string, sent: number) {
+  // RPC bridges to the payload schema (PostgREST only exposes `public`).
+  await admin.rpc('notification_template_stamp_fired', {
+    tpl_id: Number(templateId),
+    sent_count: sent,
+  });
+}
 
 async function filterByCooldown(
   admin: any,

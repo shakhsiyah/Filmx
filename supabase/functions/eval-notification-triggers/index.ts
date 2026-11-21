@@ -38,6 +38,9 @@ type TriggerConditions = {
   vipExpiresInDays?: number;
   noCheckInToday?: boolean;
   hasIncompleteDrama?: boolean;
+  // Stage 5 additions:
+  streakMinDays?: number;          // user has an active check-in streak ≥ N days
+  activeCampaignRequired?: boolean; // only fires when at least one Payload Campaign is active (now ∈ [starts_at, ends_at])
 };
 
 type TemplateDoc = {
@@ -128,6 +131,19 @@ serve(async (req) => {
     } as RunSummary['dispatched'][number];
 
     try {
+      // --- Pre-check: template-wide gate (not user-specific) ---
+      // activeCampaignRequired short-circuits the whole template if no campaign
+      // is live. Cheap read, protects against spamming users during off-promo
+      // windows for templates like coin_flash_sale / weekend_free_unlock.
+      if (tpl.trigger?.conditions?.activeCampaignRequired) {
+        const hasActive = await anyActiveCampaign(admin);
+        if (!hasActive) {
+          (result as any).reason = 'no_active_campaign';
+          summary.dispatched.push(result);
+          continue;
+        }
+      }
+
       // --- 3. Resolve candidate user_ids from conditions ---
       const candidates = await findMatchingUsers(admin, tpl.trigger?.conditions ?? {});
       result.matched = candidates.length;
@@ -155,6 +171,9 @@ serve(async (req) => {
       });
       result.sent = dispatchRes.sent ?? 0;
       result.failed = dispatchRes.failed ?? 0;
+
+      // --- 7. Mark the template as fired so admins can see freshness ---
+      await stampLastFired(admin, tpl.id, result.sent);
     } catch (e: any) {
       console.error('template_dispatch_failed', { key: tpl.key, error: e?.message });
     }
@@ -164,6 +183,32 @@ serve(async (req) => {
 
   return json(summary);
 });
+
+/** Write back trigger_last_fired_at + trigger_last_dispatch_count so the
+ *  Payload admin page can show when each template last ran + how many pushes
+ *  it sent on that run. Fire-and-forget by design: never fail the run just
+ *  because the metadata write failed. */
+async function stampLastFired(admin: any, templateId: string, sent: number) {
+  try {
+    // RPC hops into the payload schema (PostgREST only exposes `public`).
+    await admin.rpc('notification_template_stamp_fired', {
+      tpl_id: Number(templateId),
+      sent_count: sent,
+    });
+  } catch (e: any) {
+    console.warn('stamp_last_fired_failed', { templateId, error: e?.message });
+  }
+}
+
+/** Cheap existence probe — one row is enough to short-circuit. */
+async function anyActiveCampaign(admin: any): Promise<boolean> {
+  const { data, error } = await admin.rpc('notification_any_active_campaign');
+  if (error) {
+    console.warn('any_active_campaign_check_failed', { error: error.message });
+    return false;
+  }
+  return Boolean(data);
+}
 
 // --- Condition evaluators -------------------------------------------------
 
@@ -255,6 +300,20 @@ async function findMatchingUsers(admin: any, c: TriggerConditions): Promise<stri
       .in('user_id', Array.from(userIds))
       .eq('completed', false)
       .gt('progress_seconds', 0);
+    const keep = new Set((data ?? []).map((r: any) => r.user_id));
+    userIds = new Set([...userIds].filter((u) => keep.has(u)));
+    if (userIds.size === 0) return [];
+  }
+
+  // --- Active check-in streak of N+ days (streak_at_risk gate) ---
+  // Only hit users who actually HAVE a streak worth losing — otherwise
+  // "streak at risk" becomes just another nag for lapsed users.
+  if (typeof c.streakMinDays === 'number' && c.streakMinDays > 0) {
+    const { data } = await admin
+      .from('daily_check_ins')
+      .select('user_id, streak')
+      .in('user_id', Array.from(userIds))
+      .gte('streak', c.streakMinDays);
     const keep = new Set((data ?? []).map((r: any) => r.user_id));
     userIds = new Set([...userIds].filter((u) => keep.has(u)));
   }
