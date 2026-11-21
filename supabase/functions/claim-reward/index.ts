@@ -70,8 +70,29 @@ serve(async (req) => {
 
   if (error) return json({ error: 'claim_failed', detail: error.message }, 500, cors);
 
+  // Fire wallet.coins_credited so the Coins credited template fans out.
+  // Fire-and-forget — reward success must not block on push delivery.
+  dispatchNotificationEvent('wallet.coins_credited', {
+    userId: user.id,
+    amount: rewardCoins,
+    source: `reward:${task.kind}`,
+    taskId: task.id,
+  }).catch(() => {});
+
   return json({ ok: true, claim: data, coinsAwarded: rewardCoins, periodKey }, 200, cors);
 });
+
+const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
+async function dispatchNotificationEvent(event: string, payload: Record<string, unknown>) {
+  if (!INTERNAL_SECRET) return;
+  const projectRef = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (!projectRef) return;
+  await fetch(`https://${projectRef}.functions.supabase.co/dispatch-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-internal-secret': INTERNAL_SECRET },
+    body: JSON.stringify({ event, payload, triggeredBy: 'claim-reward' }),
+  });
+}
 
 /** YYYY-MM-DD in UTC. */
 function todayUtc(): string {

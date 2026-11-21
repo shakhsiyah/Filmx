@@ -131,6 +131,12 @@ serve(async (req) => {
     });
     if (error) return json({ granted: false, reason: 'verification_failed' });
 
+    dispatchNotificationEvent('wallet.coins_credited', {
+      userId: user.id,
+      amount: settings.coinsPerAd,
+      source: 'rewarded_ad',
+    }).catch(() => {});
+
     return json({ granted: true, coins: settings.coinsPerAd });
   }
 
@@ -231,6 +237,18 @@ serve(async (req) => {
 
   return json({ granted: false, reason: 'not_eligible' });
 });
+
+const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
+async function dispatchNotificationEvent(event: string, payload: Record<string, unknown>) {
+  if (!INTERNAL_SECRET) return;
+  const projectRef = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (!projectRef) return;
+  await fetch(`https://${projectRef}.functions.supabase.co/dispatch-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-internal-secret': INTERNAL_SECRET },
+    body: JSON.stringify({ event, payload, triggeredBy: 'grant-ad-reward' }),
+  });
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

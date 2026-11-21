@@ -53,7 +53,26 @@ serve(async (req) => {
         target_id: p.id,
       })),
     );
+
+    // Fire subscription.expired for each user whose VIP just lapsed via this
+    // cron (RevenueCat's own EXPIRATION webhook covers purchases it tracked;
+    // this catches the promo-grant / manual-expiry path).
+    for (const p of expired as Array<{ id: string }>) {
+      dispatchNotificationEvent('subscription.expired', { userId: p.id }).catch(() => {});
+    }
   }
 
   return Response.json({ expired: expired?.length ?? 0, ts: nowIso });
 });
+
+const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
+async function dispatchNotificationEvent(event: string, payload: Record<string, unknown>) {
+  if (!INTERNAL_SECRET) return;
+  const projectRef = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (!projectRef) return;
+  await fetch(`https://${projectRef}.functions.supabase.co/dispatch-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-internal-secret': INTERNAL_SECRET },
+    body: JSON.stringify({ event, payload, triggeredBy: 'expire-vip' }),
+  });
+}

@@ -126,7 +126,35 @@ serve(async (req) => {
     payload: { ...e },
   });
 
+  // --- Fan out notification events ---
+  // Only fire for the user-visible subscription state transitions. Transient
+  // things like PRODUCT_CHANGE / SUBSCRIBER_ALIAS / TRANSFER don't need a push.
+  if (isVipEvent) {
+    const notifPayload = {
+      userId: e.app_user_id,
+      productId: e.product_id,
+      expiresAt,
+    };
+    if (e.type === 'EXPIRATION') {
+      dispatchNotificationEvent('subscription.expired', notifPayload).catch(() => {});
+    } else if (e.type === 'BILLING_ISSUE') {
+      dispatchNotificationEvent('subscription.payment_failed', notifPayload).catch(() => {});
+    }
+  }
+
   return new Response(JSON.stringify({ ok: true }), {
     headers: { 'Content-Type': 'application/json' },
   });
 });
+
+const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
+async function dispatchNotificationEvent(event: string, payload: Record<string, unknown>) {
+  if (!INTERNAL_SECRET) return;
+  const projectRef = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (!projectRef) return;
+  await fetch(`https://${projectRef}.functions.supabase.co/dispatch-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-internal-secret': INTERNAL_SECRET },
+    body: JSON.stringify({ event, payload, triggeredBy: 'revenuecat-webhook' }),
+  });
+}
