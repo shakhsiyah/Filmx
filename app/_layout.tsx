@@ -69,6 +69,16 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 export default function RootLayout() {
   useEffect(() => {
+    // Diagnostic: dump EXPO_PUBLIC_* vars as the running binary sees them.
+    // Helps catch build-time env-inlining failures (e.g. TestFlight showing
+    // "mock mode on" when the eas.json env block should have set it false).
+    // Visible in Console.app on a Mac with the device connected.
+    console.log('[env-boot]', JSON.stringify({
+      mock: String(process.env.EXPO_PUBLIC_USE_MOCK_DATA),
+      payloadUrl: String(process.env.EXPO_PUBLIC_PAYLOAD_URL),
+      supabaseUrl: String(process.env.EXPO_PUBLIC_SUPABASE_URL),
+      supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ? 'set' : 'MISSING',
+    }));
     SystemUI.setBackgroundColorAsync(colors.bg).catch((e) =>
       console.error('[SystemUI] setBackgroundColorAsync failed', e),
     );

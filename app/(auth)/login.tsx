@@ -38,7 +38,20 @@ export default function LoginScreen() {
       login();
       router.replace('/(tabs)/home');
     } catch (e) {
-      Alert.alert('Sign-in failed', e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      const isLocked = /locked|too many.*attempt|rate.?limit/i.test(msg);
+      if (isLocked) {
+        Alert.alert(
+          'Account temporarily locked',
+          'Too many failed sign-in attempts. Wait a few minutes and try again, or reset your password.',
+          [
+            { text: 'Reset password', onPress: () => router.push('/(auth)/password-reset') },
+            { text: 'OK', style: 'cancel' },
+          ],
+        );
+      } else {
+        Alert.alert('Sign-in failed', msg);
+      }
     } finally {
       setLoading(false);
     }
