@@ -6,13 +6,31 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_USE_MOCK_DATA": "false",
+        "EXPO_PUBLIC_PAYLOAD_URL": "http://192.168.1.88:3002",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://nvkjllhgmltrleffkgnd.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52a2psbGhnbWx0cmxlZmZrZ25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MjM3ODksImV4cCI6MjExMDQ5OTc4OX0.yjUNmjsc2o4UIhjVAdmq_0Qsf_oRYWNyvOR0noMyi58"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_USE_MOCK_DATA": "false",
+        "EXPO_PUBLIC_PAYLOAD_URL": "https://www.originmax.ai",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://nvkjllhgmltrleffkgnd.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52a2psbGhnbWx0cmxlZmZrZ25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MjM3ODksImV4cCI6MjExMDQ5OTc4OX0.yjUNmjsc2o4UIhjVAdmq_0Qsf_oRYWNyvOR0noMyi58"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_USE_MOCK_DATA": "false",
+        "EXPO_PUBLIC_PAYLOAD_URL": "https://www.originmax.ai",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://nvkjllhgmltrleffkgnd.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52a2psbGhnbWx0cmxlZmZrZ25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MjM3ODksImV4cCI6MjExMDQ5OTc4OX0.yjUNmjsc2o4UIhjVAdmq_0Qsf_oRYWNyvOR0noMyi58"
+      }
     }
   },
   "submit": {
