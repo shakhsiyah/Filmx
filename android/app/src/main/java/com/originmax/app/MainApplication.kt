@@ -1,4 +1,4 @@
-package com.originmax.app
+package com.originmax1.app
 
 import android.app.Application
 import android.content.res.Configuration

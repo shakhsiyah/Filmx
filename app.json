@@ -13,7 +13,7 @@
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.originmax.app",
+      "bundleIdentifier": "com.originmax1.app",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
@@ -24,7 +24,7 @@
       }
     },
     "android": {
-      "package": "com.originmax.app",
+      "package": "com.originmax1.app",
       "permissions": [],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

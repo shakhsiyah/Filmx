@@ -21,7 +21,7 @@ Expo-SDK-compatible version pin.
 1. Go to <https://apps.admob.com/>, sign in with a Google account that hosts
    your Google Play / App Store Connect listings (recommended, not required).
 2. Create two **Apps** (one iOS, one Android) under the same AdMob account.
-   The bundle IDs must match `com.originmax.app` from `app.json` → `ios.bundleIdentifier`
+   The bundle IDs must match `com.originmax1.app` from `app.json` → `ios.bundleIdentifier`
    and `android.package`.
 3. For each app, create **one Rewarded ad unit**. Call it something like
    "Filmx rewarded 10 coins" so it's clear what it funds. Copy the ad unit IDs.

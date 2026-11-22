@@ -229,7 +229,7 @@ if ((count ?? 0) > 10) return json({ error: 'rate_limited' }, 429);
 ```jsonc
 "ios": {
   "supportsTablet": true,
-  "bundleIdentifier": "com.originmax.app"
+  "bundleIdentifier": "com.originmax1.app"
   // "infoPlist": { ... }  ← remove entirely once prod uses HTTPS everywhere
 }
 ```

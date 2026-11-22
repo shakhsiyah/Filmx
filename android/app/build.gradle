@@ -87,9 +87,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.originmax.app'
+    namespace 'com.originmax1.app'
     defaultConfig {
-        applicationId 'com.originmax.app'
+        applicationId 'com.originmax1.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

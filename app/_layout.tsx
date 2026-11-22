@@ -9,6 +9,7 @@ import { colors } from '@/theme/colors';
 import { onAuthStateChange, getSession } from '@/services/auth';
 import { configurePurchases, logOutPurchases } from '@/services/purchases';
 import { registerForPushNotifications, onNotificationTapped, unregisterPushNotifications } from '@/services/pushNotifications';
+import { logNotificationTemplatesOnStartup } from '@/services/notificationDebug';
 import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMock } from '@/lib/env';
 
@@ -71,6 +72,9 @@ export default function RootLayout() {
     SystemUI.setBackgroundColorAsync(colors.bg).catch((e) =>
       console.error('[SystemUI] setBackgroundColorAsync failed', e),
     );
+    // Dev-only: dump the full notification template table to Metro on reload
+    // so you can see what's armed, when it fires, last fire time, etc.
+    logNotificationTemplatesOnStartup();
   }, []);
 
   // Subscribe to auth state. When a session appears (restored from SecureStore

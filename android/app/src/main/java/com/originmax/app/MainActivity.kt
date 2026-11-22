@@ -1,4 +1,4 @@
-package com.originmax.app
+package com.originmax1.app
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
