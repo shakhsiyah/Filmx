@@ -70,19 +70,30 @@ class PayloadError extends Error {
   }
 }
 
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+const request = async <T>(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<T> => {
   if (!isPayloadConfigured()) {
     throw new Error('Payload not configured. Set EXPO_PUBLIC_PAYLOAD_URL.');
   }
   const url = `${env.payloadBaseUrl!.replace(/\/$/, '')}${path}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch (e: any) {
+    clearTimeout(timer);
+    if (e?.name === 'AbortError') throw new Error(`Request timed out after ${timeoutMs / 1000}s (${url})`);
+    throw e;
+  }
+  clearTimeout(timer);
   if (!res.ok) {
     let body: unknown;
     try {
