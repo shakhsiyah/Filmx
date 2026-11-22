@@ -2,7 +2,7 @@
   "expo": {
     "name": "Origin Max",
     "slug": "filmx",
-    "version": "0.1.3",
+    "version": "0.1.4",
     "orientation": "portrait",
     "scheme": "filmx",
     "userInterfaceStyle": "dark",
