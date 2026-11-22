@@ -67,6 +67,14 @@
           "iosAppId": "ca-app-pub-7132965563548034~8207310303",
           "userTrackingUsageDescription": "This lets us show you ads that match your interests. You'll still get the same free unlocks either way."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          }
+        }
       ]
     ],
     "experiments": {
