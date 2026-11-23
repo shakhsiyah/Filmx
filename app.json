@@ -49,7 +49,8 @@
         "react-native-video",
         {
           "enableBackgroundAudio": false,
-          "enableCaching": true
+          "enableCaching": true,
+          "enableNotificationControls": true
         }
       ],
       [

@@ -3,12 +3,16 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 54;
+	objectVersion = 70;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0A0DD6AD30B4608C00694B4D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0A0DD6AC30B4608C00694B4D /* WidgetKit.framework */; };
+		0A0DD6AF30B4608C00694B4D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0A0DD6AE30B4608C00694B4D /* SwiftUI.framework */; };
+		0A0DD6BE30B4608E00694B4D /* FilmXLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A0DD6AB30B4608C00694B4D /* FilmXLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
+		48559E9F70E6A43E2C570F5E /* libPods-FilmXLiveActivityExtension.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1639C0138F12209CCAE3AF5F /* libPods-FilmXLiveActivityExtension.a */; };
 		A6348D721DEDBACD3B881203 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B68CEDB4C8B552913A7914BF /* PrivacyInfo.xcprivacy */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		D64AA5837B06186C39F2CD96 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FEF50599593AD35A3C78CB8 /* ExpoModulesProvider.swift */; };
@@ -17,13 +21,44 @@
 		F54039ED87CC43BD95A9A753 /* libPods-OriginMax.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B73EAD3A46FBED3EDA73DDD /* libPods-OriginMax.a */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		0A0DD6BC30B4608E00694B4D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A0DD6AA30B4608C00694B4D;
+			remoteInfo = FilmXLiveActivityExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0A0DD6BF30B4608E00694B4D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0A0DD6BE30B4608E00694B4D /* FilmXLiveActivityExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		082B724CF614B3BB2B55F420 /* Pods-OriginMax.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.debug.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.debug.xcconfig"; sourceTree = "<group>"; };
+		0A0DD6AB30B4608C00694B4D /* FilmXLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FilmXLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A0DD6AC30B4608C00694B4D /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		0A0DD6AE30B4608C00694B4D /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		0A0DD6D530B4745200694B4D /* FilmXLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FilmXLiveActivityExtension.entitlements; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* OriginMax.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OriginMax.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = OriginMax/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = OriginMax/Info.plist; sourceTree = "<group>"; };
+		1639C0138F12209CCAE3AF5F /* libPods-FilmXLiveActivityExtension.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-FilmXLiveActivityExtension.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3FEF50599593AD35A3C78CB8 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-OriginMax/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		61FF1D5FD7090FCE42E54FFE /* Pods-FilmXLiveActivityExtension.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-FilmXLiveActivityExtension.debug.xcconfig"; path = "Target Support Files/Pods-FilmXLiveActivityExtension/Pods-FilmXLiveActivityExtension.debug.xcconfig"; sourceTree = "<group>"; };
 		66D60EAAA0A89BF04AA402B4 /* Pods-OriginMax.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.release.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.release.xcconfig"; sourceTree = "<group>"; };
+		6A8846C61A8C48C05EA6126B /* Pods-FilmXLiveActivityExtension.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-FilmXLiveActivityExtension.release.xcconfig"; path = "Target Support Files/Pods-FilmXLiveActivityExtension/Pods-FilmXLiveActivityExtension.release.xcconfig"; sourceTree = "<group>"; };
 		9B73EAD3A46FBED3EDA73DDD /* libPods-OriginMax.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-OriginMax.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = OriginMax/SplashScreen.storyboard; sourceTree = "<group>"; };
 		B68CEDB4C8B552913A7914BF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = OriginMax/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -34,7 +69,42 @@
 		F11748442D0722820044C1D9 /* OriginMax-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "OriginMax-Bridging-Header.h"; path = "OriginMax/OriginMax-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0A0DD6C230B4608E00694B4D /* Exceptions for "FilmXLiveActivity" folder in "FilmXLiveActivityExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0A0DD6AA30B4608C00694B4D /* FilmXLiveActivityExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0A0DD6B030B4608C00694B4D /* FilmXLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0A0DD6C230B4608E00694B4D /* Exceptions for "FilmXLiveActivity" folder in "FilmXLiveActivityExtension" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = FilmXLiveActivity;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
 /* Begin PBXFrameworksBuildPhase section */
+		0A0DD6A830B4608C00694B4D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A0DD6AF30B4608C00694B4D /* SwiftUI.framework in Frameworks */,
+				0A0DD6AD30B4608C00694B4D /* WidgetKit.framework in Frameworks */,
+				48559E9F70E6A43E2C570F5E /* libPods-FilmXLiveActivityExtension.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F8C1A680F5B00A75B9A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -66,6 +136,9 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				9B73EAD3A46FBED3EDA73DDD /* libPods-OriginMax.a */,
+				0A0DD6AC30B4608C00694B4D /* WidgetKit.framework */,
+				0A0DD6AE30B4608C00694B4D /* SwiftUI.framework */,
+				1639C0138F12209CCAE3AF5F /* libPods-FilmXLiveActivityExtension.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -91,6 +164,8 @@
 			children = (
 				082B724CF614B3BB2B55F420 /* Pods-OriginMax.debug.xcconfig */,
 				66D60EAAA0A89BF04AA402B4 /* Pods-OriginMax.release.xcconfig */,
+				61FF1D5FD7090FCE42E54FFE /* Pods-FilmXLiveActivityExtension.debug.xcconfig */,
+				6A8846C61A8C48C05EA6126B /* Pods-FilmXLiveActivityExtension.release.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -105,8 +180,10 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
+				0A0DD6D530B4745200694B4D /* FilmXLiveActivityExtension.entitlements */,
 				13B07FAE1A68108700A75B9A /* OriginMax */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
+				0A0DD6B030B4608C00694B4D /* FilmXLiveActivity */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				7CA515F1D7272FA446E4FFBA /* Pods */,
@@ -121,6 +198,7 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* OriginMax.app */,
+				0A0DD6AB30B4608C00694B4D /* FilmXLiveActivityExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,6 +215,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0A0DD6AA30B4608C00694B4D /* FilmXLiveActivityExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A0DD6C330B4608E00694B4D /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */;
+			buildPhases = (
+				A51489A05EB53CFDFB36D0C4 /* [CP] Check Pods Manifest.lock */,
+				0A0DD6A730B4608C00694B4D /* Sources */,
+				0A0DD6A830B4608C00694B4D /* Frameworks */,
+				0A0DD6A930B4608C00694B4D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A0DD6B030B4608C00694B4D /* FilmXLiveActivity */,
+			);
+			name = FilmXLiveActivityExtension;
+			productName = FilmXLiveActivityExtension;
+			productReference = 0A0DD6AB30B4608C00694B4D /* FilmXLiveActivityExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		13B07F861A680F5B00A75B9A /* OriginMax */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "OriginMax" */;
@@ -150,11 +249,13 @@
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
 				034A2ACEEC024CB5A476B14C /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
 				E5E01857D4024C4628A5DECF /* [CP] Embed Pods Frameworks */,
+				0A0DD6BF30B4608E00694B4D /* Embed Foundation Extensions */,
 				0ED24CD973F00BAB608ED61C /* [CP-User] [RNGoogleMobileAds] Configuration */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0A0DD6BD30B4608E00694B4D /* PBXTargetDependency */,
 			);
 			name = OriginMax;
 			productName = OriginMax;
@@ -167,8 +268,12 @@
 		83CBB9F71A601CBA00E9B192 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 1130;
 				TargetAttributes = {
+					0A0DD6AA30B4608C00694B4D = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					13B07F861A680F5B00A75B9A = {
 						LastSwiftMigration = 1250;
 					};
@@ -188,11 +293,19 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* OriginMax */,
+				0A0DD6AA30B4608C00694B4D /* FilmXLiveActivityExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0A0DD6A930B4608C00694B4D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F8E1A680F5B00A75B9A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -324,6 +437,28 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
+		A51489A05EB53CFDFB36D0C4 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-FilmXLiveActivityExtension-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
 		D3DC6AA4D4B3442E77767B8D /* [Expo] Configure project */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -395,6 +530,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0A0DD6A730B4608C00694B4D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F871A680F5B00A75B9A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -407,7 +549,116 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		0A0DD6BD30B4608E00694B4D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A0DD6AA30B4608C00694B4D /* FilmXLiveActivityExtension */;
+			targetProxy = 0A0DD6BC30B4608E00694B4D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		0A0DD6C030B4608E00694B4D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 61FF1D5FD7090FCE42E54FFE /* Pods-FilmXLiveActivityExtension.debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = FilmXLiveActivityExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FilmXLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FilmXLiveActivity;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
+				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXLiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0A0DD6C130B4608E00694B4D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6A8846C61A8C48C05EA6126B /* Pods-FilmXLiveActivityExtension.release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = FilmXLiveActivityExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = D5HQW35AHV;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FilmXLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = FilmXLiveActivity;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_FAST_MATH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXLiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 082B724CF614B3BB2B55F420 /* Pods-OriginMax.debug.xcconfig */;
@@ -418,6 +669,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = D5HQW35AHV;
 				ENABLE_BITCODE = NO;
+				EXTRACT_APP_INTENTS_METADATA_TRANSITIVE_TARGETS = "";
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"FB_SONARKIT_ENABLED=1",
@@ -455,6 +707,7 @@
 				CODE_SIGN_ENTITLEMENTS = OriginMax/OriginMax.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = D5HQW35AHV;
+				EXTRACT_APP_INTENTS_METADATA_TRANSITIVE_TARGETS = "";
 				INFOPLIST_FILE = OriginMax/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -615,6 +868,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0A0DD6C330B4608E00694B4D /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A0DD6C030B4608E00694B4D /* Debug */,
+				0A0DD6C130B4608E00694B4D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "OriginMax" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

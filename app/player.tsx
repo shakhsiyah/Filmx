@@ -36,6 +36,7 @@ import * as rewardedAds from '@/services/rewardedAds';
 import { getMonetizationSettings, useMonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
+import { LiveActivityPlaybackSync } from '@/services/liveActivity';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -159,6 +160,38 @@ export default function PlayerScreen() {
     })();
     return () => { cancelled = true; };
   }, [dramaId, episodeNumber]);
+
+  // Live Activity: show a DramaBox-style promo card on the lock screen /
+  // Dynamic Island while the user is on the player. Tapping the card deep-
+  // links back into this screen via widgetURL. iOS-only; manager no-ops on
+  // Android and other platforms.
+  useEffect(() => {
+    if (!drama) return;
+    let handle: Awaited<ReturnType<typeof LiveActivityPlaybackSync.start>> | null = null;
+    let cancelled = false;
+    (async () => {
+      try {
+        const h = await LiveActivityPlaybackSync.start({
+          drama: {
+            id: drama.id,
+            title: drama.title,
+            posterUrl: drama.portraitUrl || drama.posterUrl,
+          },
+          tags: drama.genres.slice(0, 2),
+          ctaText: drama.tagline || 'Stream Hit Drama Now!',
+          exclusiveBadge: drama.isExclusive ? 'FilmX Exclusive' : undefined,
+        });
+        if (cancelled) { void h.stop(); return; }
+        handle = h;
+      } catch (e) {
+        if (__DEV__) console.warn('[live-activity] start failed', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      handle?.stop();
+    };
+  }, [drama]);
 
   const coins = useAppStore((s) => s.user.coins);
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
@@ -632,8 +665,28 @@ export default function PlayerScreen() {
             >
               <Video
                 ref={(r) => { videoRefs.current[ep.id] = r; }}
-                source={{ uri: sourceFor(ep), bufferConfig: BUFFER_CONFIG }}
+                source={{
+                  uri: sourceFor(ep),
+                  bufferConfig: BUFFER_CONFIG,
+                  // Metadata backs Android MediaSession notifications + iOS
+                  // Now Playing Center / Control Center. Declared on every
+                  // source so when a preloaded neighbour becomes active the
+                  // notification already has the right content and doesn't
+                  // flicker through a blank state. `showNotificationControls`
+                  // below ensures only the ACTIVE player publishes.
+                  metadata: {
+                    title: drama.title,
+                    subtitle: `Ep ${ep.number} · ${ep.title.replace(`Ep ${ep.number} · `, '')}`,
+                    artist: drama.title,
+                    description: ep.synopsis || drama.synopsis || '',
+                    imageUri: drama.portraitUrl || drama.posterUrl || ep.thumbnailUrl || ep.posterUrl,
+                  },
+                }}
                 style={StyleSheet.absoluteFill}
+                // Only the active player owns the system-wide notification —
+                // otherwise three mounted players fight over MediaSession and
+                // the lock screen flickers between their metadata.
+                showNotificationControls={isActive}
                 // TextureView so hidden (opacity 0) neighbours don't bleed through on Android.
                 viewType={Platform.OS === 'android' ? ViewType.TEXTURE : undefined}
                 resizeMode="cover"

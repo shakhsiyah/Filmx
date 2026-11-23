@@ -26,6 +26,11 @@ platform :ios, podfile_properties['ios.deploymentTarget'] || '16.4'
 
 prepare_react_native_project!
 
+target 'FilmXLiveActivityExtension' do
+  # Widget extension — no Pods needed; declared here so CocoaPods
+  # correctly scopes script phases to the OriginMax target only.
+end
+
 target 'OriginMax' do
   use_expo_modules!
 
@@ -65,5 +70,32 @@ target 'OriginMax' do
       :mac_catalyst_enabled => false,
       :ccache_enabled => ccache_enabled?(podfile_properties),
     )
+
+    # Raise any pod target below the app's minimum deployment target so Xcode
+    # doesn't emit "range of supported deployment target versions" warnings.
+    min_ios = podfile_properties['ios.deploymentTarget'] || '16.4'
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        next unless current
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios if current.to_f < min_ios.to_f
+      end
+    end
+
+    # Remove the BUILT_PRODUCTS_DIR input-file declaration from the
+    # [RNGoogleMobileAds] script phase. That input file creates a build
+    # dependency on the entire app bundle directory tree, which causes a
+    # cycle when a widget extension is embedded. The script already polls
+    # for Info.plist at runtime so removing the declaration is safe.
+    installer.aggregate_targets.each do |agg_target|
+      agg_target.user_project.targets.each do |target|
+        target.build_phases.each do |phase|
+          next unless phase.respond_to?(:name)
+          next unless phase.name == '[CP-User] [RNGoogleMobileAds] Configuration'
+          phase.input_paths.delete_if { |p| p.include?('INFOPLIST_PATH') }
+        end
+      end
+      agg_target.user_project.save
+    end
   end
 end

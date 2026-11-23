@@ -1,0 +1,191 @@
+//
+//  FilmXPlaybackLiveActivity.swift
+//  FilmXLiveActivity
+//
+//  Promo-style Live Activity matching the DramaBox reference: large poster
+//  on the left, drama title + genre chips + fire-emoji CTA line, big pink
+//  Watch button spanning the bottom. Tapping anywhere on the card opens the
+//  app to the player via widgetURL.
+//
+
+import ActivityKit
+import WidgetKit
+import SwiftUI
+
+private enum Palette {
+    static let pink = Color(red: 0xFF/255.0, green: 0x3B/255.0, blue: 0x5C/255.0)
+    static let bg = Color.black
+    static let chipBg = Color.white.opacity(0.10)
+    static let subtle = Color.white.opacity(0.70)
+    static let strong = Color.white
+}
+
+struct FilmXPlaybackLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: FilmXPlaybackAttributes.self) { context in
+            LockScreenView(
+                attributes: context.attributes,
+                state: context.state
+            )
+            .activityBackgroundTint(Palette.bg)
+            .activitySystemActionForegroundColor(Palette.pink)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    PosterThumb(url: context.state.posterUrl, size: 56)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(context.attributes.dramaTitle)
+                            .font(.headline)
+                            .foregroundColor(Palette.strong)
+                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            ForEach(context.state.tags.prefix(2), id: \.self) { tag in
+                                Chip(text: tag)
+                            }
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    WatchButton()
+                }
+            } compactLeading: {
+                PosterThumb(url: context.state.posterUrl, size: 20)
+            } compactTrailing: {
+                Image(systemName: "play.fill")
+                    .foregroundColor(Palette.pink)
+            } minimal: {
+                PosterThumb(url: context.state.posterUrl, size: 18)
+            }
+            .keylineTint(Palette.pink)
+            .widgetURL(URL(string: "filmx://player?dramaId=\(context.attributes.dramaId)"))
+        }
+    }
+}
+
+// MARK: - Lock screen
+
+private struct LockScreenView: View {
+    let attributes: FilmXPlaybackAttributes
+    let state: FilmXPlaybackAttributes.ContentState
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Poster with exclusive badge overlay
+            ZStack(alignment: .topLeading) {
+                PosterThumb(url: state.posterUrl, size: 110)
+                    .cornerRadius(10)
+
+                if let badge = state.exclusiveBadge, !badge.isEmpty {
+                    HStack(spacing: 3) {
+                        Image(systemName: "play.square.fill")
+                            .font(.system(size: 9, weight: .bold))
+                        Text(badge)
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(Palette.pink)
+                    .cornerRadius(4)
+                    .padding(6)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(attributes.dramaTitle)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(Palette.strong)
+                    .lineLimit(2)
+
+                // Genre chip row
+                if !state.tags.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(state.tags.prefix(2), id: \.self) { tag in
+                            Chip(text: tag)
+                        }
+                    }
+                }
+
+                // Fire-emoji CTA line
+                HStack(spacing: 4) {
+                    Text("🔥")
+                        .font(.system(size: 13))
+                    Text(state.ctaText)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Palette.strong)
+                        .lineLimit(1)
+                }
+
+                WatchButton()
+                    .padding(.top, 2)
+            }
+        }
+        .padding(14)
+        .widgetURL(URL(string: "filmx://player?dramaId=\(attributes.dramaId)"))
+    }
+}
+
+// MARK: - Pieces
+
+private struct Chip: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(Palette.strong)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Palette.chipBg)
+            .cornerRadius(6)
+    }
+}
+
+private struct WatchButton: View {
+    // Whole card has widgetURL so the Watch button is purely visual —
+    // the OS routes the tap through to the main app.
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 12, weight: .bold))
+            Text("Watch")
+                .font(.system(size: 14, weight: .semibold))
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 34)
+        .background(Palette.pink)
+        .cornerRadius(17)
+    }
+}
+
+private struct PosterThumb: View {
+    let url: String
+    let size: CGFloat
+
+    var body: some View {
+        // Widget Extensions have no network access. The main app pre-caches
+        // the poster to the App Group container; we read that file here.
+        Group {
+            if let image = Self.imageFromAppGroup(for: url) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color.white.opacity(0.08)
+                    Image(systemName: "play.rectangle.fill")
+                        .foregroundColor(Palette.pink)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.08))
+    }
+
+    private static func imageFromAppGroup(for url: String) -> UIImage? {
+        guard !url.isEmpty, let fileURL = SharedPosterCache.fileURL(for: url) else { return nil }
+        return UIImage(contentsOfFile: fileURL.path)
+    }
+}

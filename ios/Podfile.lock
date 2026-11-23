@@ -150,6 +150,8 @@ PODS:
     - ExpoModulesCore
   - ExpoLinking (58.0.17):
     - ExpoModulesCore
+  - ExpoLiveActivity (0.1.0):
+    - ExpoModulesCore
   - ExpoLogBox (58.0.15):
     - React-Core
   - ExpoModulesCore (58.1.0):
@@ -2490,6 +2492,7 @@ DEPENDENCIES:
   - ExpoKeepAwake (from `../node_modules/expo-keep-awake/ios`)
   - "ExpoLinearGradient (from `../node_modules/.pnpm/expo-linear-gradient@58.0.4_expo@58.0.26_react-native@0.88.1_@babel+core@7.29.13_@react-nativ_vrpzvodweoeft7ka2amvpegf6m/node_modules/expo-linear-gradient/ios`)"
   - "ExpoLinking (from `../node_modules/.pnpm/expo-linking@58.0.17_expo@58.0.26_react-native@0.88.1_@babel+core@7.29.13_@react-native+metro_hbwmvbvty5mz6i6n5e3fu22kb4/node_modules/expo-linking/ios`)"
+  - ExpoLiveActivity (from `../modules/expo-live-activity/ios`)
   - "ExpoLogBox (from `../node_modules/@expo/log-box`)"
   - ExpoModulesCore (from `../node_modules/expo-modules-core/ExpoModulesCore.podspec`)
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
@@ -2653,6 +2656,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/.pnpm/expo-linear-gradient@58.0.4_expo@58.0.26_react-native@0.88.1_@babel+core@7.29.13_@react-nativ_vrpzvodweoeft7ka2amvpegf6m/node_modules/expo-linear-gradient/ios"
   ExpoLinking:
     :path: "../node_modules/.pnpm/expo-linking@58.0.17_expo@58.0.26_react-native@0.88.1_@babel+core@7.29.13_@react-native+metro_hbwmvbvty5mz6i6n5e3fu22kb4/node_modules/expo-linking/ios"
+  ExpoLiveActivity:
+    :path: "../modules/expo-live-activity/ios"
   ExpoLogBox:
     :path: "../node_modules/@expo/log-box"
   ExpoModulesCore:
@@ -2893,6 +2898,7 @@ SPEC CHECKSUMS:
   ExpoKeepAwake: e1a0e96d021c062c2f454c9d5b2a7c7bf8459279
   ExpoLinearGradient: 0efdeb91767bac2d825f7965144a2e914d99f46b
   ExpoLinking: bf472429df2c3373aa74c62118606e1621808089
+  ExpoLiveActivity: 51d0e8ff93c26e8e7cf403b54ccb8449147d340b
   ExpoLogBox: b8b45166261495bfea7743267194b543104f49a7
   ExpoModulesCore: 81b0e027f6a4f95b0b59746439c9d8b8456da200
   ExpoModulesJSI: 731946f68e4c4b7c2cbdc91e78a9d3736a62e1c0
@@ -3005,6 +3011,6 @@ SPEC CHECKSUMS:
   SocketRocket: d57b1af80c029e12a75cd9b218287c67381e4593
   Yoga: 58b502c52b14ad3c4468805d461fc37d275c2a42
 
-PODFILE CHECKSUM: a3b06f5ea3473628b67e2a6a8fe6acd5e1b1cd2b
+PODFILE CHECKSUM: 6cb05146045bd0c00df4bf53a8ccd7f0aa3bb5a2
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

@@ -4,6 +4,13 @@
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
+  <!-- react-native-video v6 MediaSession notification controls: requires a
+       foreground service for the lock-screen playback UI. The service itself
+       is declared below under <application>. We intentionally do NOT grant
+       background audio playback — the player still pauses when the app is
+       backgrounded (playInBackground={false} on the Video component). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
   <queries>
     <intent>
       <action android:name="android.intent.action.VIEW"/>
@@ -36,5 +43,18 @@
         <data android:scheme="exp+filmx"/>
       </intent-filter>
     </activity>
+    <!-- react-native-video v6 MediaSessionService. Powers the system-level
+         playback notification + lock screen controls that `showNotification-
+         Controls` turns on in the player. The service is published by the
+         androidx.media3.session filter so system apps (Assistant, Wear OS)
+         can discover the active session. -->
+    <service
+      android:name="com.brentvatne.exoplayer.VideoPlaybackService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback">
+      <intent-filter>
+        <action android:name="androidx.media3.session.MediaSessionService"/>
+      </intent-filter>
+    </service>
   </application>
 </manifest>
