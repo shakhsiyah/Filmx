@@ -87,8 +87,9 @@ serve(async (req) => {
   }
 
   if (!objectKey) {
-    // No signable key — return the public URL from Payload directly (no signing needed).
-    const publicUrl = videoObj?.url ?? null;
+    // No signable key — return the public URL directly (no R2 signing needed).
+    // ep.videoUrl is set by the CMS beforeChange hook when a video is attached.
+    const publicUrl = videoObj?.url ?? ep.videoUrl ?? null;
     if (!publicUrl) return json({ error: 'no_video' }, 404, cors);
     return json(
       { url: publicUrl, expiresInSeconds: 0, format: 'mp4', episodeId: ep.id, fallbackMp4: null },
@@ -120,11 +121,14 @@ type PayloadEpisode = {
   access: 'free' | 'coins' | 'vip';
   drama: string | { id: string };
   video?: string | { id: string; url?: string; filename?: string };
+  videoUrl?: string; // R2 public URL stored by the CMS beforeChange hook
   hlsMasterKey?: string; // populated by the processing pipeline once HLS is ready
 };
 
 async function fetchEpisode(episodeId: string): Promise<PayloadEpisode | null> {
-  const res = await fetch(`${PAYLOAD_API_URL}/api/episodes/${encodeURIComponent(episodeId)}?depth=0`);
+  // depth=1 so ep.video resolves to the full video document (filename + url),
+  // which is needed to build the R2 object key for signing.
+  const res = await fetch(`${PAYLOAD_API_URL}/api/episodes/${encodeURIComponent(episodeId)}?depth=1`);
   if (!res.ok) return null;
   return (await res.json()) as PayloadEpisode;
 }
