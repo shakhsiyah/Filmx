@@ -77,13 +77,14 @@ serve(async (req) => {
   //   3. Fall back to unsigned episode.videoUrl if the video object carries a full URL
   //      (happens when NEXT_PUBLIC_R2_PUBLIC_URL is configured and the file is public).
   const videoObj = ep.video && typeof ep.video === 'object' ? ep.video : null;
-  const videoFilename = videoObj?.filename;
 
+  // Only sign HLS master playlists — their key is explicit and set by the
+  // processing pipeline. Plain MP4s are stored under videos/{uuid}/{filename}
+  // by the clientUploads plugin; constructing the key from filename alone
+  // would produce the wrong path, so we fall through to return the public URL.
   let objectKey: string | null = null;
   if (ep.hlsMasterKey) {
     objectKey = ep.hlsMasterKey;
-  } else if (videoFilename) {
-    objectKey = `videos/${videoFilename}`;
   }
 
   if (!objectKey) {
