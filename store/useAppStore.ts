@@ -63,7 +63,7 @@ type AppState = {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-  user: MOCK_USER,
+  user: { ...MOCK_USER, coins: 0 },
   authed: true, // start authed for UI-only review; splash/onboarding/login still reachable
   onboardingComplete: true,
 
@@ -132,7 +132,7 @@ export const useAppStore = create<AppState>()(
         likedEpisodes,
         savedEpisodes,
         unlockedEpisodes,
-        user: wallet ? { ...s.user, coins: wallet.balance } : s.user,
+        user: { ...s.user, coins: wallet?.balance ?? 0 },
         watchProgressMap: { ...s.watchProgressMap, ...progressMap },
       }));
     } catch (err) {
@@ -236,7 +236,13 @@ export const useAppStore = create<AppState>()(
     try {
       // expectedCost is informational only — the Edge Function determines the
       // real price from Payload server-side (prevents price spoofing).
-      await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost });
+      const result = await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost });
+      // Adjust local balance for any server-side price difference (e.g. drama
+      // default overrides the episode coinPrice shown in the UI).
+      const actualCharged = result.chargedCoins ?? coinCost;
+      if (actualCharged !== coinCost) {
+        set((curr) => ({ user: { ...curr.user, coins: curr.user.coins + (coinCost - actualCharged) } }));
+      }
     } catch (err) {
       // Roll back on failure (insufficient_coins, network, etc.)
       set({
