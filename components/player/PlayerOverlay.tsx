@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -35,6 +35,10 @@ type Props = {
   /** Called once when the user releases the drag. Fraction is 0 – 1; parent
    *  should map it to seconds via its duration ref and call seek(). */
   onSeekEnd?: (fraction: number) => void;
+  /** Whether the controls overlay is currently visible. */
+  controlsVisible: boolean;
+  /** Call to show the controls and reset the auto-hide timer. */
+  onShowControls: () => void;
 };
 
 /**
@@ -67,7 +71,12 @@ export function PlayerOverlay({
   onToggleSave,
   onSeekStart,
   onSeekEnd,
+  controlsVisible,
+  onShowControls,
 }: Props) {
+  const controlsAnimStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
+  }));
 
   return (
     <View style={[styles.wrap, { width, height }]} pointerEvents="box-none">
@@ -83,10 +92,23 @@ export function PlayerOverlay({
         pointerEvents="none"
       />
 
-      {/* Tap-to-pause surface */}
+      {/* Tap-to-pause / show-controls surface.
+          First tap when controls are hidden: reveal controls only (don't toggle
+          play). Subsequent taps when controls are visible: toggle pause and
+          reset the hide timer. This matches DramaBox / Netflix behaviour. */}
       {isUnlocked && isActive ? (
-        <Pressable onPress={onTogglePlay} style={styles.tapSurface}>
-          {paused ? (
+        <Pressable
+          onPress={() => {
+            if (!controlsVisible) {
+              onShowControls();
+            } else {
+              onTogglePlay();
+              onShowControls(); // reset the hide timer
+            }
+          }}
+          style={styles.tapSurface}
+        >
+          {paused && controlsVisible ? (
             <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.pauseIcon}>
               <Ionicons name="play" size={48} color={colors.text} />
             </Animated.View>
@@ -125,45 +147,51 @@ export function PlayerOverlay({
         </View>
       ) : null}
 
-      {/* Right-side action rail */}
-      <View style={styles.rail}>
-        {viewCount > 0 ? (
-          <View style={styles.railBtn}>
-            <View style={styles.railIcon}>
-              <Ionicons name="eye-outline" size={22} color={colors.text} />
+      {/* Rail + bottom info — fade with the controls overlay */}
+      <Animated.View
+        style={[StyleSheet.absoluteFill, controlsAnimStyle]}
+        pointerEvents={controlsVisible ? 'box-none' : 'none'}
+      >
+        {/* Right-side action rail */}
+        <View style={styles.rail}>
+          {viewCount > 0 ? (
+            <View style={styles.railBtn}>
+              <View style={styles.railIcon}>
+                <Ionicons name="eye-outline" size={22} color={colors.text} />
+              </View>
+              <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
             </View>
-            <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
-          </View>
-        ) : null}
-        <RailButton icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
-        <RailButton icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
-<RailButton icon="share-social-outline" label="Share" />
-        <RailButton icon="list" label="Episodes" onPress={onEpisodesPress} />
-      </View>
+          ) : null}
+          <RailButton icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
+          <RailButton icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
+          <RailButton icon="share-social-outline" label="Share" />
+          <RailButton icon="list" label="Episodes" onPress={onEpisodesPress} />
+        </View>
 
-      {/* Bottom info block */}
-      <View style={styles.bottomInfo} pointerEvents="box-none">
-        <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm }}>
-          <Badge tone="default" label={`Ep ${episode.number}`} />
-          {isUnlocked && isActive ? <Badge tone="free" label="Playing" /> : null}
-          {drama.isExclusive ? <Badge tone="new" label="Original" /> : null}
+        {/* Bottom info block */}
+        <View style={styles.bottomInfo} pointerEvents="box-none">
+          <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm }}>
+            <Badge tone="default" label={`Ep ${episode.number}`} />
+            {isUnlocked && isActive ? <Badge tone="free" label="Playing" /> : null}
+            {drama.isExclusive ? <Badge tone="new" label="Original" /> : null}
+          </View>
+          <Text variant="h3" numberOfLines={1}>{drama.title}</Text>
+          <Text variant="caption" muted numberOfLines={2} style={{ marginTop: 4 }}>
+            {episode.title.replace(`Ep ${episode.number} · `, '')}
+          </Text>
+          <View style={{ marginTop: spacing.sm }}>
+            <Scrubber
+              progress={isActive ? progress : 0}
+              durationSeconds={episode.durationSec}
+              sprite={episode.scrubSprite}
+              previewThumbnailUrl={episode.thumbnailUrl || episode.posterUrl || drama.portraitUrl}
+              onSeekStart={onSeekStart}
+              onSeekEnd={onSeekEnd}
+              disabled={!isUnlocked || !isActive}
+            />
+          </View>
         </View>
-        <Text variant="h3" numberOfLines={1}>{drama.title}</Text>
-        <Text variant="caption" muted numberOfLines={2} style={{ marginTop: 4 }}>
-          {episode.title.replace(`Ep ${episode.number} · `, '')}
-        </Text>
-        <View style={{ marginTop: spacing.sm }}>
-          <Scrubber
-            progress={isActive ? progress : 0}
-            durationSeconds={episode.durationSec}
-            sprite={episode.scrubSprite}
-            previewThumbnailUrl={episode.thumbnailUrl || episode.posterUrl || drama.portraitUrl}
-            onSeekStart={onSeekStart}
-            onSeekEnd={onSeekEnd}
-            disabled={!isUnlocked || !isActive}
-          />
-        </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }

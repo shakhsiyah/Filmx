@@ -37,6 +37,7 @@ import { getMonetizationSettings, useMonetizationSettings } from '@/services/mon
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 import { LiveActivityPlaybackSync } from '@/services/liveActivity';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -226,6 +227,35 @@ export default function PlayerScreen() {
   // FlatList only reacts to prop changes.
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [progress, setProgress] = useState(0);
+
+  // ---- Auto-hide controls --------------------------------------------------
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  // Ref so showControls stays a stable callback (safe to put in [] deps).
+  const pausedRef = useRef(false);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    clearTimeout(hideTimerRef.current);
+    // Never auto-hide while paused or while the user is dragging the scrubber.
+    if (pausedRef.current || isScrubbingRef.current) return;
+    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3500);
+  }, []); // stable — reads paused/scrubbing via refs
+  // Show controls whenever the active episode changes.
+  useEffect(() => { showControls(); }, [activeIndex, showControls]);
+  // Paused → show and hold; unpaused → start the hide countdown.
+  useEffect(() => {
+    if (paused) { clearTimeout(hideTimerRef.current); setControlsVisible(true); }
+    else showControls();
+  }, [paused, showControls]);
+  // Scrub start → cancel timer; scrub end → restart it.
+  useEffect(() => {
+    if (isScrubbing) clearTimeout(hideTimerRef.current);
+    else showControls();
+  }, [isScrubbing, showControls]);
+  // Cancel pending timer when the screen unmounts.
+  useEffect(() => () => { clearTimeout(hideTimerRef.current); }, []);
+  // ---- End auto-hide controls ----------------------------------------------
   // Episodes whose player has drawn its first frame. Preloaded neighbours get
   // here while hidden, so swiping to them shows video immediately.
   const [readyIds, setReadyIds] = useState<Record<string, number>>({});
@@ -444,6 +474,10 @@ export default function PlayerScreen() {
     });
   }, [activeIndex, activeReady, episodes, drama]);
 
+  const topBarAnimStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
+  }));
+
   if (episodes === null) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}>
@@ -631,7 +665,7 @@ export default function PlayerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <StatusBar style="light" hidden={false} />
+      <StatusBar style="light" hidden={!controlsVisible} />
 
       {/* === Persistent video + poster layer ===
           Lives OUTSIDE the virtualized FlatList so iOS AVPlayerLayer has a
@@ -834,6 +868,8 @@ export default function PlayerScreen() {
             onEpisodesPress={() => setEpisodesOpen(true)}
             onToggleLike={() => toggleLikeEpisode(item.id)}
             onToggleSave={() => toggleSaveEpisode(item.id, item.dramaId)}
+            controlsVisible={controlsVisible}
+            onShowControls={showControls}
             onSeekStart={() => {
               isScrubbingRef.current = true;
               setIsScrubbing(true);
@@ -861,36 +897,38 @@ export default function PlayerScreen() {
         )}
       />
 
-      {/* Top floating bar */}
-      <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
-        <View style={styles.topBarRow}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
-            <Ionicons name="chevron-down" size={22} color={colors.text} />
-          </Pressable>
-          <Pressable onPress={() => router.push({ pathname: '/drama/[id]', params: { id: drama.id } })}>
-            <Text variant="bodyBold" numberOfLines={1} style={{ maxWidth: SCREEN_WIDTH * 0.5 }}>
-              {drama.title}
-            </Text>
-          </Pressable>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-            <CoinPill
-              coins={coins}
-              size="sm"
-              lowThreshold={playerMonet?.minEpisodeCost}
-              onPress={() => router.push('/coin-store')}
-            />
-            <Pressable onPress={() => setSettingsOpen(true)} hitSlop={10} style={styles.iconBtn}>
-              <Ionicons name="settings-outline" size={20} color={colors.text} />
+      {/* Top bar + swipe hint — fade out during auto-hide */}
+      <Animated.View style={topBarAnimStyle} pointerEvents={controlsVisible ? 'box-none' : 'none'}>
+        <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
+          <View style={styles.topBarRow}>
+            <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+              <Ionicons name="chevron-down" size={22} color={colors.text} />
             </Pressable>
+            <Pressable onPress={() => router.push({ pathname: '/drama/[id]', params: { id: drama.id } })}>
+              <Text variant="bodyBold" numberOfLines={1} style={{ maxWidth: SCREEN_WIDTH * 0.5 }}>
+                {drama.title}
+              </Text>
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+              <CoinPill
+                coins={coins}
+                size="sm"
+                lowThreshold={playerMonet?.minEpisodeCost}
+                onPress={() => router.push('/coin-store')}
+              />
+              <Pressable onPress={() => setSettingsOpen(true)} hitSlop={10} style={styles.iconBtn}>
+                <Ionicons name="settings-outline" size={20} color={colors.text} />
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </SafeAreaView>
+        </SafeAreaView>
 
-      {/* Swipe hint */}
-      <View style={[styles.swipeHint, { bottom: insets.bottom + 110 }]} pointerEvents="none">
-        <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.65)" />
-        <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)' }}>Swipe up for next episode</Text>
-      </View>
+        {/* Swipe hint */}
+        <View style={[styles.swipeHint, { bottom: insets.bottom + 110 }]} pointerEvents="none">
+          <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.65)" />
+          <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)' }}>Swipe up for next episode</Text>
+        </View>
+      </Animated.View>
 
       {/* Primary paywall — opens first on every lock-tap. Users who dismiss
           fall through to the UnlockPromptModal below. */}

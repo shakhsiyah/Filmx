@@ -11,12 +11,15 @@
 -- the apply_coin_transaction trigger keeps lifetime_earned accurate and the
 -- audit ledger stays correct.
 
--- 1. Backfill 100 coins for every user who has never received any coins.
+-- 1. Backfill 100 coins for every auth user who has never received any coins.
+-- Select from auth.users (not coin_wallets) so users whose wallet was not yet
+-- created are also covered — the apply_coin_transaction trigger upserts the
+-- wallet automatically when the transaction row is inserted.
 insert into public.coin_transactions (user_id, delta, reason, reference_id)
-select w.user_id, 100, 'promo', 'signup_bonus'
-from public.coin_wallets w
+select u.id, 100, 'promo', 'signup_bonus'
+from auth.users u
 where not exists (
-  select 1 from public.coin_transactions t where t.user_id = w.user_id
+  select 1 from public.coin_transactions t where t.user_id = u.id
 );
 
 -- 2. Update the signup trigger to include a 100-coin welcome bonus for new
