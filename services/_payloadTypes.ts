@@ -79,6 +79,8 @@ export type PayloadDrama = {
   defaultCoinPrice?: number;
   freeEpisodeCount?: number;
   vipOnly?: boolean;
+  popularity?: number;
+  totalViews?: number;
   createdAt: string;
   updatedAt: string;
 };

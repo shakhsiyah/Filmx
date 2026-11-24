@@ -53,7 +53,6 @@ export const startActivity = async (content: LiveActivityContent): Promise<void>
   const supported = await isSupported();
   const setting = getLiveActivitySetting();
   const permission = supported ? await bridge.hasPermission() : false;
-  console.log('[live-activity] start check', { supported, setting, permission, hasExisting: !!state.content });
   if (!supported || !setting || !permission) return;
   // Start-over-start = update in place. Prevents duplicate activities.
   if (state.content) {

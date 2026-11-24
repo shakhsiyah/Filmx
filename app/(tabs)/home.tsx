@@ -19,8 +19,10 @@ import { spacing } from '@/theme/spacing';
 import { GENRES } from '@/data';
 import type { Drama, Episode, Genre } from '@/data/types';
 import * as content from '@/services/content';
+import * as viewing from '@/services/viewing';
+import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/store/useAppStore';
-import { shouldUseMockContent, env } from '@/lib/env';
+import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
 
 type ContinueItem = { drama: Drama; episode: Episode; progress: number };
 
@@ -29,6 +31,7 @@ export default function HomeScreen() {
   const [dramas, setDramas] = useState<Drama[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
   // Episode details keyed by episodeId — used to verify an episode has a real video.
   const [continueEpMap, setContinueEpMap] = useState<Record<string, Episode>>({});
@@ -99,6 +102,33 @@ export default function HomeScreen() {
     return () => { cancelled = true; };
   }, [dramas, continueWatchDramaIds]);
 
+  // Fetch real view counts from Supabase once dramas are loaded, then subscribe
+  // to Realtime so the counts update live as any user watches a video.
+  useEffect(() => {
+    if (dramas.length === 0 || shouldUseMockUser()) return;
+    const ids = dramas.map((d) => d.id);
+
+    viewing.getDramaViewCounts(ids).then(setViewCounts).catch(() => {});
+
+    const channel = supabase()
+      .channel('home-drama-views')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'episode_view_counts' },
+        (payload: any) => {
+          const dramaId: string | undefined = payload.new?.drama_id;
+          if (!dramaId) return;
+          setViewCounts((prev) => {
+            const delta = (payload.new?.count ?? 0) - (payload.old?.count ?? 0);
+            return { ...prev, [dramaId]: (prev[dramaId] ?? 0) + delta };
+          });
+        },
+      )
+      .subscribe();
+
+    return () => { supabase().removeChannel(channel); };
+  }, [dramas.length]);
+
   // Derive continue watching reactively from the store — no Supabase round-trip needed.
   // The store is updated synchronously by the player on every heartbeat flush,
   // so this reflects progress immediately when the user navigates back.
@@ -134,6 +164,16 @@ export default function HomeScreen() {
       .filter(Boolean) as ContinueItem[];
   }, [dramas, watchProgressMap, continueEpMap]);
 
+  // Merge live view counts (from Supabase) into drama objects so every
+  // carousel card reflects real-time plays without re-fetching from Payload.
+  // Must be before early returns to satisfy the Rules of Hooks.
+  const dramasWithViews = useMemo(
+    () => dramas.map((d) =>
+      viewCounts[d.id] !== undefined ? { ...d, totalViews: viewCounts[d.id] } : d,
+    ),
+    [dramas, viewCounts],
+  );
+
   // Still loading and nothing cached yet — show a plain black screen so the
   // transition from the splash (same background) is seamless with no spinner.
   if (isLoading && dramas.length === 0) {
@@ -156,7 +196,7 @@ export default function HomeScreen() {
         <Button
           title="Retry"
           variant="outline"
-          onPress={() => { setDramas(null); setError(null); }}
+          onPress={() => { setDramas([]); setIsLoading(true); setError(null); }}
           style={{ marginTop: spacing.lg }}
         />
       </View>
@@ -166,13 +206,13 @@ export default function HomeScreen() {
   // Derive carousels from the fetched list. Once the CMS has lots of dramas
   // this becomes wasteful and we switch to per-section queries driven by
   // homepage-sections. For now this keeps the layout stable.
-  const featured = dramas[0];
-  const trending = dramas.filter((d) => d.trending).length > 0 ? dramas.filter((d) => d.trending) : dramas.slice(0, 8);
-  const topTen = dramas.slice(0, Math.min(10, dramas.length));
-  const newReleases = [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
-  const popular = dramas.slice(0, 12);
-  const exclusives = dramas.filter((d) => d.isExclusive);
-  const genreOf = (g: Genre) => dramas.filter((d) => d.genres.includes(g)).slice(0, 10);
+  const featured = dramasWithViews[0];
+  const trending = dramasWithViews.filter((d) => d.trending).length > 0 ? dramasWithViews.filter((d) => d.trending) : dramasWithViews.slice(0, 8);
+  const topTen = dramasWithViews.slice(0, Math.min(10, dramasWithViews.length));
+  const newReleases = [...dramasWithViews].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
+  const popular = dramasWithViews.slice(0, 12);
+  const exclusives = dramasWithViews.filter((d) => d.isExclusive);
+  const genreOf = (g: Genre) => dramasWithViews.filter((d) => d.genres.includes(g)).slice(0, 10);
   const genreRomance = genreOf('Romance');
   const genreWerewolf = genreOf('Werewolf');
 

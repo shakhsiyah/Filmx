@@ -381,13 +381,15 @@ export default function PlayerScreen() {
           const signed = await streaming.getSignedEpisodeUrl(ep.id);
           setSignedUrls((prev) => ({ ...prev, [ep.id]: signed.url }));
         } catch (e) {
-          // Non-2xx from the Edge Function is an expected outcome when the user
-          // isn't authenticated, the episode isn't published, or they lack access.
-          // The Video falls back to its poster and onError triggers a retry later;
-          // we don't surface these as warnings because they're not actionable here.
           const msg = e instanceof Error ? e.message : String(e);
-          const expected = msg.includes('non-2xx') || msg.includes('FunctionsHttpError');
-          if (__DEV__ && !expected) console.warn('sign-url failed', e);
+          if (__DEV__) {
+            const reason = msg.includes('no_video') || msg.includes('404')
+              ? `no video uploaded for ep ${ep.id} in Payload CMS`
+              : msg.includes('forbidden') || msg.includes('401') || msg.includes('403')
+              ? `access denied for ep ${ep.id} (not unlocked / not authenticated)`
+              : msg;
+            console.log(`[player] sign-url failed — ${reason}`, ep.id, ep.title);
+          }
         }
       }
 
@@ -487,7 +489,7 @@ export default function PlayerScreen() {
     const ep = episodes?.[activeIndex];
     if (!ep || !drama || !activeReady || viewIncrementedRef.current) return;
     viewIncrementedRef.current = true;
-    viewing.incrementViewCount(ep.id).then((n) => setViewCount(n)).catch(() => {});
+    viewing.incrementViewCount(ep.id, drama.id).then((n) => setViewCount(n)).catch(() => {});
     analytics.track({
       sessionId: sessionIdRef.current,
       dramaId: drama.id,
@@ -639,8 +641,11 @@ export default function PlayerScreen() {
   const activeEpisode = episodes[activeIndex];
 
   // Resolved URI for an episode. Empty string while no URL is available yet.
-  const sourceFor = (ep: Episode) =>
-    (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
+  const sourceFor = (ep: Episode) => {
+    const url = (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
+    if (__DEV__ && !url) console.log(`[player] no URL for ep ${ep.id} "${ep.title}" — videoUrl="${ep.videoUrl}" signed=${!!signedUrls[ep.id]}`);
+    return url;
+  };
 
   // Mount players for the previous, active and next episodes. Neighbours stay
   // paused and invisible but load + buffer in the background, so a swipe just
@@ -910,7 +915,7 @@ export default function PlayerScreen() {
       />
 
       {/* Top bar + swipe hint — fade out during auto-hide */}
-      <Animated.View style={topBarAnimStyle} pointerEvents={controlsVisible ? 'box-none' : 'none'}>
+      <Animated.View style={[StyleSheet.absoluteFill, topBarAnimStyle]} pointerEvents={controlsVisible ? 'box-none' : 'none'}>
         <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
           <View style={styles.topBarRow}>
             <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>

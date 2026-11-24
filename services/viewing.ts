@@ -248,8 +248,22 @@ export const getViewCount = async (episodeId: string): Promise<number> => {
   return (data?.count as number) ?? 0;
 };
 
-export const incrementViewCount = async (episodeId: string): Promise<number> => {
+export const incrementViewCount = async (episodeId: string, dramaId?: string): Promise<number> => {
   if (shouldUseMock()) return 0;
-  const { data } = await supabase().rpc('increment_episode_view', { p_episode_id: episodeId });
+  const { data } = await supabase().rpc('increment_episode_view', {
+    p_episode_id: episodeId,
+    p_drama_id: dramaId ?? null,
+  });
   return (data as number) ?? 0;
+};
+
+export const getDramaViewCounts = async (dramaIds: string[]): Promise<Record<string, number>> => {
+  if (shouldUseMock() || dramaIds.length === 0) return {};
+  const { data } = await supabase()
+    .from('drama_view_counts')
+    .select('drama_id, total_views')
+    .in('drama_id', dramaIds);
+  const map: Record<string, number> = {};
+  for (const row of data ?? []) map[String(row.drama_id)] = Number(row.total_views) ?? 0;
+  return map;
 };

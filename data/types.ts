@@ -62,6 +62,7 @@ export type Drama = {
   totalDurationMin: number;
   rating: number; // 0 - 10
   popularity: number; // 0 - 100
+  totalViews?: number;
   trending?: boolean;
   isExclusive?: boolean;
   isCompleted?: boolean;

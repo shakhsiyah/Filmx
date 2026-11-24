@@ -28,6 +28,7 @@ const toLanguage = (l: PayloadLanguage | string): Language => {
   return (allowed as string[]).includes(l.name) ? (l.name as Language) : 'English';
 };
 
+
 const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   id: String(d.id),
   title: d.title,
@@ -38,7 +39,8 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   episodeCount: 0, // populated later by a secondary query if needed
   totalDurationMin: 0,
   rating: 0,
-  popularity: 0,
+  popularity: d.popularity ?? 0,
+  totalViews: d.totalViews ?? undefined,
   trending: d.featured ?? false,
   isExclusive: d.vipOnly ?? false,
   isCompleted: d.completed ?? false,
