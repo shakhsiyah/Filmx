@@ -2,16 +2,43 @@ import React, { useEffect } from 'react';
 import { View, StyleSheet, Image } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/theme/colors';
 import { useAppStore } from '@/store/useAppStore';
 import { useBranding } from '@/services/branding';
+import * as content from '@/services/content';
+import { shouldUseMockContent } from '@/lib/env';
 
 export default function SplashScreen() {
   const authed = useAppStore((s) => s.authed);
   const onboardingComplete = useAppStore((s) => s.onboardingComplete);
   const branding = useBranding();
   console.log('[splash] render', { authed, onboardingComplete });
+
+  // Prefetch the drama catalogue in the background while the splash is visible.
+  // By the time the 1300 ms window expires the cache is usually warm, so the
+  // home screen renders instantly with no spinner on every launch including the
+  // very first one.
+  useEffect(() => {
+    if (!shouldUseMockContent()) {
+      content.listDramas({ limit: 100 })
+        .then(async (dramas) => {
+          await AsyncStorage.setItem('@filmx/home_dramas_v1', JSON.stringify(dramas));
+          // Warm the player cache for the featured drama (first in list) so the
+          // first tap on the hero banner opens instantly with no spinner.
+          if (dramas.length > 0) {
+            const featured = dramas[0];
+            const episodes = await content.listEpisodes(featured.id);
+            await AsyncStorage.setItem(
+              `@filmx/player_${featured.id}_v1`,
+              JSON.stringify({ drama: featured, episodes }),
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     console.log('[splash] effect scheduled');

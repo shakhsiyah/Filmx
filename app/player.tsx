@@ -28,6 +28,7 @@ import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as streaming from '@/services/streaming';
@@ -75,6 +76,7 @@ export default function PlayerScreen() {
   const [drama, setDrama] = useState<Drama | null>(null);
   const [episodes, setEpisodes] = useState<Episode[] | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPlayerLoading, setIsPlayerLoading] = useState(true);
 
   const listRef = useRef<FlatList>(null);
   // One player per mounted episode (previous / active / next), keyed by episode id.
@@ -127,34 +129,56 @@ export default function PlayerScreen() {
   }, [refreshSignedUrl]);
 
   // Fetch drama + episodes from services on mount / dramaId change.
+  // Step 1: seed instantly from AsyncStorage cache (written by splash prefetch
+  // or a previous visit) so the player renders without a spinner.
+  // Step 2: always refresh in the background and re-cache.
   useEffect(() => {
     if (!dramaId) return;
     let cancelled = false;
+    let seededFromCache = false;
+
+    const applyData = (d: Drama | null, eps: Episode[], setIndex: boolean) => {
+      setDrama(d);
+      setEpisodes(eps);
+      setIsPlayerLoading(false);
+      if (!setIndex) return;
+      const idx = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
+      setActiveIndex(idx);
+      const warmEnd = Math.min(eps.length, idx + 5);
+      for (let i = idx; i < warmEnd; i++) streaming.prefetchEpisodeUrl(eps[i].id);
+    };
+
     (async () => {
+      // --- Cache read ---
+      try {
+        const raw = await AsyncStorage.getItem(`@filmx/player_${dramaId}_v1`);
+        if (raw && !cancelled) {
+          const { drama: d, episodes: eps } = JSON.parse(raw) as { drama: Drama; episodes: Episode[] };
+          if (d && Array.isArray(eps) && eps.length > 0) {
+            seededFromCache = true;
+            applyData(d, eps, true);
+          }
+        }
+      } catch {}
+
+      // --- Background refresh ---
       try {
         const [d, eps] = await Promise.all([
           content.getDrama(dramaId),
           content.listEpisodes(dramaId),
         ]);
         if (cancelled) return;
-        setDrama(d);
-        setEpisodes(eps);
-        const startIndex = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
-        setActiveIndex(startIndex === -1 ? 0 : startIndex);
-
-        // Pre-warm signed URLs for the starting episode and the next few so the
-        // Edge Function is hot before the user starts swiping. This turns a 20-30s
-        // cold start into a one-time cost paid while the user watches ep1, not while
-        // they wait for ep2/ep3 to load.
-        const idx = startIndex === -1 ? 0 : startIndex;
-        const warmEnd = Math.min(eps.length, idx + 5);
-        for (let i = idx; i < warmEnd; i++) {
-          streaming.prefetchEpisodeUrl(eps[i].id);
-        }
+        // Don't reset the active index if the user already started watching
+        // (they may have swiped while the network was resolving).
+        applyData(d, eps, !seededFromCache);
+        AsyncStorage.setItem(
+          `@filmx/player_${dramaId}_v1`,
+          JSON.stringify({ drama: d, episodes: eps }),
+        ).catch(() => {});
       } catch (e) {
         if (!cancelled) {
-          setDrama(null);
-          setEpisodes([]);
+          if (!seededFromCache) { setDrama(null); setEpisodes([]); }
+          setIsPlayerLoading(false);
           if (__DEV__) console.warn('Player fetch failed', e);
         }
       }
@@ -478,12 +502,8 @@ export default function PlayerScreen() {
     opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
   }));
 
-  if (episodes === null) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.brand} />
-      </SafeAreaView>
-    );
+  if (isPlayerLoading) {
+    return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
   }
 
   if (!drama || episodes.length === 0) {
@@ -646,9 +666,8 @@ export default function PlayerScreen() {
   }
   mountTokensRef.current = nextTokens;
   const firstFrameDrawn = isReady(activeEpisode.id);
-  // Poster only for the episode the player was opened on, before any swipe.
-  // Between episodes the screen stays black with a spinner until video shows.
-  const showPoster = !firstFrameDrawn && !hasSwitched;
+  // No poster overlay — black background holds until the video's first frame,
+  // which arrives quickly thanks to cache-first preloading.
   const showSpinner = !firstFrameDrawn && hasSwitched && isUnlocked(activeIndex);
 
   const trackFor = (ep: Episode, event: analytics.PlaybackEventName, extra?: Partial<analytics.PlaybackEvent>) => {
@@ -675,14 +694,7 @@ export default function PlayerScreen() {
         collapsable={false}
         pointerEvents="none"
       >
-        {/* Poster while the first episode loads; spinner while a swiped-to one does. */}
-        {showPoster ? (
-          <Image
-            source={{ uri: activeEpisode.posterUrl }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-          />
-        ) : null}
+        {/* Spinner while a swiped-to episode loads. */}
         {showSpinner ? (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <ActivityIndicator color="#fff" />

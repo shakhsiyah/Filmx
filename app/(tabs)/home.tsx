@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -24,27 +25,49 @@ import { shouldUseMockContent, env } from '@/lib/env';
 type ContinueItem = { drama: Drama; episode: Episode; progress: number };
 
 export default function HomeScreen() {
-  console.log('[home] render start');
   const insets = useSafeAreaInsets();
-  const [dramas, setDramas] = useState<Drama[] | null>(null);
+  const [dramas, setDramas] = useState<Drama[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
   // Episode details keyed by episodeId — used to verify an episode has a real video.
   const [continueEpMap, setContinueEpMap] = useState<Record<string, Episode>>({});
 
   useEffect(() => {
-    console.log('[home] effect: fetching dramas');
     let cancelled = false;
     (async () => {
+      // 1. Read the cache written by the splash-screen prefetch. On first ever
+      //    launch the cache may still be empty if the network was slower than
+      //    the 1300 ms splash window — that's fine, we just show nothing until
+      //    step 2 resolves (black bg matches the splash, no spinner needed).
+      if (!shouldUseMockContent()) {
+        try {
+          const raw = await AsyncStorage.getItem('@filmx/home_dramas_v1');
+          if (raw && !cancelled) {
+            const cached: Drama[] = JSON.parse(raw);
+            if (Array.isArray(cached) && cached.length > 0) {
+              setDramas(cached);
+              setIsLoading(false);
+            }
+          }
+        } catch {}
+      }
+
+      // 2. Always refresh in the background and re-cache.
       try {
         const all = await content.listDramas({ limit: 100 });
-        console.log('[home] listDramas resolved, count=', all?.length ?? 0);
-        if (!cancelled) setDramas(all);
+        if (!cancelled) {
+          setDramas(all);
+          setIsLoading(false);
+          if (!shouldUseMockContent()) {
+            AsyncStorage.setItem('@filmx/home_dramas_v1', JSON.stringify(all)).catch(() => {});
+          }
+        }
       } catch (e) {
         console.error('[home] listDramas failed', e);
         if (!cancelled) {
           setError(e instanceof Error ? e.message : String(e));
-          setDramas([]);
+          setIsLoading(false);
         }
       }
     })();
@@ -81,7 +104,7 @@ export default function HomeScreen() {
   // so this reflects progress immediately when the user navigates back.
   // Episodes without a videoUrl in the CMS are excluded so only real videos appear.
   const continueItems = useMemo<ContinueItem[]>(() => {
-    if (!dramas) return [];
+    if (dramas.length === 0) return [];
     const dramaMap = Object.fromEntries(dramas.map((d) => [d.id, d]));
     return Object.entries(watchProgressMap)
       .filter(([, v]) => !v.completed && v.progress > 0)
@@ -111,18 +134,14 @@ export default function HomeScreen() {
       .filter(Boolean) as ContinueItem[];
   }, [dramas, watchProgressMap, continueEpMap]);
 
-  // Loading: haven't fetched yet.
-  if (dramas === null) {
-    return (
-      <View style={[styles.container, styles.center]}>
-        <StatusBar style="light" />
-        <ActivityIndicator color={colors.brand} size="large" />
-      </View>
-    );
+  // Still loading and nothing cached yet — show a plain black screen so the
+  // transition from the splash (same background) is seamless with no spinner.
+  if (isLoading && dramas.length === 0) {
+    return <View style={styles.container}><StatusBar style="light" /></View>;
   }
 
   // Error / empty: show a helpful state so the user knows what to configure.
-  if (dramas.length === 0) {
+  if (!isLoading && dramas.length === 0) {
     return (
       <View style={[styles.container, styles.center, { padding: spacing.xl }]}>
         <StatusBar style="light" />
