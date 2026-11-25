@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions, ActivityIndicator } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -41,14 +42,39 @@ export default function DramaDetailsScreen() {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    let seeded = false;
+
     (async () => {
-      setLoading(true);
       setError(null);
+
+      // --- Cache seed: show the drama + similar instantly from the home-
+      // screen list cache. No spinner on return visits or when navigating
+      // in from the home grid.
+      try {
+        const raw = await AsyncStorage.getItem('@filmx/home_dramas_v1');
+        if (raw && !cancelled) {
+          const all = JSON.parse(raw) as Drama[];
+          const d = all.find((x) => x.id === id);
+          if (d) {
+            setDrama(d);
+            setSimilar(
+              all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10),
+            );
+            setLoading(false);
+            seeded = true;
+          }
+        }
+      } catch {}
+
+      // Fall back to a spinner only when we had no cached drama to show.
+      if (!seeded) setLoading(true);
+
+      // --- Background refresh: pull fresh drama, episodes, and similar list.
       try {
         const d = await content.getDrama(id);
         if (cancelled) return;
         if (!d) {
-          setError('Drama not found');
+          if (!seeded) setError('Drama not found');
           setLoading(false);
           return;
         }
@@ -59,10 +85,16 @@ export default function DramaDetailsScreen() {
         ]);
         if (cancelled) return;
         setEpisodes(eps);
-        // Similar: share a genre, exclude self.
+        // Prime the player's cache so Play opens instantly without the black
+        // loading state. The player reads this key first, then refreshes in
+        // the background.
+        AsyncStorage.setItem(
+          `@filmx/player_${d.id}_v1`,
+          JSON.stringify({ drama: d, episodes: eps }),
+        ).catch(() => {});
         setSimilar(all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled && !seeded) setError(e instanceof Error ? e.message : String(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -74,11 +106,10 @@ export default function DramaDetailsScreen() {
   const inWatchlist = drama ? watchlist.includes(drama.id) : false;
 
   if (loading) {
-    return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.brand} />
-      </View>
-    );
+    // Black screen instead of a spinner — the cache read (from the home
+    // screen's dramas list) resolves in a few ms and seeds the drama, so a
+    // spinner would only ever flash briefly and look like an error.
+    return <View style={styles.container} />;
   }
 
   if (!drama || error) {
