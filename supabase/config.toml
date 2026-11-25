@@ -6,3 +6,14 @@
 # Security is enforced inside the function by ECDSA signature verification.
 [functions.admob-ssv]
 verify_jwt = false
+
+# admin-grant-coins is called from Payload's admin UI (not a Supabase client)
+# and authenticates via the shared ADMIN_GRANT_COINS_SECRET header. Payload
+# admins have no end-user Supabase JWT, so the default JWT gate must be off.
+[functions.admin-grant-coins]
+verify_jwt = false
+
+# Same pattern: Payload-admin-initiated hard delete, authenticated by the
+# shared ADMIN_DELETE_USER_SECRET header rather than a user JWT.
+[functions.admin-delete-user]
+verify_jwt = false
