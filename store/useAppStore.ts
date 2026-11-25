@@ -11,6 +11,7 @@ import {
 import { User } from '@/data/types';
 import * as viewing from '@/services/viewing';
 import * as monetisation from '@/services/monetisation';
+import * as auth from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -40,7 +41,7 @@ type AppState = {
 
   // Actions
   login: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   completeOnboarding: () => void;
 
   /** Replace local state with values fetched from services. Called once at app boot. */
@@ -80,7 +81,25 @@ export const useAppStore = create<AppState>()(
   watchProgressMap: {},
 
   login: () => set({ authed: true }),
-  logout: () => set({ authed: false }),
+  logout: async () => {
+    // Clear the Supabase session FIRST — otherwise the SecureStore token
+    // survives the reload and getSession() restores it on next cold start,
+    // which the auth listener then flips back to authed:true.
+    try { await auth.signOut(); } catch (e) { console.error('[auth] signOut failed', e); }
+    // Drop hydrated per-user state so the next account doesn't briefly see
+    // the previous user's favorites/watchlist/unlocks after sign-in.
+    set({
+      authed: false,
+      favorites: [],
+      watchlist: [],
+      likedEpisodes: [],
+      savedEpisodes: [],
+      unlockedDramas: [],
+      unlockedEpisodes: [],
+      watchProgressMap: {},
+      user: { ...MOCK_USER, coins: 0 },
+    });
+  },
   completeOnboarding: () => set({ onboardingComplete: true }),
 
   cacheWatchProgress: (episodeId, dramaId, episodeNumber, progressSeconds, durationSeconds, ts) => {
