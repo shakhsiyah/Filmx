@@ -62,6 +62,7 @@ export default function SettingsScreen() {
   const [downloads, setDownloads] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const logout = useAppStore((s) => s.logout);
+  const email = useAppStore((s) => s.user.email);
 
   const confirmLogout = () =>
     Alert.alert('Log out?', 'You will need to sign in again.', [
@@ -82,7 +83,7 @@ export default function SettingsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
         <Section title="ACCOUNT">
           <Row icon="person-outline" label="Edit profile" />
-          <Row icon="mail-outline" label="Email" hint="jordan@filmx.app" />
+          <Row icon="mail-outline" label="Email" hint={email} />
           <Row icon="lock-closed-outline" label="Change password" />
         </Section>
 

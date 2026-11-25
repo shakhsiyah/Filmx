@@ -100,7 +100,7 @@ export default function RootLayout() {
       .then((s) => {
         console.log('[auth] getSession resolved:', s ? 'session found' : 'no session');
         if (!s) return;
-        setAuthed({ authed: true });
+        setAuthed((st) => ({ authed: true, user: { ...st.user, email: s.email ?? st.user.email } }));
         if (!shouldUseMock()) {
           try {
             hydrate(s.userId);
@@ -115,7 +115,7 @@ export default function RootLayout() {
       try {
         console.log('[auth] state change:', session ? 'signed in' : 'signed out');
         if (session) {
-          setAuthed({ authed: true });
+          setAuthed((st) => ({ authed: true, user: { ...st.user, email: session.email ?? st.user.email } }));
           if (!shouldUseMock()) {
             hydrate(session.userId);
             configurePurchases(session.userId).catch((e) => console.error('[auth] configurePurchases (onChange) failed', e));
