@@ -96,15 +96,11 @@ export function DramaCard({
             <Text variant="small" muted style={{ marginLeft: 2 }}>
               {drama.rating.toFixed(1)}
             </Text>
-            {drama.totalViews != null && drama.totalViews > 0 && (
-              <>
-                <View style={styles.dot} />
-                <Ionicons name="play" size={9} color={colors.textMuted} />
-                <Text variant="small" muted style={{ marginLeft: 2 }}>
-                  {fmtViews(drama.totalViews)}
-                </Text>
-              </>
-            )}
+            <View style={styles.dot} />
+            <Ionicons name="play" size={9} color={colors.textMuted} />
+            <Text variant="small" muted style={{ marginLeft: 2 }}>
+              {fmtViews(drama.totalViews ?? 0)}
+            </Text>
           </View>
         </View>
       ) : null}

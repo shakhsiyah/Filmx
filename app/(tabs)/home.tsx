@@ -107,8 +107,12 @@ export default function HomeScreen() {
   useEffect(() => {
     if (dramas.length === 0 || shouldUseMockUser()) return;
     const ids = dramas.map((d) => d.id);
+    if (__DEV__) console.log('[home] fetching view counts for drama ids=', ids);
 
-    viewing.getDramaViewCounts(ids).then(setViewCounts).catch(() => {});
+    viewing.getDramaViewCounts(ids).then((m) => {
+      if (__DEV__) console.log('[home] setViewCounts →', m);
+      setViewCounts(m);
+    }).catch(() => {});
 
     const channel = supabase()
       .channel('home-drama-views')

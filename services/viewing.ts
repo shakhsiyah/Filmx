@@ -259,10 +259,18 @@ export const incrementViewCount = async (episodeId: string, dramaId?: string): P
 
 export const getDramaViewCounts = async (dramaIds: string[]): Promise<Record<string, number>> => {
   if (shouldUseMock() || dramaIds.length === 0) return {};
-  const { data } = await supabase()
+  const { data, error } = await supabase()
     .from('drama_view_counts')
     .select('drama_id, total_views')
     .in('drama_id', dramaIds);
+  if (__DEV__) {
+    console.log(
+      '[viewing] getDramaViewCounts ids=', dramaIds,
+      'rows=', data?.length ?? 0,
+      'error=', error?.message ?? 'none',
+      'sample=', data?.slice(0, 3),
+    );
+  }
   const map: Record<string, number> = {};
   for (const row of data ?? []) map[String(row.drama_id)] = Number(row.total_views) ?? 0;
   return map;

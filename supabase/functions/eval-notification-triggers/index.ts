@@ -131,6 +131,13 @@ serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
+  // Fetch a global trending drama once per run so any scheduled template that
+  // uses {{dramaTitle}} / {{dramaId}} / {{sourceTitle}} gets real text instead
+  // of raw braces on the device. Per-recipient personalisation is a bigger
+  // change (would require dispatching one call per user); this is the
+  // minimum to stop raw placeholders ever reaching the notification shade.
+  const trending = await fetchTrendingDrama();
+
   for (const tpl of due) {
     const result = {
       key: tpl.key,
@@ -178,6 +185,7 @@ serve(async (req) => {
         templateKey: tpl.key,
         recipients: toSend,
         triggeredByAdmin: 'cron:eval-notification-triggers',
+        data: buildTemplateData(tpl, trending),
       });
       result.sent = dispatchRes.sent ?? 0;
       result.failed = dispatchRes.failed ?? 0;
@@ -411,6 +419,7 @@ async function invokeSendNotification(body: {
   templateKey: string;
   recipients: string[];
   triggeredByAdmin: string;
+  data?: Record<string, unknown>;
 }): Promise<{ sent?: number; failed?: number }> {
   const projectRefMatch = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/);
   const projectRef = projectRefMatch?.[1];
@@ -426,12 +435,77 @@ async function invokeSendNotification(body: {
       templateKey: body.templateKey,
       recipients: body.recipients,
       triggeredByAdmin: body.triggeredByAdmin,
+      data: body.data,
       // Automated runs respect user notification_preferences; cooldown is
       // handled upstream so we don't need bypassPreferences/skipInbox here.
     }),
   });
   if (!res.ok) throw new Error(`send_notification_${res.status}`);
   return await res.json().catch(() => ({}));
+}
+
+type TrendingDrama = { id: string; title: string; tagline?: string } | null;
+
+/**
+ * Fetch one trending drama from Payload. Preference order:
+ *   featured=true  →  most recent release  →  any published.
+ * Used to supply default values for {{dramaTitle}} / {{dramaId}} in scheduled
+ * templates that would otherwise render raw braces to the user.
+ */
+async function fetchTrendingDrama(): Promise<TrendingDrama> {
+  const tries = [
+    `${PAYLOAD_API_URL}/api/dramas?where[status][equals]=published&where[featured][equals]=true&sort=-updatedAt&limit=1&depth=0`,
+    `${PAYLOAD_API_URL}/api/dramas?where[status][equals]=published&sort=-releaseDate&limit=1&depth=0`,
+  ];
+  for (const url of tries) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const d = json?.docs?.[0];
+      if (d?.id && d?.title) {
+        return { id: String(d.id), title: String(d.title), tagline: d.synopsis };
+      }
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
+/**
+ * Build the placeholder data payload for a scheduled template. Only populated
+ * for templates that reference drama fields; others get no data so render()
+ * passes through unchanged.
+ */
+function buildTemplateData(
+  tpl: TemplateDoc,
+  trending: TrendingDrama,
+): Record<string, unknown> | undefined {
+  if (!trending) return undefined;
+  const KEYS_WITH_DRAMA = new Set([
+    'drama_trending',
+    'drama_recommended',
+    'drama_waiting',
+    'continue_watching',
+    'one_more_episode',
+  ]);
+  if (!KEYS_WITH_DRAMA.has(tpl.key)) return undefined;
+  return {
+    dramaTitle: trending.title,
+    drama_title: trending.title, // snake alias — render() tolerates both
+    dramaId: trending.id,
+    drama_id: trending.id,
+    tagline: trending.tagline ?? '',
+    // sourceTitle is used by drama_recommended — reuse the trending title so
+    // the sentence still reads naturally ("picked because you watched X").
+    sourceTitle: trending.title,
+    source_title: trending.title,
+    // continue_watching references episodeNumber — default to 1 so the copy
+    // reads "Ep 1" rather than "Ep {{episodeNumber}}".
+    episodeNumber: 1,
+    episode_number: 1,
+  };
 }
 
 const json = (body: unknown, status = 200) =>
