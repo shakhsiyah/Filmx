@@ -71,7 +71,7 @@ export default function LoginScreen() {
             <TextField
               label="Email"
               leftIcon="mail-outline"
-              placeholder="you@filmx.app"
+              placeholder="you@example.com"
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
