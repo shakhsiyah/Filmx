@@ -1,5 +1,13 @@
 import { supabase, getSupabase } from '@/lib/supabase';
-import { shouldUseMock } from '@/lib/env';
+import { shouldUseMock, env } from '@/lib/env';
+
+// Build the Edge Functions base URL from the Supabase URL. Standard Supabase
+// pattern: project-ref.supabase.co → project-ref.functions.supabase.co.
+const functionsBaseUrl = (): string => {
+  const url = env.supabaseUrl;
+  if (!url) throw new Error('EXPO_PUBLIC_SUPABASE_URL not set');
+  return url.replace('.supabase.co', '.functions.supabase.co').replace(/\/$/, '');
+};
 
 export type AuthSession = {
   userId: string;
@@ -69,6 +77,42 @@ export const signUpWithPassword = async (email: string, password: string, displa
 export const signOut = async (): Promise<void> => {
   if (shouldUseMock()) return;
   await supabase().auth.signOut();
+};
+
+// Portable self-service password reset. Step 1: ask the server to email a
+// reset link. Always resolves successfully — the server never leaks whether
+// the email exists. Only throws on network error.
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  if (shouldUseMock()) { await new Promise((r) => setTimeout(r, 300)); return; }
+  const res = await fetch(`${functionsBaseUrl()}/password-reset-request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) throw new Error(`password-reset-request failed: ${res.status}`);
+};
+
+// Step 2: submit the email + 6-digit OTP + new password. Throws with
+// { code: 'invalid_or_expired' | 'password_too_short' | ... } on expected
+// validation failures so the UI can show a human-friendly message.
+export const confirmPasswordReset = async (
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<void> => {
+  if (shouldUseMock()) { await new Promise((r) => setTimeout(r, 300)); return; }
+  const res = await fetch(`${functionsBaseUrl()}/password-reset-confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, newPassword }),
+  });
+  const body = await res.json().catch(() => ({} as any));
+  if (!res.ok) {
+    const err: any = new Error(body?.error ?? `password-reset-confirm failed: ${res.status}`);
+    err.code = body?.error;
+    err.minLength = body?.minLength;
+    throw err;
+  }
 };
 
 // Subscribe to auth state changes (session refresh, sign out from another device).

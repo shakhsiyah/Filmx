@@ -45,7 +45,7 @@ export default function LoginScreen() {
           'Account temporarily locked',
           'Too many failed sign-in attempts. Wait a few minutes and try again, or reset your password.',
           [
-            { text: 'Reset password', onPress: () => router.push('/(auth)/password-reset') },
+            { text: 'Reset password', onPress: () => router.push('/(auth)/forgot-password') },
             { text: 'OK', style: 'cancel' },
           ],
         );
@@ -86,7 +86,7 @@ export default function LoginScreen() {
               secureTextEntry
               passwordToggle
             />
-            <Link href="/(auth)/password-reset" asChild>
+            <Link href="/(auth)/forgot-password" asChild>
               <Pressable hitSlop={6} style={{ alignSelf: 'flex-end', marginTop: -spacing.xs }}>
                 <Text variant="caption" style={{ color: colors.brand, fontWeight: '600' }}>Forgot password?</Text>
               </Pressable>

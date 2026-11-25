@@ -17,3 +17,13 @@ verify_jwt = false
 # shared ADMIN_DELETE_USER_SECRET header rather than a user JWT.
 [functions.admin-delete-user]
 verify_jwt = false
+
+# Self-service password reset: both endpoints are called by the mobile app
+# from the signed-out state (user has forgotten their password), so no JWT
+# is available. Enumeration and brute-force protection live inside the
+# functions.
+[functions.password-reset-request]
+verify_jwt = false
+
+[functions.password-reset-confirm]
+verify_jwt = false
