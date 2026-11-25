@@ -220,6 +220,9 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+        <View style={{ paddingTop: insets.top }}>
+          <TopBar />
+        </View>
         <HeroBanner drama={featured} />
 
         <View style={styles.chipsRow}>
@@ -272,10 +275,6 @@ export default function HomeScreen() {
           <CarouselSection title="Werewolf" dramas={genreWerewolf} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
         )}
       </ScrollView>
-
-      <View style={[styles.absoluteTopBar, { paddingTop: insets.top }]} pointerEvents="box-none">
-        <TopBar />
-      </View>
     </View>
   );
 }
@@ -283,12 +282,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  absoluteTopBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
   chipsRow: {
     paddingVertical: spacing.md,
     marginTop: -spacing.md,
