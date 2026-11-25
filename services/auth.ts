@@ -43,9 +43,22 @@ export const signUpWithPassword = async (email: string, password: string, displa
     options: { data: { display_name: displayName } },
   });
   if (error) throw error;
+
+  // If Supabase is configured with Confirm Email OFF, data.session is already
+  // present and we return it. If Confirm Email is ON, signUp returns a user
+  // without a session — fall back to signing in with the same credentials so
+  // the user lands in the app immediately. Any sign-in error here surfaces
+  // the real reason (e.g. "email not confirmed") instead of a vague failure.
   if (!data.session) {
-    throw new Error('Check your inbox to confirm your email before signing in.');
+    const signIn = await supabase().auth.signInWithPassword({ email, password });
+    if (signIn.error) throw signIn.error;
+    return {
+      userId: signIn.data.user.id,
+      email: signIn.data.user.email ?? null,
+      accessToken: signIn.data.session!.access_token,
+    };
   }
+
   return {
     userId: data.user!.id,
     email: data.user!.email ?? null,
