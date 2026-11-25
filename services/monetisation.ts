@@ -14,6 +14,27 @@ export type WalletRow = {
   lifetime_spent: number;
 };
 
+/**
+ * Credits a demo coin purchase to the signed-in user. Pre-launch stopgap
+ * while real App Store / Play Store IAP is still wired up — writes a real
+ * coin_transactions row via a SECURITY DEFINER RPC so the purchase survives
+ * an app reload. Returns the new wallet balance.
+ */
+export const creditDemoPurchase = async (args: {
+  packageSku: string;
+  coins: number;
+  bonus?: number;
+}): Promise<number> => {
+  if (shouldUseMock()) return 0;
+  const { data, error } = await supabase().rpc('credit_demo_coin_purchase', {
+    p_package_sku: args.packageSku,
+    p_coins: args.coins,
+    p_bonus: args.bonus ?? 0,
+  });
+  if (error) throw error;
+  return Number(data ?? 0);
+};
+
 export const getWallet = async (userId: string): Promise<WalletRow | null> => {
   if (shouldUseMock()) {
     return { user_id: userId, balance: 0, lifetime_earned: 0, lifetime_spent: 0 };

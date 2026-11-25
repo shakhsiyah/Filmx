@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/useAppStore';
 export default function CoinStoreScreen() {
   const coins = useAppStore((s) => s.user.coins);
   const addCoins = useAppStore((s) => s.addCoins);
+  const hydrateFromServices = useAppStore((s) => s.hydrateFromServices);
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -55,11 +56,37 @@ export default function CoinStoreScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Buy',
-          onPress: () => {
-            // Local wallet bump for the demo. Real IAP flow validates receipts
-            // in an Edge Function that credits coin_transactions server-side.
-            addCoins(pkg.coins + pkg.bonus);
-            Alert.alert('Purchase successful', `${pkg.coins + pkg.bonus} coins added to your wallet (demo).`);
+          onPress: async () => {
+            // Optimistic bump so the UI reacts immediately.
+            const total = pkg.coins + pkg.bonus;
+            addCoins(total);
+            try {
+              // Writes to coin_transactions server-side via SECURITY DEFINER
+              // RPC. The apply_coin_transaction trigger updates coin_wallets,
+              // so the balance survives an app reload. Real IAP will replace
+              // this with validate-iap once Apple/Google receipts are wired.
+              const session = await getSession();
+              if (!session) {
+                Alert.alert('Not signed in', 'Please sign in before buying coins.');
+                addCoins(-total);
+                return;
+              }
+              await monetisation.creditDemoPurchase({
+                packageSku: pkg.id,
+                coins: pkg.coins,
+                bonus: pkg.bonus,
+              });
+              // Re-fetch wallet + transactions from the server so the balance
+              // the user sees matches what's actually stored.
+              await hydrateFromServices(session.userId);
+              const txs = await monetisation.listCoinTransactions(session.userId, 5);
+              setTransactions(txs);
+              Alert.alert('Purchase successful', `${total} coins added to your wallet (demo).`);
+            } catch (err) {
+              addCoins(-total);
+              const msg = err instanceof Error ? err.message : String(err);
+              Alert.alert('Purchase failed', msg);
+            }
           },
         },
       ]

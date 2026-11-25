@@ -303,6 +303,11 @@ export default function PlayerScreen() {
   // A ref (not state) because useFocusEffect's callback fires synchronously on
   // return, before any pending setState has committed.
   const openAdPromptOnReturnRef = useRef(false);
+
+  // Tracks an episode the user tried to unlock but didn't have enough coins
+  // for. Set when we redirect them to the coin store; checked on focus so we
+  // can auto-finish the unlock + resume playback after they buy coins.
+  const pendingCoinUnlockRef = useRef<{ dramaId: string; episodeId: string; cost: number } | null>(null);
   const [unlockPrompt, setUnlockPrompt] = useState<{
     open: boolean;
     episodeIndex: number;
@@ -335,6 +340,30 @@ export default function PlayerScreen() {
       const t = setTimeout(() => setUnlockPrompt((s) => ({ ...s, open: true })), 200);
       return () => clearTimeout(t);
     }, [unlockPrompt.canShowAfterPaywall]),
+  );
+
+  // Auto-finish an unlock when the user returns from the coin store with
+  // enough coins. Fires once on re-focus and clears the pending ref so a
+  // re-entry doesn't re-trigger the unlock.
+  useFocusEffect(
+    useCallback(() => {
+      const pending = pendingCoinUnlockRef.current;
+      if (!pending) return;
+      if (unlockedEpisodes.includes(pending.episodeId)) {
+        pendingCoinUnlockRef.current = null;
+        return;
+      }
+      if (coins < pending.cost) return; // still short — leave the intent in place
+      pendingCoinUnlockRef.current = null;
+      (async () => {
+        try {
+          await unlockEpisode(pending.dramaId, pending.episodeId, pending.cost);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'unlock_failed';
+          Alert.alert('Unlock failed', msg, [{ text: 'OK' }]);
+        }
+      })();
+    }, [coins, unlockedEpisodes, unlockEpisode]),
   );
 
   // Fetch signed URL + resume position when the active episode changes.
@@ -533,6 +562,21 @@ export default function PlayerScreen() {
       return;
     }
 
+    // Short-circuit: if the user already has enough coins, skip the paywall
+    // modal entirely and unlock immediately. Fewer taps for the common case.
+    if (ep.access === 'coin') {
+      const cost = ep.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20;
+      if (coins >= cost) {
+        try {
+          await unlockEpisode(ep.dramaId, ep.id, cost);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'unlock_failed';
+          Alert.alert('Unlock failed', msg, [{ text: 'OK' }]);
+        }
+        return;
+      }
+    }
+
     // Pre-compute daily-remaining so if the user ultimately bounces the paywall
     // and lands on the ad-prompt, the counter is accurate from the first paint.
     let remaining = 0;
@@ -602,6 +646,10 @@ export default function PlayerScreen() {
     if (!ep) return;
     const cost = ep.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20;
     if (coins < cost) {
+      // Remember what the user wanted so we can auto-finish the unlock when
+      // they return from the coin store with a topped-up balance.
+      pendingCoinUnlockRef.current = { dramaId: ep.dramaId, episodeId: ep.id, cost };
+      setUnlockPrompt((s) => ({ ...s, open: false }));
       router.push('/coin-store');
       return;
     }
