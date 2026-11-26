@@ -82,7 +82,7 @@ export default function SettingsScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
         <Section title="ACCOUNT">
-          <Row icon="person-outline" label="Edit profile" />
+          <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row icon="mail-outline" label="Email" hint={email} />
           <Row icon="lock-closed-outline" label="Change password" />
         </Section>

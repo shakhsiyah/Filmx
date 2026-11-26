@@ -119,16 +119,36 @@ export type VipPlan = {
   savings?: string;
 };
 
+export type RewardTaskAction =
+  | 'none'
+  | 'daily_check_in'
+  | 'watch_ad'
+  | 'open_home'
+  | 'open_discover'
+  | 'open_profile'
+  | 'open_settings'
+  | 'open_coin_store'
+  | 'open_vip'
+  | 'custom_url';
+
 export type RewardTask = {
   id: string;
   title: string;
   description: string;
   reward: number;
+  // Ionicon name if set, otherwise fall back to a media URL. Rendering code
+  // picks the right component based on which one is present.
   icon: string;
+  iconKind?: 'ionicon' | 'image';
   progress?: number;
   total?: number;
   completed?: boolean;
   cta?: string;
+  action?: RewardTaskAction;
+  customDeepLink?: string;
+  // Server-side fields needed by the per-task progress RPC.
+  kind?: string;
+  cooldown?: 'none' | 'daily' | 'weekly';
 };
 
 export type DailyCheckInDay = {

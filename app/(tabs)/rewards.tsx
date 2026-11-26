@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Image, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
@@ -19,12 +19,16 @@ import * as rewardsService from '@/services/rewards';
 import * as rewardedAds from '@/services/rewardedAds';
 import { getMonetizationSettings, type MonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
+import { shouldUseMock } from '@/lib/env';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function RewardsScreen() {
   const addCoins = useAppStore((s) => s.addCoins);
   const coins = useAppStore((s) => s.user.coins);
   const [rewardTasks, setRewardTasks] = useState<RewardTask[]>([]);
+  // Per-task progress keyed by task id. Populated after rewardTasks loads.
+  const [taskProgress, setTaskProgress] = useState<Record<string, rewardsService.RewardTaskProgress>>({});
+  const [claiming, setClaiming] = useState<string | null>(null);
   const [adSettings, setAdSettings] = useState<MonetizationSettings | null>(null);
   const [adRemaining, setAdRemaining] = useState<number | null>(null);
   const [adWatching, setAdWatching] = useState(false);
@@ -35,18 +39,58 @@ export default function RewardsScreen() {
   const [checkInClaiming, setCheckInClaiming] = useState(false);
   const streak = checkInStatus?.streak ?? 0;
 
+  // Load progress for each task in parallel. Called after the task list
+  // arrives and again after a successful claim so the UI reflects the
+  // "already claimed" state without a full reload.
+  const loadTaskProgress = useCallback(async (tasks: RewardTask[]) => {
+    if (shouldUseMock()) return;
+    const results = await Promise.all(
+      tasks
+        // Skip the ad task — it has its own ledger and renders via adRemaining.
+        .filter((t) => t.id !== 'rt-1' && t.kind)
+        .map(async (t) => {
+          try {
+            const p = await rewardsService.getRewardTaskProgress(
+              t.id,
+              t.kind!,
+              t.total ?? 1,
+              (t.cooldown ?? 'none'),
+            );
+            return [t.id, p] as const;
+          } catch { return null; }
+        }),
+    );
+    const next: Record<string, rewardsService.RewardTaskProgress> = {};
+    for (const r of results) if (r) next[r[0]] = r[1];
+    setTaskProgress(next);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     rewardsService
       .listRewardTasks()
-      .then((tasks) => { if (!cancelled) setRewardTasks(tasks); })
+      .then((tasks) => {
+        if (cancelled) return;
+        setRewardTasks(tasks);
+        loadTaskProgress(tasks);
+      })
       .catch(() => {});
     rewardsService
       .getDailyCheckInStatus()
       .then((s) => { if (!cancelled) setCheckInStatus(s); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, []);
+  }, [loadTaskProgress]);
+
+  // Re-check progress every time the Rewards tab regains focus. Covers the
+  // common flow: user taps Go on "Complete your profile" → Settings → Edit
+  // → Save → Back to Rewards. Without this, the tab shows the cached
+  // pre-edit progress and the Claim button never appears.
+  useFocusEffect(
+    React.useCallback(() => {
+      if (rewardTasks.length > 0) loadTaskProgress(rewardTasks);
+    }, [rewardTasks, loadTaskProgress]),
+  );
 
   const handleClaimCheckIn = async () => {
     if (checkInClaiming || checkInStatus?.claimedToday) return;
@@ -93,6 +137,64 @@ export default function RewardsScreen() {
   }, []);
   useEffect(() => { loadAdState(); }, [loadAdState]);
 
+  // Scroll-to-top handler used by same-screen task actions
+  // (daily_check_in, watch_ad). Both panels live above the Earn-more list so
+  // scrolling to 0 reveals them.
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+
+  const handleTaskAction = (task: RewardTask) => {
+    switch (task.action) {
+      case 'daily_check_in':
+      case 'watch_ad':
+        scrollToTop();
+        return;
+      case 'open_home':       router.push('/(tabs)/home'); return;
+      case 'open_discover':   router.push('/(tabs)/discover'); return;
+      case 'open_profile':    router.push('/(tabs)/profile'); return;
+      case 'open_settings':   router.push('/settings'); return;
+      case 'open_coin_store': router.push('/coin-store'); return;
+      case 'open_vip':        router.push('/vip'); return;
+      case 'custom_url': {
+        const link = (task.customDeepLink ?? '').trim();
+        if (!link) return;
+        // Absolute URLs (filmx://..., https://...) go through Linking so
+        // they can escape the router if needed. In-app routes start with "/".
+        if (link.startsWith('/')) router.push(link as any);
+        else Linking.openURL(link).catch(() => {});
+        return;
+      }
+      case 'none':
+      default:
+        return;
+    }
+  };
+
+  // Credit coins for a completed non-ad task. The claim-reward Edge Function
+  // re-fetches rewardCoins from Payload (client can't spoof the amount) and
+  // enforces idempotency per (user, task, period) via a unique constraint.
+  const handleClaimTask = async (task: RewardTask) => {
+    if (claiming || !task.kind) return;
+    const prog = taskProgress[task.id];
+    if (!prog?.claimable) return;
+    setClaiming(task.id);
+    try {
+      const result = await rewardsService.claimRewardTask({ taskId: task.id });
+      if (result.claimed && result.coinsAwarded > 0) {
+        addCoins(result.coinsAwarded);
+      }
+      setTaskProgress((prev) => ({
+        ...prev,
+        [task.id]: { ...prog, claimable: false, alreadyClaimed: true },
+      }));
+      Alert.alert('Reward claimed', `+${result.coinsAwarded} coins`);
+    } catch (e) {
+      Alert.alert('Claim failed', 'Please try again in a moment.');
+    } finally {
+      setClaiming(null);
+    }
+  };
+
   const handleWatchAdForCoins = async () => {
     if (adWatching) return;
     setAdWatching(true);
@@ -127,7 +229,7 @@ export default function RewardsScreen() {
         />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
         {/* Streak hero */}
         <LinearGradient colors={['#1a0404', '#0A0A0C']} style={styles.streakHero}>
           <View style={styles.streakRow}>
@@ -226,30 +328,57 @@ export default function RewardsScreen() {
           <SectionHeader title="Earn more coins" subtitle="Complete tasks, watch ads, invite friends" />
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
             {rewardTasks.map((t) => {
+              // Legacy special-case kept so the old rt-1 "Watch an ad" row (if
+              // still present) uses the rewarded-ad flow directly. New tasks
+              // should set action='watch_ad' which scrolls up to the ad card.
               const isAd = t.id === 'rt-1';
-              const hasProgress = typeof t.progress === 'number' && typeof t.total === 'number';
+              const prog = taskProgress[t.id];
+              const hasProgress = !isAd && prog && typeof t.total === 'number';
+              const claimable = !isAd && prog?.claimable === true;
+              const alreadyClaimed = !isAd && prog?.alreadyClaimed === true;
+              const isClaimingThis = claiming === t.id;
               return (
                 <View key={t.id} style={styles.taskRow}>
                   <View style={styles.taskIcon}>
-                    <Ionicons name={t.icon as any} size={20} color={colors.brand} />
+                    {t.iconKind === 'image' && t.icon ? (
+                      <Image source={{ uri: t.icon }} style={{ width: 22, height: 22, borderRadius: 4 }} />
+                    ) : (
+                      <Ionicons name={(t.icon || 'star-outline') as any} size={20} color={colors.brand} />
+                    )}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyBold">{t.title}</Text>
                     <Text variant="small" muted style={{ marginTop: 2 }}>{t.description}</Text>
                     {hasProgress ? (
                       <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                        <ProgressBar progress={(t.progress ?? 0) / (t.total ?? 1)} height={4} style={{ flex: 1 }} />
-                        <Text variant="small" muted>{t.progress}/{t.total}</Text>
+                        <ProgressBar progress={Math.min(1, (prog!.progress) / (t.total ?? 1))} height={4} style={{ flex: 1 }} />
+                        <Text variant="small" muted>{Math.min(prog!.progress, t.total ?? 0)}/{t.total}</Text>
                       </View>
                     ) : null}
                   </View>
                   <Button
-                    title={isAd ? (adWatching ? '…' : `+${t.reward}`) : t.cta ?? 'Go'}
-                    icon={isAd ? 'play' : undefined}
+                    title={
+                      isAd
+                        ? (adWatching ? '…' : `+${t.reward}`)
+                        : alreadyClaimed
+                          ? 'Claimed'
+                          : claimable
+                            ? (isClaimingThis ? '…' : `Claim +${t.reward}`)
+                            : t.cta ?? 'Go'
+                    }
+                    icon={isAd ? 'play' : claimable ? 'gift-outline' : undefined}
                     size="sm"
-                    variant={isAd ? 'primary' : 'outline'}
-                    disabled={isAd && (adWatching || adRemaining === 0)}
-                    onPress={() => { if (isAd) handleWatchAdForCoins(); }}
+                    variant={isAd || claimable ? 'primary' : 'outline'}
+                    disabled={
+                      (isAd && (adWatching || adRemaining === 0)) ||
+                      alreadyClaimed ||
+                      isClaimingThis
+                    }
+                    onPress={() => {
+                      if (isAd) { handleWatchAdForCoins(); return; }
+                      if (claimable) { handleClaimTask(t); return; }
+                      handleTaskAction(t);
+                    }}
                   />
                 </View>
               );

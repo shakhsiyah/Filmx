@@ -14,15 +14,69 @@ export const listRewardTasks = async (): Promise<RewardTask[]> => {
     sort: 'sortOrder',
     limit: 25,
   });
-  return res.docs.map((t) => ({
-    id: t.id,
-    title: t.title,
-    description: t.description ?? '',
-    reward: t.rewardCoins,
-    icon: typeof t.icon === 'string' ? '' : asMediaUrl(t.icon, 'thumbnail') ?? '',
-    total: t.target,
-  }));
+  return res.docs.map((t) => {
+    const ionicon = (t.ioniconName ?? '').trim();
+    const mediaUrl = asMediaUrl(t.icon, 'thumbnail') ?? '';
+    return {
+      id: t.id,
+      title: t.title,
+      description: t.description ?? '',
+      reward: t.rewardCoins,
+      // Prefer the admin-picked Ionicon; fall back to the uploaded image URL
+      // if a task was created before the ioniconName field existed.
+      icon: ionicon || mediaUrl,
+      iconKind: (ionicon ? 'ionicon' : mediaUrl ? 'image' : undefined) as 'ionicon' | 'image' | undefined,
+      total: t.target,
+      action: (t.action ?? 'none') as RewardTask['action'],
+      customDeepLink: t.customDeepLink,
+      // Carry through the server-side fields the progress RPC needs.
+      kind: t.kind,
+      cooldown: t.cooldown,
+    };
+  });
 };
+
+// --- Per-task progress + claim --------------------------------------------
+
+export type RewardTaskProgress = {
+  progress: number;
+  target: number;
+  claimable: boolean;
+  periodKey: string | null;
+  alreadyClaimed: boolean;
+};
+
+/**
+ * Pulls today's progress for a reward task, plus whether it's claimable or
+ * already claimed in the current period. Called per task on the Rewards
+ * screen to size the progress bar and swap Go → Claim +N.
+ */
+export const getRewardTaskProgress = async (
+  taskId: string,
+  taskKind: string,
+  target: number,
+  cooldown: 'none' | 'daily' | 'weekly',
+): Promise<RewardTaskProgress> => {
+  if (shouldUseMock()) {
+    return { progress: 0, target, claimable: false, periodKey: null, alreadyClaimed: false };
+  }
+  const { data, error } = await supabase().rpc('reward_task_progress', {
+    p_task_id: taskId,
+    p_task_kind: taskKind,
+    p_target: target,
+    p_cooldown: cooldown,
+  });
+  if (error) throw error;
+  const row = (data as any[])?.[0] ?? {};
+  return {
+    progress: Number(row.progress ?? 0),
+    target: Number(row.target ?? target),
+    claimable: Boolean(row.claimable),
+    periodKey: row.period_key ?? null,
+    alreadyClaimed: Boolean(row.already_claimed),
+  };
+};
+
 
 // --- Daily check-in -------------------------------------------------------
 

@@ -50,6 +50,40 @@ export const updateProfile = async (
   if (error) throw error;
 };
 
+/**
+ * Uploads a local image to the public `avatars` bucket under
+ * `{userId}/avatar-{timestamp}.{ext}` and returns its public URL. Storage
+ * RLS prevents writing outside the user's own folder, so a service role is
+ * not needed — the regular user-scoped Supabase client is enough.
+ *
+ * The file is read via fetch(blob) because React Native's FormData and
+ * supabase-js play together in a way that silently uploads 0-byte files on
+ * iOS — the ArrayBuffer path is reliable.
+ */
+export const uploadAvatar = async (
+  userId: string,
+  localUri: string,
+  mimeType = 'image/jpeg',
+): Promise<string> => {
+  if (shouldUseMock()) return localUri;
+  const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
+  const path = `${userId}/avatar-${Date.now()}.${ext}`;
+
+  const res = await fetch(localUri);
+  const arrayBuffer = await res.arrayBuffer();
+
+  const { error: upErr } = await supabase().storage
+    .from('avatars')
+    .upload(path, arrayBuffer, {
+      contentType: mimeType,
+      upsert: false,
+    });
+  if (upErr) throw upErr;
+
+  const { data } = supabase().storage.from('avatars').getPublicUrl(path);
+  return data.publicUrl;
+};
+
 // --- Combined User-for-UI helper ------------------------------------------
 
 /**

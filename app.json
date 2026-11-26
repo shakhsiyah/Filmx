@@ -17,7 +17,8 @@
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
-        }
+        },
+        "NSPhotoLibraryUsageDescription": "Origin Max needs photo library access so you can set your profile picture."
       },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true
@@ -38,6 +39,12 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Origin Max needs photo library access so you can set your profile picture."
+        }
+      ],
       [
         "expo-notifications",
         {

@@ -151,15 +151,30 @@ export type PayloadCoinPackage = {
   sortOrder?: number;
 };
 
+export type RewardTaskAction =
+  | 'none'
+  | 'daily_check_in'
+  | 'watch_ad'
+  | 'open_home'
+  | 'open_discover'
+  | 'open_profile'
+  | 'open_settings'
+  | 'open_coin_store'
+  | 'open_vip'
+  | 'custom_url';
+
 export type PayloadRewardTask = {
   id: string;
   title: string;
   description?: string;
+  ioniconName?: string;
   icon?: PayloadMedia | string;
   kind: string;
   target: number;
   rewardCoins: number;
   cooldown: 'none' | 'daily' | 'weekly';
+  action?: RewardTaskAction;
+  customDeepLink?: string;
   active?: boolean;
   sortOrder?: number;
 };
