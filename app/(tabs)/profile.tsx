@@ -59,14 +59,30 @@ export default function ProfileScreen() {
         {/* Header */}
         <LinearGradient colors={['#1a0404', '#000']} style={styles.hero}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
-            <View style={{ flex: 1 }}>
+            <Pressable
+              onPress={() => router.push('/edit-profile')}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+              hitSlop={6}
+            >
+              {user.avatarUrl ? (
+                <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarPlaceholder]}>
+                  <Ionicons name="person" size={28} color={colors.textMuted} />
+                </View>
+              )}
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/edit-profile')}
+              style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
+              hitSlop={6}
+            >
               <Text variant="h3">{user.name}</Text>
               <Text variant="caption" muted>{user.email}</Text>
               <Text variant="small" muted style={{ marginTop: 4 }}>
                 Member since {new Date(user.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}
               </Text>
-            </View>
+            </Pressable>
             <Pressable hitSlop={10} onPress={() => router.push('/settings')}>
               <Ionicons name="settings-outline" size={22} color={colors.text} />
             </Pressable>
@@ -158,6 +174,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.brand },
+  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',

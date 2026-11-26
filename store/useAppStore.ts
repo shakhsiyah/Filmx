@@ -12,6 +12,7 @@ import { User } from '@/data/types';
 import * as viewing from '@/services/viewing';
 import * as monetisation from '@/services/monetisation';
 import * as auth from '@/services/auth';
+import * as userService from '@/services/user';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -123,7 +124,7 @@ export const useAppStore = create<AppState>()(
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
     try {
-      const [favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes, wallet, continueRows] = await Promise.all([
+      const [favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes, wallet, continueRows, profile] = await Promise.all([
         viewing.listFavorites(userId),
         viewing.listWatchlist(userId),
         viewing.listLikedEpisodes(userId),
@@ -131,6 +132,7 @@ export const useAppStore = create<AppState>()(
         monetisation.listUnlockedEpisodes(userId),
         monetisation.getWallet(userId),
         viewing.listContinueWatching(userId, 50),
+        userService.getProfile(userId),
       ]);
       const savedEpisodes = savedRows.map((r) => r.episode_id);
       const progressMap: Record<string, WatchProgressEntry> = {};
@@ -151,7 +153,17 @@ export const useAppStore = create<AppState>()(
         likedEpisodes,
         savedEpisodes,
         unlockedEpisodes,
-        user: { ...s.user, coins: wallet?.balance ?? 0 },
+        user: {
+          ...s.user,
+          coins: wallet?.balance ?? 0,
+          // Only overwrite with real values when present; keeps the mock
+          // fallback visible for brand-new accounts with no profile row yet.
+          name: profile?.display_name || s.user.name,
+          avatarUrl: profile?.avatar_url || s.user.avatarUrl,
+          memberSince: profile?.created_at || s.user.memberSince,
+          vipStatus: profile?.is_vip ? 'active' : (profile ? 'none' : s.user.vipStatus),
+          vipExpiry: profile?.vip_expires_at ?? s.user.vipExpiry,
+        },
         watchProgressMap: { ...s.watchProgressMap, ...progressMap },
       }));
     } catch (err) {
