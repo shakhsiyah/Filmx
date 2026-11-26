@@ -19,6 +19,10 @@
 
 const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL');
 const PAYLOAD_API_KEY = Deno.env.get('PAYLOAD_API_KEY');
+// Used only when the template is missing/disabled/empty fromEmail. Kept
+// as a safety net so password reset never fails on a bad CMS edit.
+const FALLBACK_FROM = Deno.env.get('PASSWORD_RESET_FROM') ?? 'no-reply@originmax.ai';
+const FALLBACK_FROM_NAME = Deno.env.get('APP_NAME') ?? 'Origin Max';
 
 export type EmailSlug = 'password-reset-request' | 'password-reset-confirm';
 
@@ -26,11 +30,16 @@ export type RenderedEmail = {
   subject: string;
   html: string;
   text: string;
+  // Resend expects a single `from` string. We build `"Name <addr@domain>"`
+  // when the template carries a display name, else just the raw address.
+  from: string;
 };
 
 type Template = {
   slug: EmailSlug;
   enabled: boolean;
+  fromName?: string;
+  fromEmail?: string;
   subject: string;
   preheader?: string;
   heading: string;
@@ -47,6 +56,8 @@ const DEFAULTS: Record<EmailSlug, Template> = {
   'password-reset-request': {
     slug: 'password-reset-request',
     enabled: true,
+    fromName: FALLBACK_FROM_NAME,
+    fromEmail: FALLBACK_FROM,
     subject: 'Your {{appName}} password reset code',
     preheader: 'Enter this code to reset your password.',
     heading: 'Reset your password',
@@ -57,6 +68,8 @@ const DEFAULTS: Record<EmailSlug, Template> = {
   'password-reset-confirm': {
     slug: 'password-reset-confirm',
     enabled: true,
+    fromName: FALLBACK_FROM_NAME,
+    fromEmail: FALLBACK_FROM,
     subject: 'Your {{appName}} password was changed',
     preheader: "If this wasn't you, contact support immediately.",
     heading: 'Your password was changed',
@@ -82,8 +95,13 @@ export async function renderEmailTemplate(
   // for other templates later: pass vars.ctaLabel + vars.ctaUrl.
   const code = vars.code ? String(vars.code) : null;
 
+  const fromEmail = template.fromEmail || FALLBACK_FROM;
+  const fromName = (template.fromName || '').trim();
+  const from = fromName ? `${fromName} <${fromEmail}>` : fromEmail;
+
   return {
     subject,
+    from,
     html: shellHtml({ preheader, heading, intro, outro, code }),
     text: shellText({ heading, intro, outro, code }),
   };
@@ -108,6 +126,8 @@ async function loadTemplate(slug: EmailSlug): Promise<Template> {
     return {
       slug,
       enabled: Boolean(doc.enabled),
+      fromName: doc.fromName ?? DEFAULTS[slug].fromName,
+      fromEmail: doc.fromEmail ?? DEFAULTS[slug].fromEmail,
       subject: doc.subject ?? DEFAULTS[slug].subject,
       preheader: doc.preheader ?? DEFAULTS[slug].preheader,
       heading: doc.heading ?? DEFAULTS[slug].heading,

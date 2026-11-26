@@ -142,7 +142,7 @@ async function sendResetEmail(opts: { to: string; code: string }) {
       Authorization: `Bearer ${RESEND_API_KEY}`,
     },
     body: JSON.stringify({
-      from: FROM_ADDRESS,
+      from: rendered.from,
       to: opts.to,
       subject: rendered.subject,
       html: rendered.html,

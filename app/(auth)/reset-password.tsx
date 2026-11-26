@@ -96,7 +96,7 @@ export default function ResetPasswordScreen() {
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, flex: 1 }}>
           <Text variant="h1">Enter the code</Text>
           <Text variant="body" muted style={{ marginTop: spacing.sm }}>
-            If an account exists for <Text variant="bodyBold">{email}</Text>, we sent a 6-digit code. It expires in 10 minutes.
+            If an account exists for <Text variant="bodyBold">{email}</Text>, we sent a 6-digit code. It expires in 10 minutes. Check Junk/Spam.
           </Text>
 
           {done ? (

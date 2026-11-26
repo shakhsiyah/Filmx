@@ -143,7 +143,7 @@ async function sendConfirmationEmail(to: string) {
       Authorization: `Bearer ${RESEND_API_KEY}`,
     },
     body: JSON.stringify({
-      from: FROM_ADDRESS,
+      from: rendered.from,
       to,
       subject: rendered.subject,
       html: rendered.html,
