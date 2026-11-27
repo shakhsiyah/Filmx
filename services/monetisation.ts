@@ -58,14 +58,46 @@ export const listCoinTransactions = async (userId: string, limit = 50): Promise<
     .limit(limit);
   if (error) throw error;
   return (data ?? []).map(
-    (r): CoinTransaction => ({
+    (r: any): CoinTransaction => ({
       id: r.id as string,
-      type: r.delta < 0 ? 'spend' : r.reason === 'refund' ? 'refund' : r.reason === 'reward_task' ? 'reward' : 'purchase',
+      type: classifyType(r.delta as number, r.reason as string),
       amount: r.delta as number,
-      label: String(r.reason).replace(/_/g, ' '),
+      label: labelFor(r.reason as string, r.reference_id as string | null),
       timestamp: r.created_at as string,
     }),
   );
+};
+
+// Map (delta, reason) → 4 user-visible buckets. Only reason='purchase'
+// counts as a real money purchase; every other credit (promo, daily
+// check-in, ad, referral, admin grant, gift) is a reward of some kind.
+const classifyType = (delta: number, reason: string): CoinTransaction['type'] => {
+  if (reason === 'refund') return 'refund';
+  if (delta < 0) return 'spend';
+  if (reason === 'purchase') return 'purchase';
+  return 'reward';
+};
+
+// Friendly label per (reason, reference_id). Falls back to the prettified
+// reason when the combination isn't specifically handled.
+const labelFor = (reason: string, ref: string | null): string => {
+  switch (reason) {
+    case 'reward_task':
+      if (ref === 'rewarded_ad') return 'Rewarded ad';
+      if (ref === 'daily_check_in') return 'Daily check-in';
+      return 'Reward task';
+    case 'promo':
+      if (ref === 'signup_bonus') return 'Welcome bonus';
+      return 'Promo';
+    case 'referral_bonus':   return 'Referral bonus';
+    case 'daily_checkin':    return 'Daily check-in';
+    case 'episode_unlock':   return 'Episode unlock';
+    case 'purchase':         return 'Coin purchase';
+    case 'gift':             return 'Gift';
+    case 'admin_adjustment': return 'Admin adjustment';
+    case 'refund':           return 'Refund';
+    default:                 return reason.replace(/_/g, ' ');
+  }
 };
 
 // --- Episode unlocks ------------------------------------------------------
