@@ -13,8 +13,8 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 // Daily check-in + achievements are still display-only mocks.
 // REWARD_TASKS now comes from Payload via services.rewards.
-import { ACHIEVEMENTS, MOCK_USER, REWARD_HISTORY } from '@/data';
-import type { RewardTask } from '@/data/types';
+import { MOCK_USER } from '@/data';
+import type { RewardTask, RewardHistoryEntry } from '@/data/types';
 import * as rewardsService from '@/services/rewards';
 import * as rewardedAds from '@/services/rewardedAds';
 import { getMonetizationSettings, type MonetizationSettings } from '@/services/monetizationSettings';
@@ -29,6 +29,10 @@ export default function RewardsScreen() {
   // Per-task progress keyed by task id. Populated after rewardTasks loads.
   const [taskProgress, setTaskProgress] = useState<Record<string, rewardsService.RewardTaskProgress>>({});
   const [claiming, setClaiming] = useState<string | null>(null);
+  const [history, setHistory] = useState<RewardHistoryEntry[]>([]);
+  type AchievementRow = Awaited<ReturnType<typeof rewardsService.listAchievements>>[number];
+  const [achievements, setAchievements] = useState<AchievementRow[]>([]);
+  const [achievementProgress, setAchievementProgress] = useState<Record<string, rewardsService.RewardTaskProgress>>({});
   const [adSettings, setAdSettings] = useState<MonetizationSettings | null>(null);
   const [adRemaining, setAdRemaining] = useState<number | null>(null);
   const [adWatching, setAdWatching] = useState(false);
@@ -65,6 +69,36 @@ export default function RewardsScreen() {
     setTaskProgress(next);
   }, []);
 
+  // Pull the user's recent wallet credits (reward_task, daily check-in,
+  // promo, purchase, etc). Fed by coin_transactions, labelled in the
+  // service. Refreshed on focus so a fresh claim shows up immediately.
+  const loadHistory = useCallback(async () => {
+    if (shouldUseMock()) return;
+    try {
+      const session = await getSession();
+      if (!session) return;
+      const rows = await rewardsService.listRewardHistory(session.userId, 10);
+      setHistory(rows);
+    } catch { /* leave stale history visible */ }
+  }, []);
+
+  // Pull live per-achievement progress. Achievements are always one-shot
+  // ('none' cooldown), so the period key is always null.
+  const loadAchievementProgress = useCallback(async (list: AchievementRow[]) => {
+    if (shouldUseMock()) return;
+    const results = await Promise.all(
+      list.map(async (a) => {
+        try {
+          const p = await rewardsService.getRewardTaskProgress(a.id, a.kind, a.total, 'none');
+          return [a.id, p] as const;
+        } catch { return null; }
+      }),
+    );
+    const next: Record<string, rewardsService.RewardTaskProgress> = {};
+    for (const r of results) if (r) next[r[0]] = r[1];
+    setAchievementProgress(next);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     rewardsService
@@ -79,8 +113,21 @@ export default function RewardsScreen() {
       .getDailyCheckInStatus()
       .then((s) => { if (!cancelled) setCheckInStatus(s); })
       .catch(() => {});
+    loadHistory();
+    rewardsService
+      .listAchievements()
+      .then((list) => {
+        if (cancelled) return;
+        setAchievements(list);
+        loadAchievementProgress(list);
+      })
+      .catch((err) => {
+        // Make the failure visible in Metro — silent swallow here is what
+        // made "Complete your profile" look broken for hours.
+        if (__DEV__) console.warn('[rewards] listAchievements failed:', err);
+      });
     return () => { cancelled = true; };
-  }, [loadTaskProgress]);
+  }, [loadTaskProgress, loadHistory, loadAchievementProgress]);
 
   // Re-check progress every time the Rewards tab regains focus. Covers the
   // common flow: user taps Go on "Complete your profile" → Settings → Edit
@@ -89,7 +136,9 @@ export default function RewardsScreen() {
   useFocusEffect(
     React.useCallback(() => {
       if (rewardTasks.length > 0) loadTaskProgress(rewardTasks);
-    }, [rewardTasks, loadTaskProgress]),
+      if (achievements.length > 0) loadAchievementProgress(achievements);
+      loadHistory();
+    }, [rewardTasks, loadTaskProgress, achievements, loadAchievementProgress, loadHistory]),
   );
 
   const handleClaimCheckIn = async () => {
@@ -189,6 +238,31 @@ export default function RewardsScreen() {
       }));
       Alert.alert('Reward claimed', `+${result.coinsAwarded} coins`);
     } catch (e) {
+      Alert.alert('Claim failed', 'Please try again in a moment.');
+    } finally {
+      setClaiming(null);
+    }
+  };
+
+  // Same server-verified claim path as reward tasks — passes collection
+  // so the Edge Function fetches rewardCoins from the right Payload slug.
+  const handleClaimAchievement = async (ach: AchievementRow) => {
+    const prog = achievementProgress[ach.id];
+    if (claiming || !prog?.claimable) return;
+    setClaiming(ach.id);
+    try {
+      const result = await rewardsService.claimRewardTask({
+        taskId: ach.id,
+        collection: 'achievements',
+      });
+      if (result.claimed && result.coinsAwarded > 0) addCoins(result.coinsAwarded);
+      setAchievementProgress((prev) => ({
+        ...prev,
+        [ach.id]: { ...prog, claimable: false, alreadyClaimed: true },
+      }));
+      Alert.alert('Achievement unlocked', `+${result.coinsAwarded} coins`);
+      loadHistory();
+    } catch {
       Alert.alert('Claim failed', 'Please try again in a moment.');
     } finally {
       setClaiming(null);
@@ -402,28 +476,52 @@ export default function RewardsScreen() {
         <View style={{ marginTop: spacing.xxl }}>
           <SectionHeader title="Achievements" />
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {ACHIEVEMENTS.map((a) => (
-              <View key={a.id} style={[styles.achievementRow, a.unlocked && styles.achievementUnlocked]}>
-                <View style={[styles.achievementIcon, a.unlocked && { backgroundColor: 'rgba(245,197,66,0.14)' }]}>
-                  <Ionicons name={a.icon as any} size={20} color={a.unlocked ? colors.gold : colors.textMuted} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                    <Text variant="bodyBold">{a.title}</Text>
-                    {a.unlocked ? <Ionicons name="checkmark-circle" size={14} color={colors.success} /> : null}
+            {achievements.length === 0 ? (
+              <Text variant="small" muted style={{ paddingVertical: spacing.md }}>
+                No achievements loaded. Pull-to-refresh or check your connection.
+              </Text>
+            ) : (
+              achievements.map((a) => {
+                const prog = achievementProgress[a.id];
+                const progress = Math.min(prog?.progress ?? 0, a.total);
+                const unlocked = Boolean(prog?.alreadyClaimed);
+                const claimable = Boolean(prog?.claimable);
+                const isClaimingThis = claiming === a.id;
+                return (
+                  <View key={a.id} style={[styles.achievementRow, unlocked && styles.achievementUnlocked]}>
+                    <View style={[styles.achievementIcon, unlocked && { backgroundColor: 'rgba(245,197,66,0.14)' }]}>
+                      <Ionicons name={(a.icon || 'trophy-outline') as any} size={20} color={unlocked ? colors.gold : colors.textMuted} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                        <Text variant="bodyBold">{a.title}</Text>
+                        {unlocked ? <Ionicons name="checkmark-circle" size={14} color={colors.success} /> : null}
+                      </View>
+                      <Text variant="small" muted>{a.description}</Text>
+                      <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                        <ProgressBar progress={progress / Math.max(a.total, 1)} height={4} style={{ flex: 1 }} />
+                        <Text variant="small" muted>{progress}/{a.total}</Text>
+                      </View>
+                    </View>
+                    {claimable ? (
+                      <Button
+                        title={isClaimingThis ? '…' : `Claim +${a.reward}`}
+                        icon="gift-outline"
+                        size="sm"
+                        variant="primary"
+                        disabled={isClaimingThis}
+                        onPress={() => handleClaimAchievement(a)}
+                      />
+                    ) : (
+                      <View style={styles.rewardChip}>
+                        <Ionicons name="logo-usd" size={12} color={colors.coin} />
+                        <Text variant="small" style={{ color: colors.coin, fontWeight: '700' }}>{a.reward}</Text>
+                      </View>
+                    )}
                   </View>
-                  <Text variant="small" muted>{a.description}</Text>
-                  <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                    <ProgressBar progress={a.progress / a.total} height={4} style={{ flex: 1 }} />
-                    <Text variant="small" muted>{a.progress}/{a.total}</Text>
-                  </View>
-                </View>
-                <View style={styles.rewardChip}>
-                  <Ionicons name="logo-usd" size={12} color={colors.coin} />
-                  <Text variant="small" style={{ color: colors.coin, fontWeight: '700' }}>{a.reward}</Text>
-                </View>
-              </View>
-            ))}
+                );
+              })
+            )}
           </View>
         </View>
 
@@ -431,24 +529,43 @@ export default function RewardsScreen() {
         <View style={{ marginTop: spacing.xxl }}>
           <SectionHeader title="Recent activity" actionLabel="View all" onActionPress={() => router.push('/purchase-history')} />
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {REWARD_HISTORY.map((h) => (
-              <View key={h.id} style={styles.historyRow}>
-                <View style={styles.historyIcon}>
-                  <Ionicons name="gift-outline" size={16} color={colors.textMuted} />
+            {history.length === 0 ? (
+              <Text variant="small" muted style={{ paddingVertical: spacing.md }}>
+                No coin activity yet — earn your first coins above.
+              </Text>
+            ) : (
+              history.map((h) => (
+                <View key={h.id} style={styles.historyRow}>
+                  <View style={styles.historyIcon}>
+                    <Ionicons name={historyIconFor(h.source)} size={16} color={colors.textMuted} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyBold">{h.label}</Text>
+                    <Text variant="small" muted>{new Date(h.timestamp).toLocaleDateString()}</Text>
+                  </View>
+                  <Text variant="bodyBold" style={{ color: colors.success }}>+{h.amount}</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyBold">{h.label}</Text>
-                  <Text variant="small" muted>{new Date(h.timestamp).toLocaleDateString()}</Text>
-                </View>
-                <Text variant="bodyBold" style={{ color: colors.success }}>+{h.amount}</Text>
-              </View>
-            ))}
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+// Icon per credit source. Falls back to gift for unknown kinds.
+const historyIconFor = (source: RewardHistoryEntry['source']): any => {
+  switch (source) {
+    case 'daily': return 'calendar-outline';
+    case 'ads': return 'play-circle-outline';
+    case 'referral': return 'people-outline';
+    case 'achievement': return 'trophy-outline';
+    case 'promo': return 'pricetag-outline';
+    case 'purchase': return 'card-outline';
+    default: return 'gift-outline';
+  }
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },

@@ -143,6 +143,7 @@ export const claimDailyCheckIn = async (): Promise<DailyCheckInClaimResult> => {
  */
 export const claimRewardTask = async (args: {
   taskId: string;
+  collection?: 'reward-tasks' | 'achievements';
 }): Promise<{ claimed: boolean; coinsAwarded: number }> => {
   if (shouldUseMock()) return { claimed: true, coinsAwarded: 0 };
   const { data, error } = await supabase().functions.invoke<{
@@ -151,29 +152,111 @@ export const claimRewardTask = async (args: {
     error?: string;
     detail?: string;
   }>('claim-reward', {
-    body: { taskId: args.taskId },
+    body: { taskId: args.taskId, collection: args.collection ?? 'reward-tasks' },
   });
   if (error) throw error;
   if (!data?.ok) throw new Error(data?.error ?? 'claim_failed');
   return { claimed: true, coinsAwarded: data.coinsAwarded ?? 0 };
 };
 
+// --- Achievements catalog -------------------------------------------------
+
+export const listAchievements = async (): Promise<Array<{
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  iconKind: 'ionicon';
+  reward: number;
+  total: number;
+  kind: string;
+}>> => {
+  if (shouldUseMock()) {
+    // Mock fallback — the UI will still render but all are 0 progress.
+    const { ACHIEVEMENTS } = await import('@/data/mock/user');
+    return ACHIEVEMENTS.map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      icon: a.icon,
+      iconKind: 'ionicon',
+      reward: a.reward,
+      total: a.total,
+      kind: 'unknown',
+    }));
+  }
+  const res = await payload.find<any>('achievements', {
+    where: { active: { equals: true } },
+    sort: 'sortOrder',
+    limit: 25,
+  });
+  return res.docs.map((a: any) => ({
+    id: a.id,
+    title: a.title,
+    description: a.description ?? '',
+    icon: a.ioniconName,
+    iconKind: 'ionicon' as const,
+    reward: a.rewardCoins,
+    total: a.target,
+    kind: a.kind,
+  }));
+};
+
 // --- History --------------------------------------------------------------
 
 export const listRewardHistory = async (userId: string, limit = 25): Promise<RewardHistoryEntry[]> => {
   if (shouldUseMock()) return [...REWARD_HISTORY];
+  // Source of truth is coin_transactions — covers daily check-ins, ad
+  // rewards, achievements, signup bonus, promos, admin grants, purchases.
+  // Only positive deltas (credits) show up in "Recent activity".
   const { data, error } = await supabase()
-    .from('reward_claims')
-    .select('id, task_kind, coins_awarded, claimed_at')
+    .from('coin_transactions')
+    .select('id, delta, reason, reference_id, created_at')
     .eq('user_id', userId)
-    .order('claimed_at', { ascending: false })
+    .gt('delta', 0)
+    .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data ?? []).map((r): RewardHistoryEntry => ({
+  return (data ?? []).map((r: any): RewardHistoryEntry => ({
     id: r.id as string,
-    label: String(r.task_kind).replace(/_/g, ' '),
-    amount: r.coins_awarded as number,
-    timestamp: r.claimed_at as string,
-    source: 'task',
+    label: labelFor(r.reason, r.reference_id),
+    amount: r.delta as number,
+    timestamp: r.created_at as string,
+    source: sourceFor(r.reason, r.reference_id),
   }));
+};
+
+const labelFor = (reason: string, ref: string | null): string => {
+  switch (reason) {
+    case 'reward_task':
+      if (ref === 'rewarded_ad') return 'Rewarded ad';
+      if (ref === 'daily_check_in') return 'Daily check-in';
+      return 'Reward task';
+    case 'promo':
+      if (ref === 'signup_bonus') return 'Welcome bonus';
+      return 'Promo';
+    case 'referral_bonus':
+      return 'Referral bonus';
+    case 'daily_checkin':
+      return 'Daily check-in';
+    case 'purchase':
+      return 'Coin purchase';
+    case 'gift':
+      return 'Gift';
+    case 'admin_adjustment':
+      return 'Admin adjustment';
+    case 'refund':
+      return 'Refund';
+    default:
+      return reason.replace(/_/g, ' ');
+  }
+};
+
+const sourceFor = (reason: string, ref: string | null): RewardHistoryEntry['source'] => {
+  if (reason === 'reward_task' && ref === 'rewarded_ad') return 'ads';
+  if (reason === 'reward_task' && ref === 'daily_check_in') return 'daily';
+  if (reason === 'referral_bonus') return 'referral';
+  if (reason === 'promo') return 'promo';
+  if (reason === 'purchase') return 'purchase';
+  return 'task';
 };

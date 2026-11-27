@@ -174,7 +174,7 @@ export type RewardHistoryEntry = {
   label: string;
   amount: number;
   timestamp: string;
-  source: 'daily' | 'ads' | 'task' | 'referral' | 'achievement' | 'promo';
+  source: 'daily' | 'ads' | 'task' | 'referral' | 'achievement' | 'promo' | 'purchase';
 };
 
 export type User = {

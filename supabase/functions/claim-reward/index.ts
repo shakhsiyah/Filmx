@@ -19,7 +19,15 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL')!;
 
-type Body = { taskId: string };
+// Collection the task lives in. Defaults to reward-tasks for backwards
+// compatibility with existing callers.
+type TaskCollection = 'reward-tasks' | 'achievements';
+type Body = { taskId: string; collection?: TaskCollection };
+
+const ALLOWED_COLLECTIONS: ReadonlySet<TaskCollection> = new Set([
+  'reward-tasks',
+  'achievements',
+]);
 
 serve(async (req) => {
   const cors = corsHeaders(req);
@@ -38,9 +46,18 @@ serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'invalid_body' }, 400, cors); }
   if (!body?.taskId) return json({ error: 'taskId required' }, 400, cors);
 
-  // 2. Fetch task from Payload.
+  // Validate collection against allowlist so we can't be tricked into
+  // fetching an arbitrary Payload collection and treating its rewardCoins
+  // field as claimable.
+  const collection: TaskCollection = body.collection ?? 'reward-tasks';
+  if (!ALLOWED_COLLECTIONS.has(collection)) {
+    return json({ error: 'invalid_collection' }, 400, cors);
+  }
+
+  // 2. Fetch task from Payload. Achievements are one-shot (cooldown=none)
+  // so the client never has to specify a cooldown.
   const taskRes = await fetch(
-    `${PAYLOAD_API_URL}/api/reward-tasks/${encodeURIComponent(body.taskId)}?depth=0`,
+    `${PAYLOAD_API_URL}/api/${collection}/${encodeURIComponent(body.taskId)}?depth=0`,
   );
   if (!taskRes.ok) return json({ error: 'task_not_found' }, 404, cors);
   const task = await taskRes.json();
@@ -53,9 +70,11 @@ serve(async (req) => {
   if (rewardCoins === 0) return json({ error: 'no_reward_configured' }, 400, cors);
 
   // 3. Server-computed period key so the client can't claim multiple times.
+  // Achievements have no cooldown field (always one-shot); treat missing as 'none'.
+  const cooldown = task.cooldown ?? 'none';
   const periodKey =
-    task.cooldown === 'daily' ? todayUtc() :
-    task.cooldown === 'weekly' ? isoWeek() :
+    cooldown === 'daily' ? todayUtc() :
+    cooldown === 'weekly' ? isoWeek() :
     null; // 'none' = one-shot forever; the UNIQUE (user, task, period_key) handles that
 
   // 4. Call the server-only RPC.

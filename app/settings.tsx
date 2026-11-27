@@ -84,7 +84,7 @@ export default function SettingsScreen() {
         <Section title="ACCOUNT">
           <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row icon="mail-outline" label="Email" hint={email} />
-          <Row icon="lock-closed-outline" label="Change password" />
+          <Row icon="lock-closed-outline" label="Change password" onPress={() => router.push('/change-password')} />
         </Section>
 
         <Section title="PLAYBACK">

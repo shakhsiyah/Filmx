@@ -115,6 +115,60 @@ export const confirmPasswordReset = async (
   }
 };
 
+/**
+ * Change the signed-in user's password. Re-authenticates with the current
+ * password first — industry standard "prove you know the current secret
+ * before changing it". Throws with code='wrong_password' if the current
+ * password doesn't verify, or code='password_too_short' / 'same_password'
+ * for validation failures.
+ *
+ * Only the two Supabase calls are provider-specific. When migrating,
+ * swap them for the new provider's verify + update methods.
+ */
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> => {
+  if (shouldUseMock()) { await new Promise((r) => setTimeout(r, 300)); return; }
+
+  if (newPassword.length < 8) {
+    const err: any = new Error('password_too_short');
+    err.code = 'password_too_short';
+    err.minLength = 8;
+    throw err;
+  }
+  if (currentPassword === newPassword) {
+    const err: any = new Error('same_password');
+    err.code = 'same_password';
+    throw err;
+  }
+
+  const client = supabase();
+  const { data: sessionData } = await client.auth.getSession();
+  const email = sessionData?.session?.user?.email;
+  if (!email) {
+    const err: any = new Error('not_authenticated');
+    err.code = 'not_authenticated';
+    throw err;
+  }
+
+  // 1. Re-authenticate. ★ Supabase-specific ★
+  const reauth = await client.auth.signInWithPassword({ email, password: currentPassword });
+  if (reauth.error) {
+    const err: any = new Error('wrong_password');
+    err.code = 'wrong_password';
+    throw err;
+  }
+
+  // 2. Update to the new password. ★ Supabase-specific ★
+  const update = await client.auth.updateUser({ password: newPassword });
+  if (update.error) {
+    const err: any = new Error(update.error.message);
+    err.code = 'update_failed';
+    throw err;
+  }
+};
+
 // Subscribe to auth state changes (session refresh, sign out from another device).
 export const onAuthStateChange = (callback: (session: AuthSession | null) => void): (() => void) => {
   const client = getSupabase();

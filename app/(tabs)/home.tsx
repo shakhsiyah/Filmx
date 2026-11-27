@@ -114,8 +114,13 @@ export default function HomeScreen() {
       setViewCounts(m);
     }).catch(() => {});
 
+    // Mount-unique channel name so a hot-refresh (or a re-run of this effect)
+    // doesn't collide with the previous channel instance that Supabase caches
+    // by name — adding `.on()` after that cached instance was subscribed
+    // throws "cannot add postgres_changes callbacks ... after subscribe()".
+    const channelName = `home-drama-views-${Date.now()}`;
     const channel = supabase()
-      .channel('home-drama-views')
+      .channel(channelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'episode_view_counts' },
@@ -130,7 +135,12 @@ export default function HomeScreen() {
       )
       .subscribe();
 
-    return () => { supabase().removeChannel(channel); };
+    return () => {
+      // Unsubscribe first, then remove — otherwise Supabase can keep the
+      // callback registered even after the channel object is dropped.
+      channel.unsubscribe();
+      supabase().removeChannel(channel);
+    };
   }, [dramas.length]);
 
   // Derive continue watching reactively from the store — no Supabase round-trip needed.
