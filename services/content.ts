@@ -48,7 +48,9 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   posterUrl: asMediaUrl(d.poster, 'poster') ?? '',
   portraitUrl: asMediaUrl(d.poster, 'card') ?? asMediaUrl(d.poster, 'poster') ?? '',
   backdropUrl: asMediaUrl(d.cover, 'hero') ?? asMediaUrl(d.cover) ?? '',
-  trailerUrl: asMediaUrl(d.trailer),
+  // Prefer the direct-to-R2 trailerUrl (set by R2TrailerUploader admin UI).
+  // Fall back to the legacy `trailer` media relation for older rows.
+  trailerUrl: (d.trailerUrl?.trim() || asMediaUrl(d.trailer)) || undefined,
   cast: (d.cast ?? [])
     .map((c) => {
       if (typeof c.member === 'string') return null;

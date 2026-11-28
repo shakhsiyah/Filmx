@@ -68,6 +68,9 @@ export type PayloadDrama = {
   cover: PayloadMedia | string;
   logo?: PayloadMedia | string;
   trailer?: PayloadMedia | string;
+  // Direct-to-R2 trailer URL set by the R2TrailerUploader admin field.
+  // Prefer this over the legacy `trailer` media relation.
+  trailerUrl?: string;
   genres: (PayloadGenre | string)[];
   languageOriginal: PayloadLanguage | string;
   availableLanguages?: (PayloadLanguage | string)[];
