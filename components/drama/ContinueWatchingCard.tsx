@@ -16,9 +16,13 @@ type Props = {
   width?: number;
 };
 
-export function ContinueWatchingCard({ drama, episode, progress, width = 220 }: Props) {
+export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: Props) {
   const { colors } = useTheme();
-  const h = Math.round(width / (16 / 9));
+  // 9:16 portrait (matches drama poster aspect and the player itself).
+  // Previously 16:9 landscape via backdropUrl — switched because the home
+  // rail needs to show more cards per screen and match the vertical
+  // orientation of the trailer feed + player.
+  const h = Math.round(width * (16 / 9));
   const styles = useMemo(() => StyleSheet.create({
     imageWrap: {
       borderRadius: radius.md,
@@ -26,15 +30,18 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 220 }: 
       backgroundColor: colors.surface,
     },
     playBadge: {
+      // Slightly smaller + more translucent play badge — the taller card
+      // has more vertical breathing room so the badge doesn't need to
+      // dominate.
       position: 'absolute',
       left: '50%',
       top: '50%',
-      marginLeft: -22,
-      marginTop: -22,
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: 'rgba(255,255,255,0.95)',
+      marginLeft: -18,
+      marginTop: -18,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: 'rgba(255,255,255,0.92)',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -65,10 +72,20 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 220 }: 
       style={({ pressed }) => [{ width }, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.imageWrap, { width, height: h }]}>
-        <Image source={{ uri: drama.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={StyleSheet.absoluteFill} />
+        {/* Prefer portraitUrl (the drama's poster); fall back to backdropUrl
+            when the CMS hasn't supplied a portrait variant. */}
+        <Image
+          source={{ uri: drama.portraitUrl || drama.backdropUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+        <LinearGradient
+          colors={['transparent', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.9)']}
+          locations={[0.4, 0.75, 1]}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.playBadge}>
-          <Ionicons name="play" size={18} color="#000" />
+          <Ionicons name="play" size={16} color="#000" />
         </View>
         <View style={styles.infoRow}>
           <Text variant="small" style={{ color: colors.onMedia, fontWeight: '700' }}>
