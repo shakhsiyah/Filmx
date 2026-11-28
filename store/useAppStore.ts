@@ -13,6 +13,7 @@ import * as viewing from '@/services/viewing';
 import * as monetisation from '@/services/monetisation';
 import * as auth from '@/services/auth';
 import * as userService from '@/services/user';
+import * as rewards from '@/services/rewards';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -124,7 +125,10 @@ export const useAppStore = create<AppState>()(
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
     try {
-      const [favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes, wallet, continueRows, profile] = await Promise.all([
+      const [
+        favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes,
+        wallet, continueRows, profile, stats, checkIn,
+      ] = await Promise.all([
         viewing.listFavorites(userId),
         viewing.listWatchlist(userId),
         viewing.listLikedEpisodes(userId),
@@ -133,6 +137,8 @@ export const useAppStore = create<AppState>()(
         monetisation.getWallet(userId),
         viewing.listContinueWatching(userId, 50),
         userService.getProfile(userId),
+        userService.getViewingStats(userId),
+        rewards.getDailyCheckInStatus().catch(() => null),
       ]);
       const savedEpisodes = savedRows.map((r) => r.episode_id);
       const progressMap: Record<string, WatchProgressEntry> = {};
@@ -163,6 +169,11 @@ export const useAppStore = create<AppState>()(
           memberSince: profile?.created_at || s.user.memberSince,
           vipStatus: profile?.is_vip ? 'active' : (profile ? 'none' : s.user.vipStatus),
           vipExpiry: profile?.vip_expires_at ?? s.user.vipExpiry,
+          // Profile tab Dramas/Episodes/Day-streak cards. Previously frozen
+          // at MOCK_USER values (42/318/6) for every real user.
+          totalDramasWatched: stats.dramasCompleted,
+          totalEpisodesWatched: stats.episodesWatched,
+          streakDays: checkIn?.streak ?? 0,
         },
         watchProgressMap: { ...s.watchProgressMap, ...progressMap },
       }));

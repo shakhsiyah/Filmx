@@ -38,6 +38,10 @@ const styles = StyleSheet.create({
   },
   active: {
     backgroundColor: colors.text,
+    // Match inactive's border so both variants have identical dimensions
+    // (otherwise active chips are 2px shorter/narrower than inactive).
+    borderWidth: 1,
+    borderColor: colors.text,
   },
   inactive: {
     backgroundColor: 'rgba(255,255,255,0.08)',

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -33,6 +33,63 @@ export default function NotificationsScreen() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Tap handler: flip the row to read locally + in DB, then route based on
+  // action_type. Mirrors the deep-link switch in _layout.tsx so tapping
+  // the row goes to the same place as tapping an OS push.
+  const handleTap = async (n: Notification) => {
+    // Optimistic read-flip
+    if (!n.read) {
+      setItems((prev) => prev?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? null);
+      notificationsService.markNotificationRead(n.id).catch(() => {});
+    }
+
+    const action = n.actionType ?? '';
+    const target = n.actionTarget ?? '';
+    switch (action) {
+      case 'drama':
+        if (target) router.push({ pathname: '/drama/[id]', params: { id: target } });
+        return;
+      case 'episode':
+      case 'continue_watching': {
+        if (!target) return;
+        const [dramaId, episodeId] = target.split('/');
+        router.push({
+          pathname: '/player',
+          params: episodeId ? { dramaId, episodeId } : { dramaId },
+        });
+        return;
+      }
+      case 'rewards':
+      case 'daily_checkin':
+        router.push('/(tabs)/rewards');
+        return;
+      case 'coin_store':
+      case 'coins':
+        router.push('/coin-store');
+        return;
+      case 'vip':
+        router.push('/vip');
+        return;
+      case 'settings':
+        router.push('/settings');
+        return;
+      case 'profile':
+        router.push('/(tabs)/profile');
+        return;
+      case 'url':
+        if (target) {
+          if (target.startsWith('/')) router.push(target as any);
+          else Linking.openURL(target).catch(() => {});
+        }
+        return;
+      case 'none':
+      case '':
+      default:
+        // No action configured — mark-as-read is still a valid outcome.
+        return;
+    }
+  };
 
   const markAllRead = async () => {
     const session = await getSession();
@@ -83,7 +140,7 @@ export default function NotificationsScreen() {
           </View>
         ) : (
           filtered.map((n) => (
-            <Pressable key={n.id} style={[styles.row, !n.read && styles.unread]}>
+            <Pressable key={n.id} onPress={() => handleTap(n)} style={[styles.row, !n.read && styles.unread]}>
               {n.posterUrl ? (
                 <Image source={{ uri: n.posterUrl }} style={styles.thumb} />
               ) : (
@@ -126,6 +183,11 @@ const styles = StyleSheet.create({
   filters: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
+    // Each chip needs breathing room so the active one doesn't abut the
+    // next. Previously relied on Chip's internal margin only — on a 390pt
+    // screen with 5 filters that overflowed the viewport and clipped the
+    // edge chips to a half-visible state.
+    gap: spacing.sm,
   },
   row: {
     flexDirection: 'row', gap: spacing.md,

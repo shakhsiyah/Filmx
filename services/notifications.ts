@@ -11,6 +11,8 @@ type Row = {
   image_url: string | null;
   read_at: string | null;
   created_at: string;
+  action_type: string | null;
+  action_target: string | null;
 };
 
 const rowToNotification = (r: Row): Notification => ({
@@ -21,13 +23,15 @@ const rowToNotification = (r: Row): Notification => ({
   read: !!r.read_at,
   type: (r.kind as Notification['type']) ?? 'system',
   posterUrl: r.image_url ?? undefined,
+  actionType: r.action_type ?? undefined,
+  actionTarget: r.action_target ?? undefined,
 });
 
 export const listNotifications = async (userId: string, limit = 50): Promise<Notification[]> => {
   if (shouldUseMock()) return [...NOTIFICATIONS];
   const { data, error } = await supabase()
     .from('notifications')
-    .select('id, kind, title, body, image_url, read_at, created_at')
+    .select('id, kind, title, body, image_url, read_at, created_at, action_type, action_target')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(limit);

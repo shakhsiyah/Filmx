@@ -50,6 +50,32 @@ export const updateProfile = async (
   if (error) throw error;
 };
 
+// Viewing stats driven by the public.app_user_metrics view (same source
+// Payload admin reads). Returns zeros when not authed or on any failure so
+// the Profile tab never shows a blank number.
+export type ViewingStats = {
+  dramasCompleted: number;
+  episodesWatched: number;
+  watchMinutes: number;
+};
+
+export const getViewingStats = async (userId: string): Promise<ViewingStats> => {
+  if (shouldUseMock()) {
+    return { dramasCompleted: 42, episodesWatched: 318, watchMinutes: 0 };
+  }
+  const { data, error } = await supabase()
+    .from('app_user_metrics')
+    .select('dramas_completed, episodes_watched, watch_minutes')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return { dramasCompleted: 0, episodesWatched: 0, watchMinutes: 0 };
+  return {
+    dramasCompleted: Number((data as any).dramas_completed ?? 0),
+    episodesWatched: Number((data as any).episodes_watched ?? 0),
+    watchMinutes: Number((data as any).watch_minutes ?? 0),
+  };
+};
+
 /**
  * Uploads a local image to the public `avatars` bucket under
  * `{userId}/avatar-{timestamp}.{ext}` and returns its public URL. Storage

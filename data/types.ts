@@ -199,6 +199,11 @@ export type Notification = {
   read: boolean;
   type: 'new_episode' | 'promo' | 'reward' | 'system' | 'social';
   posterUrl?: string;
+  // Deep-link routing when the user taps the row. Mirrors notifications
+  // table's action_type + action_target. Keep in sync with the switch in
+  // app/notifications.tsx → handleTap and app/_layout.tsx → onNotificationTapped.
+  actionType?: string;
+  actionTarget?: string;
 };
 
 export type SearchSuggestion = {

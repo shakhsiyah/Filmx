@@ -134,7 +134,7 @@ serve(async (req) => {
     dispatchNotificationEvent('wallet.coins_credited', {
       userId: user.id,
       coins: settings.coinsPerAd,
-      reason: 'rewarded_ad',
+      reason: 'Rewarded ad',
     }).catch(() => {});
 
     return json({ granted: true, coins: settings.coinsPerAd });

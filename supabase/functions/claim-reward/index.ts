@@ -91,16 +91,43 @@ serve(async (req) => {
 
   // Fire wallet.coins_credited so the Coins credited template fans out.
   // Fire-and-forget — reward success must not block on push delivery.
-  // Keys match the {{coins}} + {{reason}} placeholders on the coins_credited template.
+  // `reason` is shown to the user via the template's {{reason}} placeholder,
+  // so it must be a human-friendly label (not a code like "dramas_completed").
   dispatchNotificationEvent('wallet.coins_credited', {
     userId: user.id,
     coins: rewardCoins,
-    reason: `reward:${task.kind}`,
+    reason: friendlyReasonForTaskKind(task.kind, collection),
     taskId: task.id,
   }).catch(() => {});
 
   return json({ ok: true, claim: data, coinsAwarded: rewardCoins, periodKey }, 200, cors);
 });
+
+// Human-friendly label for the {{reason}} placeholder in the coins_credited
+// notification template. Kept in sync with the kind options on the
+// RewardTasks + Achievements Payload collections — add a case when adding
+// a new kind.
+function friendlyReasonForTaskKind(kind: string, collection: TaskCollection): string {
+  if (collection === 'achievements') {
+    switch (kind) {
+      case 'episodes_at_night': return 'Night Owl achievement';
+      case 'dramas_completed':  return 'Marathoner achievement';
+      case 'vip_signed_up':     return 'VIP Trial achievement';
+      case 'genres_watched':    return 'Genre Explorer achievement';
+      default:                  return 'Achievement unlocked';
+    }
+  }
+  switch (kind) {
+    case 'daily_checkin':    return 'Daily check-in';
+    case 'watch_minutes':    return 'Watch-time reward';
+    case 'watch_episodes':   return 'Episode-count reward';
+    case 'referral':         return 'Referral bonus';
+    case 'profile_complete': return 'Profile completion';
+    case 'app_rating':       return 'App rating reward';
+    case 'share':            return 'Share reward';
+    default:                 return 'Reward earned';
+  }
+}
 
 const INTERNAL_SECRET = Deno.env.get('SEND_NOTIFICATION_SECRET');
 async function dispatchNotificationEvent(event: string, payload: Record<string, unknown>) {
