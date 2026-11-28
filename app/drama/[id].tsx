@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
@@ -23,9 +23,71 @@ import { useAppStore } from '@/store/useAppStore';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function DramaDetailsScreen() {
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [episodeTab, setEpisodeTab] = useState<'episodes' | 'cast' | 'more'>('episodes');
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    center: { alignItems: 'center', justifyContent: 'center' },
+    hero: { width: '100%', position: 'relative' },
+    topBar: {
+      paddingHorizontal: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: spacing.sm,
+    },
+    iconBtn: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    heroBottom: {
+      position: 'absolute',
+      left: 0, right: 0, bottom: spacing.lg,
+      paddingHorizontal: spacing.lg,
+    },
+    title: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
+    metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
+    dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.textDim, marginHorizontal: 8 },
+    actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
+    actionBtn: {
+      width: 64,
+      paddingVertical: spacing.sm,
+      alignItems: 'center',
+      borderRadius: radius.md,
+      backgroundColor: 'rgba(255,255,255,0.1)',
+    },
+    block: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+    genreRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md },
+    genreTag: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.sm,
+    },
+    tabsRow: { flexDirection: 'row', paddingHorizontal: spacing.lg, marginBottom: spacing.lg, gap: spacing.xs },
+    castRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.divider,
+    },
+    castAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface },
+    detailRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.divider,
+    },
+  }), [colors]);
 
   const [drama, setDrama] = useState<Drama | null>(null);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
@@ -143,11 +205,11 @@ export default function DramaDetailsScreen() {
           />
           <SafeAreaView edges={['top']} style={styles.topBar}>
             <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
-              <Ionicons name="chevron-back" size={22} color={colors.text} />
+              <Ionicons name="chevron-back" size={22} color={colors.onMedia} />
             </Pressable>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
-                <Ionicons name="share-social-outline" size={20} color={colors.text} />
+                <Ionicons name="share-social-outline" size={20} color={colors.onMedia} />
               </Pressable>
             </View>
           </SafeAreaView>
@@ -159,17 +221,17 @@ export default function DramaDetailsScreen() {
               {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
               {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
             </View>
-            <Text variant="display" style={styles.title}>{drama.title}</Text>
-            {drama.tagline ? <Text variant="body" muted style={{ marginTop: 4 }}>{drama.tagline}</Text> : null}
+            <Text variant="display" style={[styles.title, { color: colors.onMedia }]}>{drama.title}</Text>
+            {drama.tagline ? <Text variant="body" style={{ marginTop: 4, color: colors.onMediaMuted }}>{drama.tagline}</Text> : null}
             <View style={styles.metaRow}>
               <Ionicons name="star" size={12} color={colors.gold} />
-              <Text variant="small" style={{ fontWeight: '700', marginLeft: 4 }}>{drama.rating.toFixed(1)}</Text>
+              <Text variant="small" style={{ fontWeight: '700', marginLeft: 4, color: colors.onMedia }}>{drama.rating.toFixed(1)}</Text>
               <View style={styles.dot} />
-              <Text variant="small" muted>{new Date(drama.releasedAt).getFullYear()}</Text>
+              <Text variant="small" style={{ color: colors.onMediaMuted }}>{new Date(drama.releasedAt).getFullYear()}</Text>
               <View style={styles.dot} />
-              <Text variant="small" muted>{episodes.length || drama.episodeCount} eps</Text>
+              <Text variant="small" style={{ color: colors.onMediaMuted }}>{episodes.length || drama.episodeCount} eps</Text>
               <View style={styles.dot} />
-              <Text variant="small" muted>{drama.language}</Text>
+              <Text variant="small" style={{ color: colors.onMediaMuted }}>{drama.language}</Text>
             </View>
 
             <View style={styles.actionsRow}>
@@ -181,16 +243,16 @@ export default function DramaDetailsScreen() {
                 style={{ flex: 1 }}
               />
               <Pressable onPress={() => toggleFavorite(drama.id)} style={styles.actionBtn}>
-                <Ionicons name={inFavorites ? 'heart' : 'heart-outline'} size={20} color={inFavorites ? colors.brand : colors.text} />
-                <Text variant="small" style={{ marginTop: 2, color: inFavorites ? colors.brand : colors.text }}>Favorite</Text>
+                <Ionicons name={inFavorites ? 'heart' : 'heart-outline'} size={20} color={inFavorites ? colors.brand : colors.onMedia} />
+                <Text variant="small" style={{ marginTop: 2, color: inFavorites ? colors.brand : colors.onMedia }}>Favorite</Text>
               </Pressable>
               <Pressable onPress={() => toggleWatchlist(drama.id)} style={styles.actionBtn}>
-                <Ionicons name={inWatchlist ? 'checkmark-circle' : 'add'} size={20} color={colors.text} />
-                <Text variant="small" style={{ marginTop: 2 }}>{inWatchlist ? 'In List' : 'My List'}</Text>
+                <Ionicons name={inWatchlist ? 'checkmark-circle' : 'add'} size={20} color={colors.onMedia} />
+                <Text variant="small" style={{ marginTop: 2, color: colors.onMedia }}>{inWatchlist ? 'In List' : 'My List'}</Text>
               </Pressable>
               <Pressable onPress={share} style={styles.actionBtn}>
-                <Ionicons name="share-social-outline" size={20} color={colors.text} />
-                <Text variant="small" style={{ marginTop: 2 }}>Share</Text>
+                <Ionicons name="share-social-outline" size={20} color={colors.onMedia} />
+                <Text variant="small" style={{ marginTop: 2, color: colors.onMedia }}>Share</Text>
               </Pressable>
             </View>
           </View>
@@ -252,12 +314,12 @@ export default function DramaDetailsScreen() {
 
         {episodeTab === 'more' ? (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-            <DetailRow label="Release date" value={new Date(drama.releasedAt).toLocaleDateString()} />
-            <DetailRow label="Country" value={drama.countryOfOrigin ?? 'Unknown'} />
-            <DetailRow label="Language" value={drama.language} />
-            <DetailRow label="Total episodes" value={String(episodes.length || drama.episodeCount)} />
-            <DetailRow label="Rating" value={`${drama.rating.toFixed(1)} / 10`} />
-            <DetailRow label="Status" value={drama.isCompleted ? 'Completed' : 'Ongoing'} />
+            <DetailRow styles={styles} label="Release date" value={new Date(drama.releasedAt).toLocaleDateString()} />
+            <DetailRow styles={styles} label="Country" value={drama.countryOfOrigin ?? 'Unknown'} />
+            <DetailRow styles={styles} label="Language" value={drama.language} />
+            <DetailRow styles={styles} label="Total episodes" value={String(episodes.length || drama.episodeCount)} />
+            <DetailRow styles={styles} label="Rating" value={`${drama.rating.toFixed(1)} / 10`} />
+            <DetailRow styles={styles} label="Status" value={drama.isCompleted ? 'Completed' : 'Ongoing'} />
           </View>
         ) : null}
 
@@ -278,7 +340,7 @@ export default function DramaDetailsScreen() {
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, styles }: { label: string; value: string; styles: any }) {
   return (
     <View style={styles.detailRow}>
       <Text variant="caption" muted>{label}</Text>
@@ -286,65 +348,3 @@ function DetailRow({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  hero: { width: '100%', position: 'relative' },
-  topBar: {
-    paddingHorizontal: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.sm,
-  },
-  iconBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroBottom: {
-    position: 'absolute',
-    left: 0, right: 0, bottom: spacing.lg,
-    paddingHorizontal: spacing.lg,
-  },
-  title: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
-  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.textDim, marginHorizontal: 8 },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
-  actionBtn: {
-    width: 64,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  block: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  genreRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md },
-  genreTag: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-  },
-  tabsRow: { flexDirection: 'row', paddingHorizontal: spacing.lg, marginBottom: spacing.lg, gap: spacing.xs },
-  castRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  castAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-});

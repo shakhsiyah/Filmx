@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -7,7 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import type { CoinPackage, CoinTransaction } from '@/data/types';
 import * as monetisation from '@/services/monetisation';
@@ -15,9 +16,73 @@ import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function CoinStoreScreen() {
+  const { colors } = useTheme();
   const coins = useAppStore((s) => s.user.coins);
   const addCoins = useAppStore((s) => s.addCoins);
   const hydrateFromServices = useAppStore((s) => s.hydrateFromServices);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    },
+    balanceCard: {
+      marginHorizontal: spacing.lg, marginTop: spacing.md,
+      borderRadius: radius.lg, padding: spacing.lg,
+      borderWidth: 1, borderColor: colors.border,
+    },
+    vipTeaser: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+      marginTop: spacing.lg,
+      backgroundColor: 'rgba(245,197,66,0.08)',
+      borderRadius: radius.md,
+      padding: spacing.md,
+      borderWidth: 1, borderColor: 'rgba(245,197,66,0.3)',
+    },
+    packGrid: {
+      flexDirection: 'row', flexWrap: 'wrap',
+      paddingHorizontal: spacing.lg,
+      gap: spacing.md,
+    },
+    packCard: {
+      width: '47%',
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1, borderColor: colors.border,
+      padding: spacing.md,
+      alignItems: 'center',
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    packCardActive: {
+      borderColor: colors.brand,
+      backgroundColor: 'rgba(229,9,20,0.08)',
+    },
+    ribbon: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0,
+      backgroundColor: colors.gold,
+      paddingVertical: 4, alignItems: 'center',
+    },
+    priceChip: {
+      marginTop: spacing.md,
+      backgroundColor: colors.surfaceAlt,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radius.sm,
+    },
+    txRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      padding: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1, borderColor: colors.border,
+    },
+    txIcon: {
+      width: 36, height: 36, borderRadius: 18,
+      alignItems: 'center', justifyContent: 'center',
+    },
+  }), [colors]);
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -107,18 +172,18 @@ export default function CoinStoreScreen() {
         {/* Balance hero */}
         <LinearGradient colors={['#2a1a06', '#0A0A0C']} style={styles.balanceCard}>
           <View>
-            <Text variant="overline" muted>CURRENT BALANCE</Text>
+            <Text variant="overline" style={{ color: colors.onMediaMuted }}>CURRENT BALANCE</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 }}>
               <Ionicons name="logo-usd" size={28} color={colors.coin} />
               <Text variant="display" style={{ color: colors.coin }}>{coins.toLocaleString()}</Text>
             </View>
-            <Text variant="caption" muted style={{ marginTop: 4 }}>Coins never expire.</Text>
+            <Text variant="caption" style={{ marginTop: 4, color: colors.onMediaMuted }}>Coins never expire.</Text>
           </View>
           <View style={styles.vipTeaser}>
             <Ionicons name="star" size={20} color={colors.gold} />
             <View style={{ flex: 1 }}>
-              <Text variant="caption" style={{ fontWeight: '700' }}>Prefer unlimited?</Text>
-              <Text variant="small" muted>Go VIP and skip the coin spend.</Text>
+              <Text variant="caption" style={{ fontWeight: '700', color: colors.onMedia }}>Prefer unlimited?</Text>
+              <Text variant="small" style={{ color: colors.onMediaMuted }}>Go VIP and skip the coin spend.</Text>
             </View>
             <Button title="Try VIP" variant="gold" size="sm" onPress={() => router.push('/vip')} />
           </View>
@@ -178,7 +243,7 @@ export default function CoinStoreScreen() {
             {transactions.map((t) => (
               <View key={t.id} style={styles.txRow}>
                 <View style={[styles.txIcon, { backgroundColor: iconBg(t.type) }]}>
-                  <Ionicons name={iconFor(t.type)} size={16} color={iconFg(t.type)} />
+                  <Ionicons name={iconFor(t.type)} size={16} color={iconFg(t.type, colors)} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyBold" numberOfLines={1}>{t.label}</Text>
@@ -199,68 +264,5 @@ export default function CoinStoreScreen() {
 const iconFor = (type: string): any => (type === 'purchase' ? 'card' : type === 'reward' ? 'gift' : type === 'refund' ? 'return-up-back' : 'lock-closed');
 const iconBg = (type: string) =>
   type === 'reward' ? 'rgba(245,197,66,0.14)' : type === 'purchase' ? 'rgba(34,197,94,0.14)' : 'rgba(229,9,20,0.14)';
-const iconFg = (type: string) => (type === 'reward' ? colors.gold : type === 'purchase' ? colors.success : colors.brand);
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
-  },
-  balanceCard: {
-    marginHorizontal: spacing.lg, marginTop: spacing.md,
-    borderRadius: radius.lg, padding: spacing.lg,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  vipTeaser: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    marginTop: spacing.lg,
-    backgroundColor: 'rgba(245,197,66,0.08)',
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1, borderColor: 'rgba(245,197,66,0.3)',
-  },
-  packGrid: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  packCard: {
-    width: '47%',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md,
-    alignItems: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  packCardActive: {
-    borderColor: colors.brand,
-    backgroundColor: 'rgba(229,9,20,0.08)',
-  },
-  ribbon: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    backgroundColor: colors.gold,
-    paddingVertical: 4, alignItems: 'center',
-  },
-  priceChip: {
-    marginTop: spacing.md,
-    backgroundColor: colors.surfaceAlt,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-  },
-  txRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  txIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
-});
+const iconFg = (type: string, colors: AppColors) =>
+  type === 'reward' ? colors.gold : type === 'purchase' ? colors.success : colors.brand;

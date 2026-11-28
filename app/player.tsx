@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -25,7 +25,7 @@ import { Chip } from '@/components/ui/Chip';
 import { PlayerOverlay } from '@/components/player/PlayerOverlay';
 import { PaywallModal } from '@/components/player/PaywallModal';
 import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -70,8 +70,58 @@ const safeSeek = (ref: VideoRef | null | undefined, seconds: number) => {
 };
 
 export default function PlayerScreen() {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { dramaId, episodeNumber } = useLocalSearchParams<{ dramaId: string; episodeNumber?: string }>();
+  const styles = useMemo(() => StyleSheet.create({
+    topBar: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+    topBarRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    iconBtn: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    swipeHint: {
+      position: 'absolute',
+      left: 0, right: 0,
+      alignItems: 'center',
+      gap: 2,
+    },
+    modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+    sheet: {
+      position: 'absolute',
+      left: 0, right: 0, bottom: 0,
+      backgroundColor: colors.bgElevated,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      padding: spacing.lg,
+    },
+    sheetHandle: {
+      width: 42, height: 4, borderRadius: 2,
+      backgroundColor: colors.borderStrong,
+      alignSelf: 'center',
+      marginBottom: spacing.md,
+    },
+    chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
+    epGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    epCell: {
+      width: 56, height: 56, borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      borderWidth: 1, borderColor: colors.border,
+      alignItems: 'center', justifyContent: 'center',
+    },
+  }), [colors]);
 
   const [drama, setDrama] = useState<Drama | null>(null);
   const [episodes, setEpisodes] = useState<Episode[] | null>(null);
@@ -1118,52 +1168,3 @@ export default function PlayerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  topBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
-  topBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  iconBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  swipeHint: {
-    position: 'absolute',
-    left: 0, right: 0,
-    alignItems: 'center',
-    gap: 2,
-  },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: {
-    position: 'absolute',
-    left: 0, right: 0, bottom: 0,
-    backgroundColor: colors.bgElevated,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: spacing.lg,
-  },
-  sheetHandle: {
-    width: 42, height: 4, borderRadius: 2,
-    backgroundColor: colors.borderStrong,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
-  epGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  epCell: {
-    width: 56, height: 56, borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-});

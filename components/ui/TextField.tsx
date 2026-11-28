@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, TextInput, TextInputProps, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 
 type Props = TextInputProps & {
@@ -13,9 +13,26 @@ type Props = TextInputProps & {
 };
 
 export function TextField({ label, leftIcon, error, passwordToggle, style, secureTextEntry, ...rest }: Props) {
+  const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const isSecure = passwordToggle ? !visible : !!secureTextEntry;
+  const styles = useMemo(() => StyleSheet.create({
+    field: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      height: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    focused: { borderColor: colors.brand },
+    errored: { borderColor: colors.danger },
+    input: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
+  }), [colors]);
 
   return (
     <View style={{ marginBottom: spacing.md }}>
@@ -49,20 +66,3 @@ export function TextField({ label, leftIcon, error, passwordToggle, style, secur
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    height: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  focused: { borderColor: colors.brand },
-  errored: { borderColor: colors.danger },
-  input: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
-});

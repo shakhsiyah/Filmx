@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import Video, { VideoRef, OnProgressData, OnLoadData } from 'react-native-video';
 import { router } from 'expo-router';
@@ -10,7 +10,8 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
 
@@ -35,6 +36,56 @@ export function PlayerEpisode({
   onRequestUnlock,
   onEnded,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => StyleSheet.create({
+    wrap: { position: 'relative' },
+    topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
+    bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
+    tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    pauseIcon: {
+      width: 88, height: 88, borderRadius: 44,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    centerState: {
+      ...StyleSheet.absoluteFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    lockedState: {
+      ...StyleSheet.absoluteFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+    lockIconWrap: {
+      width: 80, height: 80, borderRadius: 40,
+      backgroundColor: 'rgba(255,255,255,0.08)',
+      borderWidth: 1, borderColor: colors.borderStrong,
+      alignItems: 'center', justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    rail: {
+      position: 'absolute',
+      right: spacing.md,
+      bottom: 220,
+      alignItems: 'center',
+      gap: spacing.lg,
+    },
+    railBtn: { alignItems: 'center', gap: 4 },
+    railIcon: {
+      width: 48, height: 48, borderRadius: 24,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    bottomInfo: {
+      position: 'absolute',
+      left: spacing.lg,
+      right: spacing.huge * 1.4,
+      bottom: 0,
+      paddingBottom: spacing.lg,
+    },
+  }), [colors]);
   const videoRef = useRef<VideoRef>(null);
   const [paused, setPaused] = useState(!isActive);
   const [buffering, setBuffering] = useState(true);
@@ -162,7 +213,7 @@ export function PlayerEpisode({
         <Pressable onPress={togglePlay} style={styles.tapSurface}>
           {paused ? (
             <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.pauseIcon}>
-              <Ionicons name="play" size={48} color={colors.text} />
+              <Ionicons name="play" size={48} color={colors.onMedia} />
             </Animated.View>
           ) : null}
         </Pressable>
@@ -171,12 +222,12 @@ export function PlayerEpisode({
       {/* Loading / error */}
       {buffering && isUnlocked && !error ? (
         <View pointerEvents="none" style={styles.centerState}>
-          <ActivityIndicator size="large" color={colors.text} />
+          <ActivityIndicator size="large" color={colors.onMedia} />
         </View>
       ) : null}
       {error ? (
         <View style={styles.centerState}>
-          <Ionicons name="cloud-offline-outline" size={48} color={colors.textMuted} />
+          <Ionicons name="cloud-offline-outline" size={48} color={colors.onMediaMuted} />
           <Text variant="body" muted style={{ marginTop: spacing.sm }}>{error}</Text>
           <Button
             title="Retry"
@@ -192,7 +243,7 @@ export function PlayerEpisode({
       {!isUnlocked ? (
         <View style={styles.lockedState}>
           <View style={styles.lockIconWrap}>
-            <Ionicons name={episode.access === 'vip' ? 'star' : 'lock-closed'} size={34} color={colors.text} />
+            <Ionicons name={episode.access === 'vip' ? 'star' : 'lock-closed'} size={34} color={colors.onMedia} />
           </View>
           <Text variant="h2" align="center">{episode.access === 'vip' ? 'VIP episode' : 'Unlock this episode'}</Text>
           <Text variant="body" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.xxl }}>
@@ -215,11 +266,11 @@ export function PlayerEpisode({
 
       {/* Right-side action rail */}
       <View style={styles.rail}>
-        <RailButton icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
-        <RailButton icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
-        <RailButton icon="chatbubble-outline" label="3.2K" />
-        <RailButton icon="share-social-outline" label="Share" />
-        <RailButton icon="list" label="Episodes" />
+        <RailButton colors={colors} styles={styles} icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => setLiked((v) => !v)} />
+        <RailButton colors={colors} styles={styles} icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => setSaved((v) => !v)} />
+        <RailButton colors={colors} styles={styles} icon="chatbubble-outline" label="3.2K" />
+        <RailButton colors={colors} styles={styles} icon="share-social-outline" label="Share" />
+        <RailButton colors={colors} styles={styles} icon="list" label="Episodes" />
       </View>
 
       {/* Bottom info block */}
@@ -240,11 +291,15 @@ export function PlayerEpisode({
 }
 
 function RailButton({
+  colors,
+  styles,
   icon,
   label,
   onPress,
   active,
 }: {
+  colors: AppColors;
+  styles: { railBtn: any; railIcon: any };
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress?: () => void;
@@ -253,59 +308,9 @@ function RailButton({
   return (
     <Pressable onPress={onPress} style={styles.railBtn}>
       <View style={[styles.railIcon, active && { backgroundColor: 'rgba(229,9,20,0.25)' }]}>
-        <Ionicons name={icon} size={22} color={active ? colors.brand : colors.text} />
+        <Ionicons name={icon} size={22} color={active ? colors.brand : colors.onMedia} />
       </View>
       <Text variant="small" style={{ fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { position: 'relative' },
-  topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
-  bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
-  tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  pauseIcon: {
-    width: 88, height: 88, borderRadius: 44,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  centerState: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lockedState: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-  lockIconWrap: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1, borderColor: colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  rail: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: 220,
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  railBtn: { alignItems: 'center', gap: 4 },
-  railIcon: {
-    width: 48, height: 48, borderRadius: 24,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bottomInfo: {
-    position: 'absolute',
-    left: spacing.lg,
-    right: spacing.huge * 1.4,
-    bottom: 0,
-    paddingBottom: spacing.lg,
-  },
-});

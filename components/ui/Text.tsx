@@ -1,11 +1,12 @@
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet } from 'react-native';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { typography, TypographyVariant } from '@/theme/typography';
 
 export type AppTextProps = RNTextProps & {
   variant?: TypographyVariant;
-  color?: keyof typeof colors | string;
+  color?: keyof AppColors | string;
   align?: 'left' | 'center' | 'right';
   muted?: boolean;
   dim?: boolean;
@@ -21,6 +22,7 @@ export function Text({
   children,
   ...rest
 }: AppTextProps) {
+  const { colors } = useTheme();
   const resolvedColor =
     color && color in colors ? (colors as any)[color] : color ?? (dim ? colors.textDim : muted ? colors.textMuted : colors.text);
 

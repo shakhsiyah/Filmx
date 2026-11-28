@@ -8,7 +8,7 @@ import {
   Text,
   Image,
 } from 'react-native';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { SpriteFrame } from '@/components/player/SpriteFrame';
 
 type Props = {
@@ -71,6 +71,7 @@ export function Scrubber({
   touchHeight = 36,
   disabled = false,
 }: Props) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
   const [dragFraction, setDragFraction] = useState(0);

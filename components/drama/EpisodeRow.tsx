@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Badge } from '@/components/ui/Badge';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Episode } from '@/data/types';
 
@@ -16,6 +16,54 @@ type Props = {
 };
 
 export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      padding: spacing.md,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      marginBottom: spacing.sm,
+    },
+    playing: {
+      borderWidth: 1,
+      borderColor: colors.brand,
+    },
+    thumbWrap: {
+      width: 110,
+      height: 68,
+      borderRadius: radius.sm,
+      overflow: 'hidden',
+      backgroundColor: colors.surfaceAlt,
+      marginRight: spacing.md,
+    },
+    lockOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      padding: 4,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      borderBottomLeftRadius: radius.sm,
+    },
+    playOverlay: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(0,0,0,0.2)',
+    },
+    meta: {
+      flex: 1,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+  }), [colors]);
   const lockIcon =
     episode.access === 'free' || isUnlocked
       ? null
@@ -69,50 +117,3 @@ export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.sm,
-  },
-  playing: {
-    borderWidth: 1,
-    borderColor: colors.brand,
-  },
-  thumbWrap: {
-    width: 110,
-    height: 68,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceAlt,
-    marginRight: spacing.md,
-  },
-  lockOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    padding: 4,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderBottomLeftRadius: radius.sm,
-  },
-  playOverlay: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  meta: {
-    flex: 1,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-});

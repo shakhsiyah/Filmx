@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +7,8 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Scrubber } from '@/components/player/Scrubber';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
 import { router } from 'expo-router';
@@ -74,6 +75,52 @@ export function PlayerOverlay({
   controlsVisible,
   onShowControls,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => StyleSheet.create({
+    wrap: { position: 'relative' },
+    topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
+    bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
+    tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    pauseIcon: {
+      width: 88, height: 88, borderRadius: 44,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    lockedState: {
+      ...StyleSheet.absoluteFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+    },
+    lockIconWrap: {
+      width: 80, height: 80, borderRadius: 40,
+      backgroundColor: 'rgba(255,255,255,0.08)',
+      borderWidth: 1, borderColor: colors.borderStrong,
+      alignItems: 'center', justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    rail: {
+      position: 'absolute',
+      right: spacing.md,
+      bottom: 220,
+      alignItems: 'center',
+      gap: spacing.lg,
+    },
+    railBtn: { alignItems: 'center', gap: 4 },
+    railIcon: {
+      width: 48, height: 48, borderRadius: 24,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    bottomInfo: {
+      position: 'absolute',
+      left: spacing.lg,
+      right: spacing.huge * 1.4,
+      bottom: 0,
+      paddingBottom: spacing.lg,
+    },
+  }), [colors]);
   const controlsAnimStyle = useAnimatedStyle(() => ({
     opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
   }));
@@ -110,7 +157,7 @@ export function PlayerOverlay({
         >
           {paused && controlsVisible ? (
             <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.pauseIcon}>
-              <Ionicons name="play" size={48} color={colors.text} />
+              <Ionicons name="play" size={48} color={colors.onMedia} />
             </Animated.View>
           ) : null}
         </Pressable>
@@ -123,7 +170,7 @@ export function PlayerOverlay({
             <Ionicons
               name={episode.access === 'vip' ? 'star' : 'lock-closed'}
               size={34}
-              color={colors.text}
+              color={colors.onMedia}
             />
           </View>
           <Text variant="h2" align="center">
@@ -157,15 +204,15 @@ export function PlayerOverlay({
           {viewCount > 0 ? (
             <View style={styles.railBtn}>
               <View style={styles.railIcon}>
-                <Ionicons name="eye-outline" size={22} color={colors.text} />
+                <Ionicons name="eye-outline" size={22} color={colors.onMedia} />
               </View>
               <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
             </View>
           ) : null}
-          <RailButton icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
-          <RailButton icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
-          <RailButton icon="share-social-outline" label="Share" />
-          <RailButton icon="list" label="Episodes" onPress={onEpisodesPress} />
+          <RailButton colors={colors} styles={styles} icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
+          <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
+          <RailButton colors={colors} styles={styles} icon="share-social-outline" label="Share" />
+          <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
         </View>
 
         {/* Bottom info block */}
@@ -197,11 +244,15 @@ export function PlayerOverlay({
 }
 
 function RailButton({
+  colors,
+  styles,
   icon,
   label,
   onPress,
   active,
 }: {
+  colors: AppColors;
+  styles: { railBtn: any; railIcon: any };
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress?: () => void;
@@ -210,55 +261,9 @@ function RailButton({
   return (
     <Pressable onPress={onPress} style={styles.railBtn}>
       <View style={[styles.railIcon, active && { backgroundColor: 'rgba(229,9,20,0.25)' }]}>
-        <Ionicons name={icon} size={22} color={active ? colors.brand : colors.text} />
+        <Ionicons name={icon} size={22} color={active ? colors.brand : colors.onMedia} />
       </View>
       <Text variant="small" style={{ fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { position: 'relative' },
-  topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
-  bottomGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 220 },
-  tapSurface: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  pauseIcon: {
-    width: 88, height: 88, borderRadius: 44,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  lockedState: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  lockIconWrap: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1, borderColor: colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  rail: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: 220,
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  railBtn: { alignItems: 'center', gap: 4 },
-  railIcon: {
-    width: 48, height: 48, borderRadius: 24,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bottomInfo: {
-    position: 'absolute',
-    left: spacing.lg,
-    right: spacing.huge * 1.4,
-    bottom: 0,
-    paddingBottom: spacing.lg,
-  },
-});

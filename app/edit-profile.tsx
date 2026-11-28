@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View, StyleSheet, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, Alert, Image, TouchableWithoutFeedback, Keyboard,
@@ -10,8 +10,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { colors } from '@/theme/colors';
-import { radius, spacing } from '@/theme/spacing';
+import { useTheme } from '@/theme/ThemeContext';
+import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import { getSession } from '@/services/auth';
 import * as userService from '@/services/user';
@@ -25,8 +25,44 @@ import * as userService from '@/services/user';
  * returned public URL in a staged state so the user can preview before
  * committing on Save.
  */
+const AVATAR_SIZE = 108;
+
 export default function EditProfileScreen() {
+  const { colors } = useTheme();
   const storeUser = useAppStore((s) => s.user);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    avatarWrap: { alignItems: 'center', marginBottom: spacing.xl },
+    avatar: {
+      width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2,
+      backgroundColor: colors.surface,
+    },
+    avatarPlaceholder: {
+      alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: colors.border,
+    },
+    cameraBadge: {
+      position: 'absolute', right: 0, bottom: 0,
+      width: 32, height: 32, borderRadius: 16,
+      backgroundColor: colors.brand,
+      alignItems: 'center', justifyContent: 'center',
+      borderWidth: 3, borderColor: colors.bg,
+    },
+    uploadOverlay: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+      borderRadius: AVATAR_SIZE / 2,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+  }), [colors]);
   const setStoreUser = (patch: Partial<typeof storeUser>) =>
     useAppStore.setState((s) => ({ user: { ...s.user, ...patch } }));
 
@@ -211,38 +247,3 @@ export default function EditProfileScreen() {
   );
 }
 
-const AVATAR_SIZE = 108;
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  avatarWrap: { alignItems: 'center', marginBottom: spacing.xl },
-  avatar: {
-    width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2,
-    backgroundColor: colors.surface,
-  },
-  avatarPlaceholder: {
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: colors.border,
-  },
-  cameraBadge: {
-    position: 'absolute', right: 0, bottom: 0,
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: colors.brand,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 3, borderColor: colors.bg,
-  },
-  uploadOverlay: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    borderRadius: AVATAR_SIZE / 2,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-});

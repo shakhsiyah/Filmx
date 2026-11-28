@@ -5,7 +5,8 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as authService from '@/services/auth';
@@ -13,6 +14,7 @@ import { shouldUseMock } from '@/lib/env';
 import { useAuthScreens } from '@/services/authScreens';
 
 export default function RegisterScreen() {
+  const { colors } = useTheme();
   const auth = useAuthScreens();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -60,7 +62,17 @@ export default function RegisterScreen() {
   // Highlights any case-insensitive match of "terms" or "privacy policy" in
   // the CMS-provided sentence so admins can rewrite the copy freely without
   // breaking the link anchors.
-  const termsLine = useMemo(() => renderTermsLine(auth.terms), [auth.terms]);
+  const termsLine = useMemo(() => renderTermsLine(auth.terms, colors), [auth.terms, colors]);
+  const styles = useMemo(() => StyleSheet.create({
+    agreeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+    checkbox: {
+      width: 20, height: 20, borderRadius: 4,
+      borderWidth: 1.5, borderColor: colors.borderStrong,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    checkboxActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+    footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxxl },
+  }), [colors]);
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -135,7 +147,10 @@ export default function RegisterScreen() {
 // Splits the CMS-provided terms sentence into text runs + highlighted links.
 // Matches "terms" and "privacy policy" (or "privacy") case-insensitively so
 // admins can edit the copy without breaking the links.
-function renderTermsLine(terms: { agreementText: string; termsUrl: string; privacyUrl: string }) {
+function renderTermsLine(
+  terms: { agreementText: string; termsUrl: string; privacyUrl: string },
+  colors: AppColors,
+) {
   const parts: React.ReactNode[] = [];
   const rx = /(terms(?: and conditions| of service)?|privacy(?: policy)?)/gi;
   let lastIndex = 0;
@@ -164,14 +179,3 @@ function renderTermsLine(terms: { agreementText: string; termsUrl: string; priva
   }
   return <>{parts}</>;
 }
-
-const styles = StyleSheet.create({
-  agreeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
-  checkbox: {
-    width: 20, height: 20, borderRadius: 4,
-    borderWidth: 1.5, borderColor: colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  checkboxActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxxl },
-});

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SystemUI from 'expo-system-ui';
-import { colors } from '@/theme/colors';
+import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { onAuthStateChange, getSession } from '@/services/auth';
 import { configurePurchases, logOutPurchases } from '@/services/purchases';
 import { registerForPushNotifications, onNotificationTapped, unregisterPushNotifications } from '@/services/pushNotifications';
@@ -79,9 +79,8 @@ export default function RootLayout() {
       supabaseUrl: String(process.env.EXPO_PUBLIC_SUPABASE_URL),
       supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ? 'set' : 'MISSING',
     }));
-    SystemUI.setBackgroundColorAsync(colors.bg).catch((e) =>
-      console.error('[SystemUI] setBackgroundColorAsync failed', e),
-    );
+    // (SystemUI background is now set reactively in ThemedRoot so it tracks
+    // the active theme.)
     // Dev-only: dump the full notification template table to Metro on reload
     // so you can see what's armed, when it fires, last fire time, etc.
     logNotificationTemplatesOnStartup();
@@ -189,12 +188,32 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <StatusBar style="light" />
+      <ThemeProvider>
+        <ThemedRoot />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+// Split out so the Stack's screenOptions can consume the live palette via
+// useTheme(). Without this nested component the screenOptions evaluate at
+// the parent render — before ThemeProvider wraps anything — and the status
+// bar / backgrounds won't react to theme changes.
+function ThemedRoot() {
+  const { colors: themed, resolvedMode } = useTheme();
+  // Keep SystemUI (the native background behind React Native) in sync with
+  // the theme so swipe-away areas / modal backdrops stay the right colour.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(themed.bg).catch(() => {});
+  }, [themed.bg]);
+
+  return (
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: themed.bg }}>
+        <StatusBar style={resolvedMode === 'light' ? 'dark' : 'light'} />
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: colors.bg },
+            contentStyle: { backgroundColor: themed.bg },
             animation: 'fade',
           }}
         >
@@ -217,6 +236,5 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
         </Stack>
       </GestureHandlerRootView>
-    </SafeAreaProvider>
   );
 }

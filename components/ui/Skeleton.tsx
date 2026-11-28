@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
   interpolate,
 } from 'react-native-reanimated';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius } from '@/theme/spacing';
 
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
 };
 
 export function Skeleton({ width = '100%', height = 16, rounded = 'sm', style }: Props) {
+  const { colors } = useTheme();
   const progress = useSharedValue(0);
 
   useEffect(() => {

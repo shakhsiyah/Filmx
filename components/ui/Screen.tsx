@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, StatusBar, ScrollView, ScrollViewProps } from 'react-native';
 import { SafeAreaView, Edge } from 'react-native-safe-area-context';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 
 type Props = {
   children: React.ReactNode;
@@ -23,9 +23,11 @@ export function Screen({
   edges,
   style,
   contentStyle,
-  background = colors.bg,
+  background,
   scrollProps,
 }: Props) {
+  const { colors, resolvedMode } = useTheme();
+  const resolvedBackground = background ?? colors.bg;
   const Container = safe ? SafeAreaView : View;
   const inner = scroll ? (
     <ScrollView
@@ -46,9 +48,9 @@ export function Screen({
   return (
     <Container
       edges={edges}
-      style={[styles.flex, { backgroundColor: background }, style]}
+      style={[styles.flex, { backgroundColor: resolvedBackground }, style]}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={resolvedMode === 'light' ? 'dark-content' : 'light-content'} />
       {inner}
     </Container>
   );

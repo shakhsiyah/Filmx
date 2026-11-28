@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 
 type Props = {
@@ -13,6 +13,7 @@ type Props = {
 };
 
 export function SectionHeader({ title, subtitle, actionLabel, onActionPress }: Props) {
+  const { colors } = useTheme();
   return (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { CoinPill } from './CoinPill';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import { useMonetizationSettings } from '@/services/monetizationSettings';
@@ -19,6 +19,7 @@ type Props = {
 };
 
 export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Props) {
+  const { colors } = useTheme();
   const coins = useAppStore((s) => s.user.coins);
   const monet = useMonetizationSettings();
   const branding = useBranding();

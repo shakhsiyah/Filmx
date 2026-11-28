@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Alert, Image, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { CoinPill } from '@/components/drama/CoinPill';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 // Daily check-in + achievements are still display-only mocks.
 // REWARD_TASKS now comes from Payload via services.rewards.
@@ -23,8 +23,77 @@ import { shouldUseMock } from '@/lib/env';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function RewardsScreen() {
+  const { colors } = useTheme();
   const addCoins = useAppStore((s) => s.addCoins);
   const coins = useAppStore((s) => s.user.coins);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+    streakHero: {
+      marginHorizontal: spacing.lg,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    streakRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    flame: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(229,9,20,0.15)', alignItems: 'center', justifyContent: 'center' },
+    daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg },
+    dayCell: {
+      width: 44,
+      height: 70,
+      borderRadius: radius.md,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+    },
+    dayClaimed: { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)' },
+    dayToday: { backgroundColor: colors.gold },
+    taskRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      backgroundColor: colors.surface, padding: spacing.md,
+      borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    },
+    watchAdCard: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      backgroundColor: 'rgba(229,9,20,0.08)',
+      padding: spacing.lg,
+      borderRadius: radius.lg,
+      borderWidth: 1, borderColor: 'rgba(229,9,20,0.35)',
+    },
+    watchAdIcon: {
+      width: 46, height: 46, borderRadius: 23,
+      backgroundColor: 'rgba(229,9,20,0.25)',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    taskIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(229,9,20,0.14)', alignItems: 'center', justifyContent: 'center' },
+    referCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      padding: spacing.lg,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    achievementRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      backgroundColor: colors.surface, padding: spacing.md,
+      borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    },
+    achievementUnlocked: { borderColor: 'rgba(245,197,66,0.4)' },
+    achievementIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+    rewardChip: {
+      flexDirection: 'row', alignItems: 'center', gap: 4,
+      backgroundColor: 'rgba(255,184,0,0.12)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm,
+    },
+    historyRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    historyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  }), [colors]);
   const [rewardTasks, setRewardTasks] = useState<RewardTask[]>([]);
   // Per-task progress keyed by task id. Populated after rewardTasks loads.
   const [taskProgress, setTaskProgress] = useState<Record<string, rewardsService.RewardTaskProgress>>({});
@@ -311,9 +380,9 @@ export default function RewardsScreen() {
               <Ionicons name="flame" size={28} color={colors.brand} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="overline" muted>CURRENT STREAK</Text>
-              <Text variant="h1">{streak} days</Text>
-              <Text variant="caption" muted>Keep watching daily to grow your rewards.</Text>
+              <Text variant="overline" style={{ color: colors.onMediaMuted }}>CURRENT STREAK</Text>
+              <Text variant="h1" style={{ color: colors.onMedia }}>{streak} days</Text>
+              <Text variant="caption" style={{ color: colors.onMediaMuted }}>Keep watching daily to grow your rewards.</Text>
             </View>
           </View>
 
@@ -465,8 +534,8 @@ export default function RewardsScreen() {
           <LinearGradient colors={['#2a1a06', '#0A0A0C']} style={styles.referCard}>
             <Ionicons name="people" size={28} color={colors.gold} />
             <View style={{ flex: 1 }}>
-              <Text variant="title">Invite friends. Earn 100 coins each.</Text>
-              <Text variant="caption" muted style={{ marginTop: 4 }}>They get a welcome bonus. You get coins for every friend who signs up.</Text>
+              <Text variant="title" style={{ color: colors.onMedia }}>Invite friends. Earn 100 coins each.</Text>
+              <Text variant="caption" style={{ marginTop: 4, color: colors.onMediaMuted }}>They get a welcome bonus. You get coins for every friend who signs up.</Text>
             </View>
             <Button title="Invite" variant="gold" size="sm" />
           </LinearGradient>
@@ -567,71 +636,3 @@ const historyIconFor = (source: RewardHistoryEntry['source']): any => {
   }
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  streakHero: {
-    marginHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  streakRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  flame: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(229,9,20,0.15)', alignItems: 'center', justifyContent: 'center' },
-  daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg },
-  dayCell: {
-    width: 44,
-    height: 70,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dayClaimed: { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)' },
-  dayToday: { backgroundColor: colors.gold },
-  taskRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface, padding: spacing.md,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  watchAdCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: 'rgba(229,9,20,0.08)',
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1, borderColor: 'rgba(229,9,20,0.35)',
-  },
-  watchAdIcon: {
-    width: 46, height: 46, borderRadius: 23,
-    backgroundColor: 'rgba(229,9,20,0.25)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  taskIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(229,9,20,0.14)', alignItems: 'center', justifyContent: 'center' },
-  referCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  achievementRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface, padding: spacing.md,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  achievementUnlocked: { borderColor: 'rgba(245,197,66,0.4)' },
-  achievementIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-  rewardChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: 'rgba(255,184,0,0.12)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm,
-  },
-  historyRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider,
-  },
-  historyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-});

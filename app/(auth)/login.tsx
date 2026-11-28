@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ScrollView, Alert } from 'react-native';
 import { router, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +6,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as authService from '@/services/auth';
@@ -14,7 +14,20 @@ import { shouldUseMock } from '@/lib/env';
 import { useBranding } from '@/services/branding';
 
 export default function LoginScreen() {
+  const { colors } = useTheme();
   const branding = useBranding();
+  const styles = useMemo(() => StyleSheet.create({
+    hero: { alignItems: 'flex-start' },
+    dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xl },
+    divider: { flex: 1, height: 1, backgroundColor: colors.border },
+    socialRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
+    socialBtn: {
+      width: 56, height: 56, borderRadius: 28,
+      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxxl },
+  }), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -123,15 +136,3 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hero: { alignItems: 'flex-start' },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xl },
-  divider: { flex: 1, height: 1, backgroundColor: colors.border },
-  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
-  socialBtn: {
-    width: 56, height: 56, borderRadius: 28,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxxl },
-});

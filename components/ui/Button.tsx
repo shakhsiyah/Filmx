@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Pressable,
   PressableProps,
@@ -10,7 +10,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'gold';
@@ -46,8 +47,28 @@ export function Button({
   onPress,
   ...rest
 }: Props) {
+  const { colors } = useTheme();
   const s = sizeMap[size];
   const isGradient = variant === 'primary' || variant === 'gold';
+  const variantStyles = useMemo(() => StyleSheet.create({
+    primary: {
+      overflow: 'hidden',
+    },
+    gold: {
+      overflow: 'hidden',
+    },
+    secondary: {
+      backgroundColor: 'rgba(255,255,255,0.14)',
+    },
+    outline: {
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: 'rgba(255,255,255,0.04)',
+    },
+    ghost: {
+      backgroundColor: 'transparent',
+    },
+  }), [colors]);
 
   const containerStyle: ViewStyle = {
     paddingVertical: s.paddingV,
@@ -60,17 +81,17 @@ export function Button({
   const content = (
     <View style={styles.row}>
       {icon && !iconRight && !loading && (
-        <Ionicons name={icon} size={s.iconSize} color={textColorFor(variant)} style={{ marginRight: spacing.sm }} />
+        <Ionicons name={icon} size={s.iconSize} color={textColorFor(variant, colors)} style={{ marginRight: spacing.sm }} />
       )}
       {loading ? (
-        <ActivityIndicator color={textColorFor(variant)} size="small" />
+        <ActivityIndicator color={textColorFor(variant, colors)} size="small" />
       ) : (
-        <Text variant={s.variant} color={textColorFor(variant)}>
+        <Text variant={s.variant} color={textColorFor(variant, colors)}>
           {title}
         </Text>
       )}
       {icon && iconRight && !loading && (
-        <Ionicons name={icon} size={s.iconSize} color={textColorFor(variant)} style={{ marginLeft: spacing.sm }} />
+        <Ionicons name={icon} size={s.iconSize} color={textColorFor(variant, colors)} style={{ marginLeft: spacing.sm }} />
       )}
     </View>
   );
@@ -100,7 +121,7 @@ export function Button({
   );
 }
 
-function textColorFor(variant: ButtonVariant): string {
+function textColorFor(variant: ButtonVariant, colors: AppColors): string {
   switch (variant) {
     case 'gold':
       return '#0A0A0C';
@@ -112,26 +133,6 @@ function textColorFor(variant: ButtonVariant): string {
       return colors.text;
   }
 }
-
-const variantStyles = StyleSheet.create({
-  primary: {
-    overflow: 'hidden',
-  },
-  gold: {
-    overflow: 'hidden',
-  },
-  secondary: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  outline: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

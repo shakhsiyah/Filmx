@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { VIP_PLANS } from '@/data';
 import { useAppStore } from '@/store/useAppStore';
@@ -22,10 +22,81 @@ const PERKS = [
 ] as const;
 
 export default function VipScreen() {
+  const { colors } = useTheme();
   const branding = useBranding();
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const activateVip = useAppStore((s) => s.activateVip);
   const [selected, setSelected] = useState(VIP_PLANS.find((p) => p.featured)?.id ?? VIP_PLANS[0].id);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    },
+    hero: {
+      marginHorizontal: spacing.lg,
+      borderRadius: radius.lg,
+      paddingVertical: spacing.xxl,
+      paddingHorizontal: spacing.lg,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: 'rgba(245,197,66,0.3)',
+    },
+    vipBadge: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      backgroundColor: colors.gold,
+      paddingHorizontal: spacing.md, paddingVertical: 6,
+      borderRadius: radius.pill,
+    },
+    activePill: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      marginTop: spacing.lg,
+      backgroundColor: 'rgba(34,197,94,0.12)',
+      paddingHorizontal: spacing.md, paddingVertical: 6,
+      borderRadius: radius.pill,
+      borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)',
+    },
+    perksGrid: {
+      flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md,
+    },
+    perkCard: {
+      width: '47.5%',
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1, borderColor: colors.border,
+      padding: spacing.md,
+    },
+    perkIcon: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: 'rgba(245,197,66,0.14)',
+      alignItems: 'center', justifyContent: 'center',
+      marginBottom: spacing.sm,
+    },
+    planCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1, borderColor: colors.border,
+      gap: spacing.md,
+    },
+    planCardActive: {
+      borderColor: colors.gold,
+      backgroundColor: 'rgba(245,197,66,0.08)',
+    },
+    planCheck: {},
+    planRadio: {
+      width: 22, height: 22, borderRadius: 11,
+      borderWidth: 2, borderColor: colors.borderStrong,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    bestPill: {
+      backgroundColor: colors.gold,
+      paddingHorizontal: 6, paddingVertical: 2,
+      borderRadius: radius.sm,
+    },
+  }), [colors]);
 
   const plan = VIP_PLANS.find((p) => p.id === selected)!;
 
@@ -65,8 +136,8 @@ export default function VipScreen() {
             <Ionicons name="star" size={16} color="#0A0A0C" />
             <Text variant="caption" style={{ color: '#0A0A0C', fontWeight: '900', letterSpacing: 1.5 }}>{branding.appDisplayName} VIP</Text>
           </View>
-          <Text variant="display" align="center" style={{ marginTop: spacing.lg }}>Unlock every drama.</Text>
-          <Text variant="body" muted align="center" style={{ marginTop: spacing.sm, maxWidth: 320 }}>
+          <Text variant="display" align="center" style={{ marginTop: spacing.lg, color: colors.onMedia }}>Unlock every drama.</Text>
+          <Text variant="body" align="center" style={{ marginTop: spacing.sm, maxWidth: 320, color: colors.onMediaMuted }}>
             One subscription. Every short drama. No coins, no ads, no limits.
           </Text>
           {vipActive ? (
@@ -146,73 +217,3 @@ export default function VipScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
-  },
-  hero: {
-    marginHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.xxl,
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(245,197,66,0.3)',
-  },
-  vipBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.gold,
-    paddingHorizontal: spacing.md, paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
-  activePill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginTop: spacing.lg,
-    backgroundColor: 'rgba(34,197,94,0.12)',
-    paddingHorizontal: spacing.md, paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)',
-  },
-  perksGrid: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md,
-  },
-  perkCard: {
-    width: '47.5%',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md,
-  },
-  perkIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(245,197,66,0.14)',
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  planCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    gap: spacing.md,
-  },
-  planCardActive: {
-    borderColor: colors.gold,
-    backgroundColor: 'rgba(245,197,66,0.08)',
-  },
-  planCheck: {},
-  planRadio: {
-    width: 22, height: 22, borderRadius: 11,
-    borderWidth: 2, borderColor: colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bestPill: {
-    backgroundColor: colors.gold,
-    paddingHorizontal: 6, paddingVertical: 2,
-    borderRadius: radius.sm,
-  },
-});

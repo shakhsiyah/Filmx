@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { SearchBar } from '@/components/drama/SearchBar';
 import { DramaCard } from '@/components/drama/DramaCard';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
 import { GENRES } from '@/data';
@@ -20,8 +20,54 @@ const COLUMNS = 3;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) / COLUMNS;
 
 export default function SearchScreen() {
+  const { colors } = useTheme();
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q ?? '');
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center',
+      paddingLeft: spacing.sm, paddingRight: 0,
+      paddingBottom: spacing.sm,
+    },
+    sectionLabel: {
+      paddingHorizontal: spacing.lg,
+      marginTop: spacing.xl,
+      marginBottom: spacing.sm,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      marginTop: spacing.xl,
+      marginBottom: spacing.sm,
+    },
+    tagRow: {
+      flexDirection: 'row', flexWrap: 'wrap',
+      paddingHorizontal: spacing.lg, gap: spacing.xs,
+    },
+    tag: {
+      flexDirection: 'row', alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1, borderColor: colors.border,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.md, paddingVertical: 6,
+    },
+    genreTag: {
+      backgroundColor: 'rgba(255,255,255,0.06)',
+      borderWidth: 1, borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md, paddingVertical: 8,
+    },
+    empty: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.huge,
+      paddingHorizontal: spacing.xl,
+    },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
+  }), [colors]);
   const [results, setResults] = useState<Drama[]>([]);
   const [trending, setTrending] = useState<string[]>([]);
   const [popular, setPopular] = useState<string[]>([]);
@@ -177,48 +223,3 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingLeft: spacing.sm, paddingRight: 0,
-    paddingBottom: spacing.sm,
-  },
-  sectionLabel: {
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  tagRow: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg, gap: spacing.xs,
-  },
-  tag: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md, paddingVertical: 6,
-  },
-  genreTag: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md, paddingVertical: 8,
-  },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.huge,
-    paddingHorizontal: spacing.xl,
-  },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
-});

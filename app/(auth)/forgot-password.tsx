@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import * as authService from '@/services/auth';
 
@@ -14,6 +14,7 @@ import * as authService from '@/services/auth';
 // a 6-digit code. We always navigate forward to the code-entry screen so
 // the UI reveals nothing about whether the email is registered.
 export default function ForgotPasswordScreen() {
+  const { colors } = useTheme();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,5 +80,3 @@ export default function ForgotPasswordScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({});

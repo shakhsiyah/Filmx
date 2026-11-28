@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Notification } from '@/data/types';
 import * as notificationsService from '@/services/notifications';
@@ -15,8 +15,36 @@ import { getSession } from '@/services/auth';
 const FILTERS = ['All', 'New episodes', 'Promos', 'Rewards', 'System'] as const;
 
 export default function NotificationsScreen() {
+  const { colors } = useTheme();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const [items, setItems] = useState<Notification[] | null>(null);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
+    },
+    filters: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      gap: spacing.sm,
+    },
+    row: {
+      flexDirection: 'row', gap: spacing.md,
+      paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+      borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    unread: { backgroundColor: 'rgba(229,9,20,0.05)' },
+    thumb: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface },
+    iconThumb: { alignItems: 'center', justifyContent: 'center' },
+    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
+    empty: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.huge,
+      paddingHorizontal: spacing.xl,
+    },
+  }), [colors]);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,34 +202,3 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
-  },
-  filters: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    // Each chip needs breathing room so the active one doesn't abut the
-    // next. Previously relied on Chip's internal margin only — on a 390pt
-    // screen with 5 filters that overflowed the viewport and clipped the
-    // edge chips to a half-visible state.
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row', gap: spacing.md,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.divider,
-  },
-  unread: { backgroundColor: 'rgba(229,9,20,0.05)' },
-  thumb: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface },
-  iconThumb: { alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.huge,
-    paddingHorizontal: spacing.xl,
-  },
-});

@@ -11,7 +11,7 @@ import { Chip } from '@/components/ui/Chip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { GENRES, SEARCH_SUGGESTIONS } from '@/data';
 import type { Drama, Genre } from '@/data/types';
@@ -28,10 +28,57 @@ const GRID_COLUMNS = 3;
 const GRID_CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
 export default function DiscoverScreen() {
+  const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [activeGenre, setActiveGenre] = useState<Genre | 'All'>('All');
   const [sort, setSort] = useState<SortKey>('Popular');
   const [all, setAll] = useState<Drama[] | null>(null);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    suggestBlock: { marginTop: spacing.lg },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg, gap: spacing.sm },
+    tag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+    },
+    genreCard: {
+      width: '48%',
+      height: 76,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    genreCardActive: {
+      borderWidth: 2,
+      borderColor: colors.brand,
+    },
+    resultsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: GRID_PADDING,
+    },
+  }), [colors]);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,7 +159,7 @@ export default function DiscoverScreen() {
               >
                 <Image source={{ uri: posterFor(`genre-${g}`, 320, 200) }} style={StyleSheet.absoluteFill} contentFit="cover" />
                 <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
-                <Text variant="bodyBold" style={{ zIndex: 2, textAlign: 'center' }}>{g}</Text>
+                <Text variant="bodyBold" style={{ zIndex: 2, textAlign: 'center', color: colors.onMedia }}>{g}</Text>
               </Pressable>
             ))}
           </View>
@@ -179,49 +226,3 @@ export default function DiscoverScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  suggestBlock: { marginTop: spacing.lg },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg, gap: spacing.sm },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  genreCard: {
-    width: '48%',
-    height: 76,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genreCardActive: {
-    borderWidth: 2,
-    borderColor: colors.brand,
-  },
-  resultsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: GRID_PADDING,
-  },
-});

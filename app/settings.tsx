@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Switch, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as account from '@/services/account';
@@ -28,7 +29,7 @@ type RowProps = {
   danger?: boolean;
 };
 
-function Row({ icon, label, hint, right, onPress, danger }: RowProps) {
+function Row({ icon, label, hint, right, onPress, danger, colors, styles }: RowProps & { colors: AppColors; styles: any }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}>
       <View style={[styles.rowIcon, danger && { backgroundColor: 'rgba(239,68,68,0.14)' }]}>
@@ -43,7 +44,7 @@ function Row({ icon, label, hint, right, onPress, danger }: RowProps) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, styles }: { title: string; children: React.ReactNode; styles: any }) {
   return (
     <View style={styles.section}>
       <Text variant="overline" muted style={styles.sectionTitle}>{title}</Text>
@@ -53,8 +54,62 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function SettingsScreen() {
+  const { colors } = useTheme();
   const branding = useBranding();
   const version = appVersion();
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    },
+    section: {
+      marginHorizontal: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    sectionTitle: {
+      paddingHorizontal: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    sectionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.divider,
+    },
+    rowIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    aboutCard: {
+      alignItems: 'center',
+      paddingVertical: spacing.xl,
+      paddingHorizontal: spacing.lg,
+    },
+    aboutLogo: { width: 96, height: 96 },
+    aboutLogoFallback: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  }), [colors]);
   const [notifEpisodes, setNotifEpisodes] = useState(true);
   const [notifPromos, setNotifPromos] = useState(true);
   const [notifRewards, setNotifRewards] = useState(true);
@@ -86,44 +141,48 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
-        <Section title="ACCOUNT">
-          <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
-          <Row icon="mail-outline" label="Email" hint={email} />
-          <Row icon="lock-closed-outline" label="Change password" onPress={() => router.push('/change-password')} />
+        <Section styles={styles} title="ACCOUNT">
+          <Row colors={colors} styles={styles} icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
+          <Row colors={colors} styles={styles} icon="mail-outline" label="Email" hint={email} />
+          <Row colors={colors} styles={styles} icon="lock-closed-outline" label="Change password" onPress={() => router.push('/change-password')} />
         </Section>
 
-        <Section title="PLAYBACK">
-          <Row icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplayNext} onValueChange={setAutoplayNext} trackColor={{ true: colors.brand }} />} />
-          <Row icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={downloads} onValueChange={setDownloads} trackColor={{ true: colors.brand }} />} />
-          <Row icon="videocam-outline" label="Video quality" hint="Auto" />
-          <Row icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" />
+        <Section styles={styles} title="APPEARANCE">
+          <Row colors={colors} styles={styles} icon="color-palette-outline" label="Theme" hint="Dark, Light, or Device" onPress={() => router.push('/appearance')} />
         </Section>
 
-        <Section title="NOTIFICATIONS">
-          <Row icon="megaphone-outline" label="New episodes" right={<Switch value={notifEpisodes} onValueChange={setNotifEpisodes} trackColor={{ true: colors.brand }} />} />
-          <Row icon="pricetag-outline" label="Promotions" right={<Switch value={notifPromos} onValueChange={setNotifPromos} trackColor={{ true: colors.brand }} />} />
-          <Row icon="gift-outline" label="Coin rewards" right={<Switch value={notifRewards} onValueChange={setNotifRewards} trackColor={{ true: colors.brand }} />} />
+        <Section styles={styles} title="PLAYBACK">
+          <Row colors={colors} styles={styles} icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplayNext} onValueChange={setAutoplayNext} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={downloads} onValueChange={setDownloads} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="videocam-outline" label="Video quality" hint="Auto" />
+          <Row colors={colors} styles={styles} icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" />
         </Section>
 
-        <Section title="LANGUAGE & REGION">
-          <Row icon="language" label="App language" hint="English" />
-          <Row icon="flag-outline" label="Region" hint="United States" />
+        <Section styles={styles} title="NOTIFICATIONS">
+          <Row colors={colors} styles={styles} icon="megaphone-outline" label="New episodes" right={<Switch value={notifEpisodes} onValueChange={setNotifEpisodes} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="pricetag-outline" label="Promotions" right={<Switch value={notifPromos} onValueChange={setNotifPromos} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="gift-outline" label="Coin rewards" right={<Switch value={notifRewards} onValueChange={setNotifRewards} trackColor={{ true: colors.brand }} />} />
         </Section>
 
-        <Section title="PRIVACY">
-          <Row icon="analytics-outline" label="Usage analytics" right={<Switch value={analytics} onValueChange={setAnalytics} trackColor={{ true: colors.brand }} />} />
-          <Row icon="shield-checkmark-outline" label="Privacy policy" />
-          <Row icon="document-text-outline" label="Terms of service" />
-          <Row icon="download-outline" label="Download my data" />
+        <Section styles={styles} title="LANGUAGE & REGION">
+          <Row colors={colors} styles={styles} icon="language" label="App language" hint="English" />
+          <Row colors={colors} styles={styles} icon="flag-outline" label="Region" hint="United States" />
         </Section>
 
-        <Section title="SUPPORT">
-          <Row icon="help-circle-outline" label="Help center" />
-          <Row icon="chatbubble-ellipses-outline" label="Contact support" hint="We reply within 24 hours" />
-          <Row icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
+        <Section styles={styles} title="PRIVACY">
+          <Row colors={colors} styles={styles} icon="analytics-outline" label="Usage analytics" right={<Switch value={analytics} onValueChange={setAnalytics} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy policy" />
+          <Row colors={colors} styles={styles} icon="document-text-outline" label="Terms of service" />
+          <Row colors={colors} styles={styles} icon="download-outline" label="Download my data" />
         </Section>
 
-        <Section title="ABOUT">
+        <Section styles={styles} title="SUPPORT">
+          <Row colors={colors} styles={styles} icon="help-circle-outline" label="Help center" />
+          <Row colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Contact support" hint="We reply within 24 hours" />
+          <Row colors={colors} styles={styles} icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
+        </Section>
+
+        <Section styles={styles} title="ABOUT">
           <View style={styles.aboutCard}>
             {branding.inAppLogoDarkUrl || branding.inAppLogoUrl ? (
               <Image
@@ -154,9 +213,9 @@ export default function SettingsScreen() {
           </View>
         </Section>
 
-        <Section title="ACCOUNT ACTIONS">
-          <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
-          <Row icon="trash-outline" label="Delete account" danger
+        <Section styles={styles} title="ACCOUNT ACTIONS">
+          <Row colors={colors} styles={styles} icon="log-out-outline" label="Log out" onPress={confirmLogout} />
+          <Row colors={colors} styles={styles} icon="trash-outline" label="Delete account" danger
             onPress={() =>
               Alert.alert(
                 'Delete account?',
@@ -192,56 +251,3 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
-  },
-  section: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  sectionTitle: {
-    paddingHorizontal: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  sectionCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aboutCard: {
-    alignItems: 'center',
-    paddingVertical: spacing.xl,
-    paddingHorizontal: spacing.lg,
-  },
-  aboutLogo: { width: 96, height: 96 },
-  aboutLogoFallback: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

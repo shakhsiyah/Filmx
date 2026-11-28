@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Modal, View, Pressable, Image, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 
 /**
@@ -35,6 +35,88 @@ export function PaywallModal({
   onGoVip,
   onClose,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.72)',
+      // Push the card to the bottom edge; the slide animation then reads as a
+      // bottom sheet rising to meet the finger.
+      justifyContent: 'flex-end',
+    },
+    card: {
+      width: '100%',
+      backgroundColor: '#1b1c20',
+      // Rounded top only — bottom is flush with the screen edge.
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: spacing.xl,
+      // Extra bottom padding so the VIP button isn't hugging the safe-area line.
+      paddingBottom: spacing.xxl + spacing.md,
+      alignItems: 'center',
+    },
+    close: {
+      position: 'absolute',
+      top: spacing.md,
+      right: spacing.md,
+      padding: 4,
+      zIndex: 2,
+    },
+    title: {
+      textAlign: 'center',
+      marginTop: spacing.sm,
+    },
+    subtitle: {
+      textAlign: 'center',
+      marginTop: 6,
+      marginBottom: spacing.xl,
+      paddingHorizontal: spacing.md,
+    },
+    poster: {
+      width: 170,
+      height: 230,
+      borderRadius: radius.md,
+      marginBottom: spacing.xl,
+      backgroundColor: '#2a2b2f',
+    },
+    posterPlaceholder: {
+      borderWidth: 1,
+      borderColor: '#333',
+    },
+    primaryCta: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.brand,
+      paddingVertical: 14,
+      borderRadius: radius.md,
+      marginBottom: spacing.sm,
+    },
+    primaryCtaText: {
+      color: '#fff',
+      fontSize: 17,
+      fontWeight: '700',
+    },
+    vipCta: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+    },
+    vipCtaText: {
+      color: '#000',
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    hint: {
+      textAlign: 'center',
+      marginTop: spacing.md,
+    },
+  }), [colors]);
   const hasEnoughCoins = coinBalance >= cost;
   const shortfall = Math.max(0, cost - coinBalance);
 
@@ -97,84 +179,3 @@ export function PaywallModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    // Push the card to the bottom edge; the slide animation then reads as a
-    // bottom sheet rising to meet the finger.
-    justifyContent: 'flex-end',
-  },
-  card: {
-    width: '100%',
-    backgroundColor: '#1b1c20',
-    // Rounded top only — bottom is flush with the screen edge.
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: spacing.xl,
-    // Extra bottom padding so the VIP button isn't hugging the safe-area line.
-    paddingBottom: spacing.xxl + spacing.md,
-    alignItems: 'center',
-  },
-  close: {
-    position: 'absolute',
-    top: spacing.md,
-    right: spacing.md,
-    padding: 4,
-    zIndex: 2,
-  },
-  title: {
-    textAlign: 'center',
-    marginTop: spacing.sm,
-  },
-  subtitle: {
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: spacing.xl,
-    paddingHorizontal: spacing.md,
-  },
-  poster: {
-    width: 170,
-    height: 230,
-    borderRadius: radius.md,
-    marginBottom: spacing.xl,
-    backgroundColor: '#2a2b2f',
-  },
-  posterPlaceholder: {
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  primaryCta: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.brand,
-    paddingVertical: 14,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  primaryCtaText: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  vipCta: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  vipCtaText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  hint: {
-    textAlign: 'center',
-    marginTop: spacing.md,
-  },
-});

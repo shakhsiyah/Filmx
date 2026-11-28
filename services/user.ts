@@ -142,6 +142,7 @@ export type UserPreferences = {
   default_subtitle_language: string | null;
   content_languages: string[];
   mature_content_enabled: boolean;
+  theme_mode: 'dark' | 'light' | 'system';
 };
 
 export const getPreferences = async (userId: string): Promise<UserPreferences | null> => {
@@ -152,6 +153,7 @@ export const getPreferences = async (userId: string): Promise<UserPreferences | 
       default_subtitle_language: 'English',
       content_languages: ['English'],
       mature_content_enabled: false,
+      theme_mode: 'system',
     };
   }
   const { data, error } = await supabase()

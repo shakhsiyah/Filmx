@@ -3,7 +3,7 @@ import { StyleSheet, View, Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 
 const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
   home: { active: 'home', inactive: 'home-outline' },
@@ -14,6 +14,7 @@ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inacti
 };
 
 export default function TabLayout() {
+  const { colors, resolvedMode } = useTheme();
   console.log('[tabs-layout] render');
   return (
     <Tabs
@@ -35,7 +36,7 @@ export default function TabLayout() {
         },
         tabBarBackground: () =>
           Platform.OS === 'ios' ? (
-            <BlurView tint="dark" intensity={60} style={StyleSheet.absoluteFill} />
+            <BlurView tint={resolvedMode === 'light' ? 'light' : 'dark'} intensity={60} style={StyleSheet.absoluteFill} />
           ) : (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgElevated }]} />
           ),

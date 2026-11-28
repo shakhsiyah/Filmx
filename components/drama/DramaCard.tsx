@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Badge } from '@/components/ui/Badge';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { theme } from '@/theme';
 import { Drama } from '@/data/types';
@@ -40,6 +40,71 @@ export function DramaCard({
   showMeta = true,
   rank,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => StyleSheet.create({
+    imageWrapper: {
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      backgroundColor: colors.surface,
+    },
+    posterOverlay: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: '55%',
+    },
+    badgeRow: {
+      position: 'absolute',
+      top: spacing.sm,
+      left: spacing.sm,
+      flexDirection: 'row',
+      gap: 4,
+    },
+    statusRow: {
+      position: 'absolute',
+      bottom: spacing.sm,
+      left: spacing.sm,
+      flexDirection: 'row',
+      gap: 4,
+    },
+    rankBadge: {
+      position: 'absolute',
+      top: spacing.sm,
+      right: spacing.sm,
+      backgroundColor: colors.brand,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: radius.sm,
+    },
+    progressTrack: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 3,
+      backgroundColor: 'rgba(255,255,255,0.2)',
+    },
+    progressFill: {
+      height: 3,
+      backgroundColor: colors.brand,
+    },
+    meta: {
+      marginTop: spacing.sm,
+    },
+    subMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 2,
+    },
+    dot: {
+      width: 3,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: colors.textDim,
+      marginHorizontal: 6,
+    },
+  }), [colors]);
   const handlePress = () =>
     onPress?.() ??
     router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
@@ -65,7 +130,7 @@ export function DramaCard({
 
         {rank ? (
           <View style={styles.rankBadge}>
-            <Text variant="small" style={{ color: colors.text, fontWeight: '900' }}>
+            <Text variant="small" style={{ color: colors.onMedia, fontWeight: '900' }}>
               #{rank}
             </Text>
           </View>
@@ -108,67 +173,3 @@ export function DramaCard({
   );
 }
 
-const styles = StyleSheet.create({
-  imageWrapper: {
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-  },
-  posterOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '55%',
-  },
-  badgeRow: {
-    position: 'absolute',
-    top: spacing.sm,
-    left: spacing.sm,
-    flexDirection: 'row',
-    gap: 4,
-  },
-  statusRow: {
-    position: 'absolute',
-    bottom: spacing.sm,
-    left: spacing.sm,
-    flexDirection: 'row',
-    gap: 4,
-  },
-  rankBadge: {
-    position: 'absolute',
-    top: spacing.sm,
-    right: spacing.sm,
-    backgroundColor: colors.brand,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-  },
-  progressTrack: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  progressFill: {
-    height: 3,
-    backgroundColor: colors.brand,
-  },
-  meta: {
-    marginTop: spacing.sm,
-  },
-  subMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  dot: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.textDim,
-    marginHorizontal: 6,
-  },
-});

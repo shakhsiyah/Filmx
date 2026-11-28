@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, Pressable, TouchableWithoutFeedback, Keyboard } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +6,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import * as authService from '@/services/auth';
 
@@ -14,8 +14,20 @@ import * as authService from '@/services/auth';
 // email on the forgot-password screen. They enter the 6-digit code they
 // received and their new password. One form, one submit — no deep link.
 export default function ResetPasswordScreen() {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ email?: string | string[] }>();
   const email = String(Array.isArray(params.email) ? params.email[0] : params.email ?? '').trim().toLowerCase();
+  const styles = useMemo(() => StyleSheet.create({
+    successBox: {
+      marginTop: spacing.xxxl,
+      alignItems: 'center',
+      padding: spacing.xl,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+  }), [colors]);
 
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -172,14 +184,3 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  successBox: {
-    marginTop: spacing.xxxl,
-    alignItems: 'center',
-    padding: spacing.xl,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-});

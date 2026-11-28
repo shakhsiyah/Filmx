@@ -14,7 +14,7 @@ import { ContinueWatchingCard } from '@/components/drama/ContinueWatchingCard';
 import { Chip } from '@/components/ui/Chip';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { GENRES } from '@/data';
 import type { Drama, Episode, Genre } from '@/data/types';
@@ -27,8 +27,18 @@ import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
 type ContinueItem = { drama: Drama; episode: Episode; progress: number };
 
 export default function HomeScreen() {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [dramas, setDramas] = useState<Drama[]>([]);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    center: { alignItems: 'center', justifyContent: 'center' },
+    chipsRow: {
+      paddingVertical: spacing.md,
+      marginTop: -spacing.md,
+      marginBottom: spacing.md,
+    },
+  }), [colors]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
@@ -293,12 +303,3 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  chipsRow: {
-    paddingVertical: spacing.md,
-    marginTop: -spacing.md,
-    marginBottom: spacing.md,
-  },
-});

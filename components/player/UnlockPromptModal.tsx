@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, View, Pressable, Image, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 
 /**
@@ -39,6 +39,7 @@ export function UnlockPromptModal({
   onWatchAd,
   onClose,
 }: Props) {
+  const { colors } = useTheme();
   const usedToday = Math.max(0, dailyLimit - dailyRemaining);
   const atLimit = dailyRemaining <= 0;
   const batchHint = episodesUnlockedPerAd > 1 ? ` · unlocks ${episodesUnlockedPerAd}` : '';

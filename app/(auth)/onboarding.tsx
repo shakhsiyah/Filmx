@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { View, StyleSheet, FlatList, Pressable, Dimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { posterFor } from '@/data/images';
 import { useAppStore } from '@/store/useAppStore';
@@ -33,10 +33,42 @@ const SLIDES = [
 ];
 
 export default function OnboardingScreen() {
+  const { colors } = useTheme();
   const branding = useBranding();
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList>(null);
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
+  const styles = useMemo(() => StyleSheet.create({
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
+    },
+    imageWrap: {
+      width: '100%',
+      height: '62%',
+    },
+    textBlock: {
+      paddingHorizontal: spacing.xl,
+      marginTop: spacing.xxl,
+      alignItems: 'center',
+    },
+    dots: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+      marginBottom: spacing.lg,
+    },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+    dotActive: { width: 20, backgroundColor: colors.brand },
+    footer: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.xl,
+    },
+  }), [colors]);
 
   const next = () => {
     if (index === SLIDES.length - 1) {
@@ -103,34 +135,3 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  imageWrap: {
-    width: '100%',
-    height: '62%',
-  },
-  textBlock: {
-    paddingHorizontal: spacing.xl,
-    marginTop: spacing.xxl,
-    alignItems: 'center',
-  },
-  dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginBottom: spacing.lg,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
-  dotActive: { width: 20, backgroundColor: colors.brand },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
-});

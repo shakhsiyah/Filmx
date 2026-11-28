@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
 };
 
 export function CoinPill({ coins, onPress, size = 'md', style, lowThreshold }: Props) {
+  const { colors } = useTheme();
   const Container: any = onPress ? Pressable : View;
   const isLow = typeof lowThreshold === 'number' && coins < lowThreshold;
   return (

@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
+import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import type { CoinTransaction } from '@/data/types';
 import * as monetisation from '@/services/monetisation';
@@ -14,8 +15,39 @@ import { getSession } from '@/services/auth';
 const FILTERS = ['All', 'Purchases', 'Spent', 'Rewards'] as const;
 
 export default function PurchaseHistoryScreen() {
+  const { colors } = useTheme();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const [all, setAll] = useState<CoinTransaction[] | null>(null);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    },
+    statsRow: {
+      flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, marginBottom: spacing.lg,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1, borderColor: colors.border,
+      padding: spacing.md,
+    },
+    filters: {
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    row: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    rowIcon: {
+      width: 36, height: 36, borderRadius: 18,
+      alignItems: 'center', justifyContent: 'center',
+    },
+  }), [colors]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +125,7 @@ export default function PurchaseHistoryScreen() {
           {txs.map((t) => (
             <View key={t.id} style={styles.row}>
               <View style={[styles.rowIcon, { backgroundColor: bgFor(t.type) }]}>
-                <Ionicons name={iconFor(t.type)} size={16} color={fgFor(t.type)} />
+                <Ionicons name={iconFor(t.type)} size={16} color={fgFor(t.type, colors)} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyBold" numberOfLines={1}>{t.label}</Text>
@@ -112,35 +144,5 @@ export default function PurchaseHistoryScreen() {
 
 const iconFor = (type: string): any => (type === 'purchase' ? 'card' : type === 'reward' ? 'gift' : type === 'refund' ? 'return-up-back' : 'lock-closed');
 const bgFor = (type: string) => (type === 'reward' ? 'rgba(245,197,66,0.14)' : type === 'purchase' ? 'rgba(34,197,94,0.14)' : 'rgba(229,9,20,0.14)');
-const fgFor = (type: string) => (type === 'reward' ? colors.gold : type === 'purchase' ? colors.success : colors.brand);
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
-  },
-  statsRow: {
-    flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, marginBottom: spacing.lg,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md,
-  },
-  filters: {
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.divider,
-  },
-  rowIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
-});
+const fgFor = (type: string, colors: AppColors) =>
+  type === 'reward' ? colors.gold : type === 'purchase' ? colors.success : colors.brand;

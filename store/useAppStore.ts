@@ -35,6 +35,11 @@ type AppState = {
   autoplayNext: boolean;
   setAutoplayNext: (v: boolean) => Promise<void>;
 
+  // Theme choice. Mirrored to public.user_preferences.theme_mode so the
+  // selection follows the account across devices.
+  themeMode: 'dark' | 'light' | 'system';
+  setThemeMode: (m: 'dark' | 'light' | 'system') => Promise<void>;
+
   favorites: string[]; // drama ids (My List tab)
   watchlist: string[]; // drama ids (My List tab)
   likedEpisodes: string[]; // episode ids — TikTok-style per-video like
@@ -100,6 +105,22 @@ export const useAppStore = create<AppState>()(
       if (__DEV__) console.warn('setAutoplayNext persist failed', e);
       // Rollback if the write fails so the UI stays truthful.
       set({ autoplayNext: !v });
+    }
+  },
+
+  themeMode: 'system',
+
+  setThemeMode: async (m) => {
+    const prev = get().themeMode;
+    set({ themeMode: m });
+    if (shouldUseMock()) return;
+    const session = await auth.getSession();
+    if (!session) return;
+    try {
+      await userService.updatePreferences(session.userId, { theme_mode: m });
+    } catch (e) {
+      if (__DEV__) console.warn('setThemeMode persist failed', e);
+      set({ themeMode: prev });
     }
   },
 
@@ -182,6 +203,7 @@ export const useAppStore = create<AppState>()(
         savedEpisodes,
         unlockedEpisodes,
         autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
+        themeMode: prefs?.theme_mode ?? s.themeMode,
         user: {
           ...s.user,
           coins: wallet?.balance ?? 0,

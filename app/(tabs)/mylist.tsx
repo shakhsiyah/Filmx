@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
 import { DramaCard } from '@/components/drama/DramaCard';
-import { colors } from '@/theme/colors';
+import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
 import * as content from '@/services/content';
@@ -25,8 +25,46 @@ const TABS = ['Saved', 'Continue', 'History', 'Purchased'] as const;
 type TabKey = typeof TABS[number];
 
 export default function MyListScreen() {
+  const { colors } = useTheme();
   const [tab, setTab] = useState<TabKey>('Saved');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.sm,
+    },
+    tabsScroll: { flexGrow: 0, flexShrink: 0 },
+    tabsRow: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      alignItems: 'center',
+      flexDirection: 'row',
+    },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
+    empty: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.huge,
+      paddingHorizontal: spacing.xl,
+    },
+    emptyIcon: {
+      width: 72, height: 72, borderRadius: 36,
+      backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: colors.border,
+    },
+    historyRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1, borderBottomColor: colors.divider,
+    },
+    historyThumb: {
+      width: 76, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface,
+    },
+  }), [colors]);
   // Subscribe to the live watch-progress map so Continue updates reactively —
   // same source as the Home screen's Continue Watching row.
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
@@ -265,40 +303,3 @@ export default function MyListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  tabsScroll: { flexGrow: 0, flexShrink: 0 },
-  tabsRow: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.huge,
-    paddingHorizontal: spacing.xl,
-  },
-  emptyIcon: {
-    width: 72, height: 72, borderRadius: 36,
-    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: colors.border,
-  },
-  historyRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1, borderBottomColor: colors.divider,
-  },
-  historyThumb: {
-    width: 76, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface,
-  },
-});
