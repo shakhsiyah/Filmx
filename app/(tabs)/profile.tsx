@@ -211,21 +211,23 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* Stats */}
+          {/* Stats — sits on a themed surface card (white in light, dark in
+              dark). Uses theme-aware text so numbers stay legible either way.
+              NOT `onMedia` (which was wrong — these aren't over imagery). */}
           <View style={styles.statsRow}>
             <View style={styles.stat}>
-              <Text variant="h3" style={{ color: colors.onMedia }}>{user.totalDramasWatched}</Text>
-              <Text variant="small" style={{ color: colors.onMediaMuted }}>Dramas</Text>
+              <Text variant="h3">{user.totalDramasWatched}</Text>
+              <Text variant="small" muted>Dramas</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text variant="h3" style={{ color: colors.onMedia }}>{user.totalEpisodesWatched}</Text>
-              <Text variant="small" style={{ color: colors.onMediaMuted }}>Episodes</Text>
+              <Text variant="h3">{user.totalEpisodesWatched}</Text>
+              <Text variant="small" muted>Episodes</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
-              <Text variant="h3" style={{ color: colors.onMedia }}>{user.streakDays}</Text>
-              <Text variant="small" style={{ color: colors.onMediaMuted }}>Day streak</Text>
+              <Text variant="h3">{user.streakDays}</Text>
+              <Text variant="small" muted>Day streak</Text>
             </View>
           </View>
         </LinearGradient>
