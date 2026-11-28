@@ -11,6 +11,9 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import { useBranding } from '@/services/branding';
+import * as purchases from '@/services/purchases';
+import { getSession } from '@/services/auth';
+import { shouldUseMock } from '@/lib/env';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -39,7 +42,44 @@ export default function ProfileScreen() {
   const branding = useBranding();
   const user = useAppStore((s) => s.user);
   const logout = useAppStore((s) => s.logout);
+  const hydrate = useAppStore((s) => s.hydrateFromServices);
   const vipActive = user.vipStatus === 'active';
+  const [restoring, setRestoring] = React.useState(false);
+
+  // Required by Apple for IAP apps. Asks RevenueCat to pull every past
+  // purchase tied to the user's App Store / Play account, re-validate the
+  // receipts, and let the revenuecat-webhook write any missing rows into
+  // public.subscriptions + public.coin_transactions. Then we re-hydrate
+  // so the Profile tab reflects the restored VIP / coin state.
+  const handleRestorePurchases = async () => {
+    if (restoring) return;
+    if (shouldUseMock()) {
+      Alert.alert('Not available', 'Restore purchases only works in a real build.');
+      return;
+    }
+    setRestoring(true);
+    try {
+      const info = await purchases.restorePurchases();
+      const hasVip = purchases.hasVipEntitlement(info);
+      const session = await getSession();
+      if (session) await hydrate(session.userId);
+      Alert.alert(
+        'Purchases restored',
+        hasVip
+          ? 'Your VIP membership is active again. Coin purchases have also been re-synced.'
+          : "We checked with the store — nothing to restore on this account.",
+      );
+    } catch (e: any) {
+      const msg = e?.message ?? '';
+      if (/user ?cancel/i.test(msg)) return;
+      Alert.alert(
+        'Restore failed',
+        'Could not reach the store. Check your connection and try again.',
+      );
+    } finally {
+      setRestoring(false);
+    }
+  };
 
   const confirmLogout = () =>
     Alert.alert('Log out?', 'You will need to sign in again.', [
@@ -133,7 +173,12 @@ export default function ProfileScreen() {
           <SettingsRow icon="person-outline" label="Edit profile" onPress={() => router.push('/settings')} />
           <SettingsRow icon="card-outline" label="Purchase history" hint="Coins, episodes, subscriptions" onPress={() => router.push('/purchase-history')} />
           <SettingsRow icon="star-outline" label="Manage subscription" hint={vipActive ? 'VIP active' : 'Not a VIP member'} onPress={() => router.push('/vip')} />
-          <SettingsRow icon="refresh" label="Restore purchases" />
+          <SettingsRow
+            icon="refresh"
+            label="Restore purchases"
+            hint={restoring ? 'Restoring…' : 'Re-sync App Store / Play purchases'}
+            onPress={handleRestorePurchases}
+          />
         </View>
 
         <View style={styles.section}>

@@ -58,11 +58,16 @@ export default function SettingsScreen() {
   const [notifEpisodes, setNotifEpisodes] = useState(true);
   const [notifPromos, setNotifPromos] = useState(true);
   const [notifRewards, setNotifRewards] = useState(true);
-  const [autoplay, setAutoplay] = useState(true);
+  // Note: `autoplay` local state removed — the toggle now binds directly to
+  // the store-backed autoplayNext + setAutoplayNext (persists to the DB).
   const [downloads, setDownloads] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const logout = useAppStore((s) => s.logout);
   const email = useAppStore((s) => s.user.email);
+  // Playback preference lives in the store (mirrored from
+  // public.user_preferences). setAutoplayNext persists immediately.
+  const autoplayNext = useAppStore((s) => s.autoplayNext);
+  const setAutoplayNext = useAppStore((s) => s.setAutoplayNext);
 
   const confirmLogout = () =>
     Alert.alert('Log out?', 'You will need to sign in again.', [
@@ -88,7 +93,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="PLAYBACK">
-          <Row icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplay} onValueChange={setAutoplay} trackColor={{ true: colors.brand }} />} />
+          <Row icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplayNext} onValueChange={setAutoplayNext} trackColor={{ true: colors.brand }} />} />
           <Row icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={downloads} onValueChange={setDownloads} trackColor={{ true: colors.brand }} />} />
           <Row icon="videocam-outline" label="Video quality" hint="Auto" />
           <Row icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" />

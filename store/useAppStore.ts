@@ -29,6 +29,12 @@ type AppState = {
   authed: boolean;
   onboardingComplete: boolean;
 
+  // Playback preferences — mirrored from public.user_preferences on hydrate,
+  // written back on toggle. Player reads these synchronously so `onEnd`
+  // doesn't need to await a round-trip.
+  autoplayNext: boolean;
+  setAutoplayNext: (v: boolean) => Promise<void>;
+
   favorites: string[]; // drama ids (My List tab)
   watchlist: string[]; // drama ids (My List tab)
   likedEpisodes: string[]; // episode ids — TikTok-style per-video like
@@ -81,6 +87,21 @@ export const useAppStore = create<AppState>()(
   unlockedDramas: shouldUseMock() ? [...UNLOCKED_DRAMAS] : [],
   unlockedEpisodes: shouldUseMock() ? [...PURCHASED_EPISODES] : [],
   watchProgressMap: {},
+  autoplayNext: true,
+
+  setAutoplayNext: async (v) => {
+    set({ autoplayNext: v });
+    if (shouldUseMock()) return;
+    const session = await auth.getSession();
+    if (!session) return;
+    try {
+      await userService.updatePreferences(session.userId, { autoplay_next: v });
+    } catch (e) {
+      if (__DEV__) console.warn('setAutoplayNext persist failed', e);
+      // Rollback if the write fails so the UI stays truthful.
+      set({ autoplayNext: !v });
+    }
+  },
 
   login: () => set({ authed: true }),
   logout: async () => {
@@ -127,7 +148,7 @@ export const useAppStore = create<AppState>()(
     try {
       const [
         favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes,
-        wallet, continueRows, profile, stats, checkIn,
+        wallet, continueRows, profile, stats, checkIn, prefs,
       ] = await Promise.all([
         viewing.listFavorites(userId),
         viewing.listWatchlist(userId),
@@ -139,6 +160,7 @@ export const useAppStore = create<AppState>()(
         userService.getProfile(userId),
         userService.getViewingStats(userId),
         rewards.getDailyCheckInStatus().catch(() => null),
+        userService.getPreferences(userId).catch(() => null),
       ]);
       const savedEpisodes = savedRows.map((r) => r.episode_id);
       const progressMap: Record<string, WatchProgressEntry> = {};
@@ -159,6 +181,7 @@ export const useAppStore = create<AppState>()(
         likedEpisodes,
         savedEpisodes,
         unlockedEpisodes,
+        autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
         user: {
           ...s.user,
           coins: wallet?.balance ?? 0,

@@ -826,7 +826,13 @@ export default function PlayerScreen() {
                     if (!isScrubbingRef.current) setProgress(currentTime / d);
                     if (!endedRef.current && currentTime >= d - 0.3) {
                       endedRef.current = true;
-                      goToNext();
+                      // Same guard as onEnd — don't auto-advance when the
+                      // user has autoplay disabled. Without this, onProgress
+                      // reaches the near-end threshold ~0.3s before onEnd
+                      // fires and sneaks a goToNext() past the onEnd check.
+                      if (useAppStore.getState().autoplayNext) {
+                        goToNext();
+                      }
                     }
                   }
                 }}
@@ -839,7 +845,12 @@ export default function PlayerScreen() {
                   trackFor(ep, 'playback_completed', { durationSeconds: Math.floor(durationRef.current) });
                   if (!endedRef.current) {
                     endedRef.current = true;
-                    goToNext();
+                    // Only auto-advance if the user has autoplay enabled.
+                    // Otherwise the player stays on this episode and the
+                    // "Swipe up for next episode" hint handles navigation.
+                    if (useAppStore.getState().autoplayNext) {
+                      goToNext();
+                    }
                   }
                 }}
                 onError={(err: any) => {
