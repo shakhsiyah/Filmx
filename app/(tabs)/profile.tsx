@@ -278,8 +278,8 @@ export default function ProfileScreen() {
           <Text variant="overline" muted style={styles.sectionTitle}>SUPPORT</Text>
           <SettingsRow colors={colors} styles={styles} icon="help-circle-outline" label="Help center" />
           <SettingsRow colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Contact support" />
-          <SettingsRow colors={colors} styles={styles} icon="document-text-outline" label="Terms of service" />
-          <SettingsRow colors={colors} styles={styles} icon="lock-closed-outline" label="Privacy policy" />
+          <SettingsRow colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
+          <SettingsRow colors={colors} styles={styles} icon="lock-closed-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
         </View>
 
         <View style={styles.section}>

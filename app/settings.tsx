@@ -171,8 +171,8 @@ export default function SettingsScreen() {
 
         <Section styles={styles} title="PRIVACY">
           <Row colors={colors} styles={styles} icon="analytics-outline" label="Usage analytics" right={<Switch value={analytics} onValueChange={setAnalytics} trackColor={{ true: colors.brand }} />} />
-          <Row colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy policy" />
-          <Row colors={colors} styles={styles} icon="document-text-outline" label="Terms of service" />
+          <Row colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
+          <Row colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
           <Row colors={colors} styles={styles} icon="download-outline" label="Download my data" />
         </Section>
 
