@@ -33,6 +33,12 @@ const R2_ACCESS_KEY_ID = Deno.env.get('R2_ACCESS_KEY_ID')!;
 const R2_SECRET_ACCESS_KEY = Deno.env.get('R2_SECRET_ACCESS_KEY')!;
 const R2_BUCKET = Deno.env.get('R2_BUCKET')!;
 
+// HMAC secret shared with the hls-playlist edge function. Tokens are
+// short-lived (5 min) so a rotation only invalidates in-flight requests.
+const HLS_TOKEN_SECRET = Deno.env.get('HLS_TOKEN_SECRET') ?? '';
+const HLS_PLAYLIST_URL = `${SUPABASE_URL}/functions/v1/hls-playlist`;
+const HLS_TOKEN_TTL = 300;
+
 // 5-minute signed URLs are enough for an HLS session to start; the player
 // then streams segments which are signed individually (or served over a
 // signed cookie, depending on your CDN setup).
@@ -99,13 +105,37 @@ serve(async (req) => {
     );
   }
 
+  // HLS → return a token-protected URL to the hls-playlist rewriter.
+  // Direct R2 signed URLs don't work for HLS because the relative segment
+  // paths in the playlist lose the signature when the player resolves
+  // them, so R2 rejects segment fetches with 403.
+  if (objectKey.endsWith('.m3u8')) {
+    if (!HLS_TOKEN_SECRET) {
+      return json({ error: 'hls_not_configured' }, 500, cors);
+    }
+    const token = await mintHlsToken(objectKey, HLS_TOKEN_TTL, HLS_TOKEN_SECRET);
+    const proxyUrl = `${HLS_PLAYLIST_URL}?token=${encodeURIComponent(token)}`;
+    return json(
+      {
+        url: proxyUrl,
+        expiresInSeconds: HLS_TOKEN_TTL,
+        format: 'hls',
+        episodeId: ep.id,
+        fallbackMp4: null,
+      },
+      200,
+      cors,
+    );
+  }
+
+  // Non-HLS (plain MP4) → direct R2 signed URL as before.
   const signedUrl = await signR2GetUrl(objectKey, URL_TTL_SECONDS);
 
   return json(
     {
       url: signedUrl,
       expiresInSeconds: URL_TTL_SECONDS,
-      format: objectKey.endsWith('.m3u8') ? 'hls' : 'mp4',
+      format: 'mp4',
       episodeId: ep.id,
       fallbackMp4: null,
     },
@@ -113,6 +143,28 @@ serve(async (req) => {
     cors,
   );
 });
+
+// HMAC-SHA256 mint. Format: base64url(payloadJson).base64url(signature).
+// The hls-playlist function verifies this with the same secret.
+async function mintHlsToken(masterKey: string, ttl: number, secret: string): Promise<string> {
+  const payload = { k: masterKey, e: Math.floor(Date.now() / 1000) + ttl };
+  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+  return `${payloadB64}.${toBase64Url(new Uint8Array(sig))}`;
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 // --- Helpers --------------------------------------------------------
 

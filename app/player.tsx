@@ -835,6 +835,14 @@ export default function PlayerScreen() {
                 ref={(r) => { videoRefs.current[ep.id] = r; }}
                 source={{
                   uri: sourceFor(ep),
+                  // Force HLS type when the URL is the hls-playlist proxy
+                  // or a direct .m3u8 — react-native-video auto-detects
+                  // from the extension, but our proxy URL ends in
+                  // ?token=... so we have to hint explicitly.
+                  type:
+                    (/\/hls-playlist(\?|$)/.test(sourceFor(ep)) || /\.m3u8(\?|$)/.test(sourceFor(ep)))
+                      ? 'm3u8'
+                      : undefined,
                   bufferConfig: BUFFER_CONFIG,
                   // Metadata backs Android MediaSession notifications + iOS
                   // Now Playing Center / Control Center. Declared on every

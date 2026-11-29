@@ -18,7 +18,15 @@ export function Chip({ label, active, onPress, style }: Props) {
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       borderRadius: radius.pill,
-      marginRight: spacing.sm,
+      // Guarantees every chip has the same height regardless of text
+      // length (short labels like "All" otherwise read shorter than long
+      // ones and the row looks staggered). Line-height of caption (16)
+      // + 2*paddingVertical (8) + 2*borderWidth (1) = 34 → use 34.
+      minHeight: 34,
+      // Keep text perfectly centered inside the pill even when a line
+      // above/below is a different size (e.g. emoji label).
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     active: {
       backgroundColor: colors.text,

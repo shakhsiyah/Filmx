@@ -12,11 +12,20 @@ import type { Notification } from '@/data/types';
 import * as notificationsService from '@/services/notifications';
 import { getSession } from '@/services/auth';
 
-const FILTERS = ['All', 'New episodes', 'Promos', 'Rewards', 'System'] as const;
+// Display labels for every notification type the DB can return. The filter
+// chips at the top of the screen are built by intersecting this table with
+// the types that actually appear in the current user's notifications —
+// so a type with zero rows doesn't show an empty filter.
+const TYPE_LABELS: Record<string, string> = {
+  new_episode: 'New episodes',
+  promo: 'Promos',
+  reward: 'Rewards',
+  system: 'System',
+};
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const [filter, setFilter] = useState<string>('All');
   const [items, setItems] = useState<Notification[] | null>(null);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
@@ -25,8 +34,12 @@ export default function NotificationsScreen() {
       paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
     },
     filters: {
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingLeft: spacing.lg,
+      // Extra right padding so the last chip can scroll fully past the
+      // viewport edge. Without this, "Rewards" was visibly clipped on
+      // first render until the user scrolled horizontally.
+      paddingRight: spacing.xl,
+      paddingVertical: spacing.sm,
       gap: spacing.sm,
     },
     row: {
@@ -128,13 +141,21 @@ export default function NotificationsScreen() {
     } catch (e) { if (__DEV__) console.warn('markAllRead failed', e); }
   };
 
+  // Filter chips, derived from the notification types present in the user's
+  // feed. "All" is always first; the rest only appear when there's at least
+  // one row of that type so the UI never shows an empty filter.
+  const chipList: { key: string; label: string }[] = useMemo(() => {
+    const present = new Set((items ?? []).map((n) => n.type));
+    const chips: { key: string; label: string }[] = [{ key: 'All', label: 'All' }];
+    for (const [typeKey, label] of Object.entries(TYPE_LABELS)) {
+      if (present.has(typeKey as any)) chips.push({ key: typeKey, label });
+    }
+    return chips;
+  }, [items]);
+
   const filtered = (items ?? []).filter((n) => {
     if (filter === 'All') return true;
-    if (filter === 'New episodes') return n.type === 'new_episode';
-    if (filter === 'Promos') return n.type === 'promo';
-    if (filter === 'Rewards') return n.type === 'reward';
-    if (filter === 'System') return n.type === 'system';
-    return true;
+    return n.type === filter;
   });
 
   return (
@@ -149,9 +170,20 @@ export default function NotificationsScreen() {
         </Pressable>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-        {FILTERS.map((f) => (
-          <Chip key={f} label={f} active={filter === f} onPress={() => setFilter(f)} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        // flexGrow:0 stops the horizontal ScrollView from absorbing the
+        // SafeAreaView's remaining vertical space (which it does by
+        // default when stacked between a header and a vertical
+        // ScrollView). Without this the ScrollView ends up ~500pt tall
+        // and its default alignItems:'stretch' makes each chip grow to
+        // fill that height, producing massive pills.
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={styles.filters}
+      >
+        {chipList.map((c) => (
+          <Chip key={c.key} label={c.label} active={filter === c.key} onPress={() => setFilter(c.key)} />
         ))}
       </ScrollView>
 

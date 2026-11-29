@@ -21,13 +21,19 @@ const GRID_GAP = 10;
 const GRID_COLUMNS = 3;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
-const TABS = ['Saved', 'Continue', 'History', 'Purchased'] as const;
+// 'Series' = dramas the user bookmarked (watchlist). Separate from
+// 'Saved' because Saved is episode-level (TikTok-style save on individual
+// clips) while Series is drama-level (Netflix-style "add to my list").
+// Defaults to 'Series' so a bookmark tap in Discover shows up immediately
+// when the user opens this tab.
+const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
 type TabKey = typeof TABS[number];
 
 export default function MyListScreen() {
   const { colors } = useTheme();
-  const [tab, setTab] = useState<TabKey>('Saved');
+  const [tab, setTab] = useState<TabKey>('Series');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const watchlist = useAppStore((s) => s.watchlist);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     header: {
@@ -124,6 +130,13 @@ export default function MyListScreen() {
       .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
       .map(([episodeId, v]) => ({ episodeId, ...v }));
   }, [watchProgressMap]);
+
+  // Drama cards for the Series tab, in the order the user bookmarked them.
+  // Falls back silently when a drama id is in watchlist but hasn't been
+  // fetched into dramasById yet.
+  const seriesDramas = useMemo(() => {
+    return watchlist.map((id) => dramasById[id]).filter(Boolean) as Drama[];
+  }, [watchlist, dramasById]);
 
   const purchasedDramas = useMemo(() => {
     // Group unlocked episodes by drama and surface the drama cards.
@@ -261,6 +274,10 @@ export default function MyListScreen() {
       return <View style={styles.empty}><ActivityIndicator color={colors.brand} /></View>;
     }
     switch (tab) {
+      case 'Series':
+        return seriesDramas.length
+          ? renderGrid(seriesDramas)
+          : renderEmpty('Tap the bookmark on any trailer or drama to add it here.', 'bookmark-outline');
       case 'Saved':
         return savedRows.length
           ? renderSavedEpisodes(savedRows, dramasById, episodeById)

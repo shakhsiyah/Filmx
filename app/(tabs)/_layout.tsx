@@ -3,6 +3,7 @@ import { StyleSheet, View, Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 
 const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
@@ -15,7 +16,17 @@ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inacti
 
 export default function TabLayout() {
   const { colors, resolvedMode } = useTheme();
-  console.log('[tabs-layout] render');
+  const insets = useSafeAreaInsets();
+  // iOS uses a fixed 24pt bottom pad for the home-indicator curve; on
+  // Android the system nav bar (gesture pill OR 3-button bar) sits
+  // directly below the tab bar and its height varies per device, so we
+  // read it from the safe-area inset and add a little extra breathing
+  // room on top so the labels sit visibly above the nav bar instead of
+  // flush against it.
+  const bottomInset = Platform.OS === 'ios'
+    ? 24
+    : Math.max(insets.bottom, 12) + 14;
+  const BASE_TAB_HEIGHT = 58;
   return (
     <Tabs
       screenOptions={({ route }) => ({
@@ -29,9 +40,9 @@ export default function TabLayout() {
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.border,
           backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.bgElevated,
-          height: 82,
+          height: BASE_TAB_HEIGHT + bottomInset,
           paddingTop: 10,
-          paddingBottom: 24,
+          paddingBottom: bottomInset,
           elevation: 0,
         },
         tabBarBackground: () =>

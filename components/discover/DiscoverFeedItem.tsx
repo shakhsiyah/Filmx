@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Pressable, Dimensions, Share, Alert } from 'react-native';
+import { View, StyleSheet, Pressable, Dimensions, Share, Alert, Platform, PanResponder, GestureResponderEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Video, { VideoRef } from 'react-native-video';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
@@ -40,10 +41,31 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
   const [paused, setPaused] = useState(false); // user tap-pause
   const [expanded, setExpanded] = useState(false);
 
+  // Scrub state. `isScrubbing` short-circuits `onProgress` writes so the
+  // thumb follows the finger instead of fighting playback updates; the
+  // last known `durationRef` tells us how to map an x coordinate back to
+  // a seek time. trackWidth is state (not ref) so the fill can use a
+  // pixel width — Android under-fills percentage widths inside nested
+  // absolutely-positioned views, leaving the bar short of the screen edge.
+  const isScrubbingRef = useRef(false);
+  const durationRef = useRef(0);
+  const trackWidthRef = useRef(SCREEN_WIDTH);
+  const [trackWidth, setTrackWidth] = useState(SCREEN_WIDTH);
+
   // Store-backed bookmark toggle so the state follows the user's My List.
   const watchlist = useAppStore((s) => s.watchlist);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
   const bookmarked = watchlist.includes(drama.id);
+
+  // Tab bar height — must match app/(tabs)/_layout.tsx so this overlay's
+  // bottom-anchored elements clear the tab bar instead of hiding behind
+  // it. Formula replicated inline rather than imported to avoid a shared
+  // constant dependency.
+  const insets = useSafeAreaInsets();
+  const tabBarBottomInset = Platform.OS === 'ios'
+    ? 24
+    : Math.max(insets.bottom, 12) + 14;
+  const TAB_BAR_HEIGHT = 58 + tabBarBottomInset;
 
   const styles = useMemo(() => StyleSheet.create({
     container: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT, backgroundColor: '#000' },
@@ -63,16 +85,14 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
       backgroundColor: 'rgba(0,0,0,0.35)',
       alignItems: 'center', justifyContent: 'center',
     },
-    // Tab bar is 82pt tall (app/(tabs)/_layout.tsx). Everything below has
-    // to clear it or it sits behind the blurred nav.
     rightRail: {
-      position: 'absolute', right: spacing.md, bottom: 82 + 180,
+      position: 'absolute', right: spacing.md, bottom: TAB_BAR_HEIGHT + 180,
       alignItems: 'center', gap: spacing.lg,
     },
     railAction: { alignItems: 'center', gap: 4 },
     railCount: { color: colors.onMedia, fontSize: 11, fontWeight: '600' },
     overlay: {
-      position: 'absolute', left: 0, right: 80, bottom: 82 + 90,
+      position: 'absolute', left: 0, right: 80, bottom: TAB_BAR_HEIGHT + 90,
       paddingHorizontal: spacing.lg,
     },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm },
@@ -85,20 +105,50 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
     },
     synopsisRow: { flexDirection: 'row', flexWrap: 'wrap' },
     cta: {
-      position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: 82 + 20,
+      position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: TAB_BAR_HEIGHT + 20,
+    },
+    // Invisible wider hit zone wrapping the thin visual track — 2px is
+    // untappable, 28px vertical touch area makes scrubbing feel natural
+    // without visibly thickening the bar. The +16 on top of the tab bar
+    // height lifts the bar visibly above the tab bar divider so it
+    // reads as a separate control rather than a hairline on the border.
+    progressHitZone: {
+      // Inset from the edges to match the main player's scrubber visual
+      // rhythm (and the CTA / overlay content above). Previous left:0/
+      // right:0 made the bar touch both screen edges, which looked off
+      // compared to the rest of the layout.
+      position: 'absolute', left: spacing.lg, right: spacing.lg,
+      bottom: TAB_BAR_HEIGHT + 6 - 13,
+      height: 28, justifyContent: 'center',
     },
     progressTrack: {
-      position: 'absolute', left: 0, right: 0, bottom: 82,
-      height: 2, backgroundColor: 'rgba(255,255,255,0.14)',
+      height: 3, backgroundColor: 'rgba(255,255,255,0.22)',
+      overflow: 'visible',
     },
     progressFill: { height: '100%', backgroundColor: colors.brand },
+    progressThumb: {
+      position: 'absolute', top: -5,
+      width: 13, height: 13, borderRadius: 7,
+      backgroundColor: colors.brand,
+      // Only visible while the user is dragging — the dot would clutter
+      // the clean DramaBox-style bar otherwise.
+    },
+    centerPlay: {
+      position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    centerPlayIcon: {
+      width: 72, height: 72, borderRadius: 36,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      alignItems: 'center', justifyContent: 'center',
+    },
     scrimOverlay: {
       // Only covers the bottom ~40% — just enough to seat the title, chips,
       // synopsis and CTA on a readable backdrop. Starts fully transparent
       // so the middle of the video stays crisp.
       position: 'absolute', left: 0, right: 0, bottom: 0, height: SCREEN_HEIGHT * 0.42,
     },
-  }), [colors]);
+  }), [colors, TAB_BAR_HEIGHT]);
 
   const mountVideo = isActive || isNeighbour;
   const videoUrl = drama.trailerUrl;
@@ -120,6 +170,47 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
 
   const openDetails = () => router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
 
+  // Drag-to-seek. We capture every finger movement on the wider
+  // `progressHitZone`, convert the x coordinate to a 0..1 ratio, update
+  // the visual progress, and seek on release. Captures the responder
+  // eagerly so the surrounding vertical FlatList can't snatch it as a
+  // page-scroll gesture.
+  const scrubResponder = useMemo(() => PanResponder.create({
+    // On Android, parents (the vertical FlatList above us) can grab a
+    // touch during the capture phase before our child-level responder
+    // sees it. The *Capture variants claim ownership earlier so the
+    // horizontal scrub gesture can't be hijacked as a vertical page
+    // swipe. iOS is fine with just the non-capture variants but these
+    // don't hurt it.
+    onStartShouldSetPanResponderCapture: () => true,
+    onMoveShouldSetPanResponderCapture: () => true,
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+    onPanResponderGrant: (e: GestureResponderEvent) => {
+      isScrubbingRef.current = true;
+      const x = e.nativeEvent.locationX;
+      const ratio = Math.max(0, Math.min(1, x / Math.max(1, trackWidthRef.current)));
+      setProgress(ratio);
+    },
+    onPanResponderMove: (e: GestureResponderEvent) => {
+      const x = e.nativeEvent.locationX;
+      const ratio = Math.max(0, Math.min(1, x / Math.max(1, trackWidthRef.current)));
+      setProgress(ratio);
+    },
+    onPanResponderRelease: (e: GestureResponderEvent) => {
+      const x = e.nativeEvent.locationX;
+      const ratio = Math.max(0, Math.min(1, x / Math.max(1, trackWidthRef.current)));
+      const target = ratio * (durationRef.current || 0);
+      if (videoRef.current && Number.isFinite(target)) {
+        try { videoRef.current.seek(target); } catch {}
+      }
+      isScrubbingRef.current = false;
+    },
+    onPanResponderTerminate: () => { isScrubbingRef.current = false; },
+  }), []);
+
   return (
     <View style={styles.container}>
       {/* Poster underneath — visible while video loads / off-screen. */}
@@ -132,7 +223,9 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
         />
       ) : null}
 
-      {/* Video on top of poster when mounted. */}
+      {/* Video on top of poster when mounted. Tap toggles pause; the
+          centered play icon below surfaces when paused so the user has a
+          clear visual affordance (matches the main player). */}
       {mountVideo && videoUrl ? (
         <Pressable
           onPress={() => setPaused((p) => !p)}
@@ -151,7 +244,12 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
             ignoreSilentSwitch="ignore"
             onProgress={(e) => {
               if (e.seekableDuration > 0) {
-                setProgress(e.currentTime / e.seekableDuration);
+                durationRef.current = e.seekableDuration;
+                // Don't overwrite the scrubber position while the user is
+                // dragging — their finger is authoritative.
+                if (!isScrubbingRef.current) {
+                  setProgress(e.currentTime / e.seekableDuration);
+                }
               }
             }}
             onEnd={() => {
@@ -238,9 +336,35 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
         <Button title="Watch Full Series" onPress={play} fullWidth size="lg" />
       </View>
 
-      {/* Playback progress bar. */}
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
+      {/* Center play icon — only when the user has paused the active
+          trailer. pointerEvents="none" so the tap-to-unpause Pressable
+          below it still receives the touch. */}
+      {isActive && paused && mountVideo ? (
+        <View style={styles.centerPlay} pointerEvents="none">
+          <View style={styles.centerPlayIcon}>
+            <Ionicons name="play" size={36} color={colors.onMedia} />
+          </View>
+        </View>
+      ) : null}
+
+      {/* Playback progress bar with drag-to-seek. Hit zone is 28pt tall
+          for fat-finger targeting; the visible bar is 3pt. Thumb sits at
+          the leading edge of the fill — always visible so users discover
+          the bar is draggable. */}
+      <View
+        style={styles.progressHitZone}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          trackWidthRef.current = w;
+          setTrackWidth(w);
+        }}
+        {...scrubResponder.panHandlers}
+      >
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: trackWidth * Math.max(0, Math.min(1, progress)) }]}>
+            <View style={[styles.progressThumb, { right: -6 }]} />
+          </View>
+        </View>
       </View>
     </View>
   );

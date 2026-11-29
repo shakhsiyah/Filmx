@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -76,6 +77,12 @@ export function PlayerOverlay({
   onShowControls,
 }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // Android's system nav bar / gesture pill sits directly below the
+  // overlay. Bake its height into every bottom-anchored element so the
+  // scrubber and side-rail clear it. iOS already has a comfortable
+  // bottom gradient and doesn't need the extra pad.
+  const bottomInset = Platform.OS === 'android' ? Math.max(insets.bottom, 12) : 0;
   const styles = useMemo(() => StyleSheet.create({
     wrap: { position: 'relative' },
     topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
@@ -103,7 +110,7 @@ export function PlayerOverlay({
     rail: {
       position: 'absolute',
       right: spacing.md,
-      bottom: 220,
+      bottom: 220 + bottomInset,
       alignItems: 'center',
       gap: spacing.lg,
     },
@@ -118,9 +125,11 @@ export function PlayerOverlay({
       left: spacing.lg,
       right: spacing.huge * 1.4,
       bottom: 0,
-      paddingBottom: spacing.lg,
+      // paddingBottom lifts the scrubber above Android's system nav bar
+      // (and keeps the existing 16pt breathing room on iOS).
+      paddingBottom: spacing.lg + bottomInset,
     },
-  }), [colors]);
+  }), [colors, bottomInset]);
   const controlsAnimStyle = useAnimatedStyle(() => ({
     opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
   }));
