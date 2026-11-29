@@ -39,6 +39,10 @@ type DownloadsState = {
     episode: Episode;
     dramaId: string;
     dramaTitle: string;
+    // Full episode list of the drama, in order. When smart downloads is
+    // enabled we use this to auto-queue the next undownloaded episode
+    // after the current one finishes. Ignored when smart mode is off.
+    siblings?: Episode[];
   }) => Promise<void>;
   remove: (episodeId: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -62,7 +66,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
     });
   },
 
-  start: async ({ episode, dramaId, dramaTitle }) => {
+  start: async ({ episode, dramaId, dramaTitle, siblings }) => {
     const current = get().states[episode.id];
     if (current === 'downloading') return;
     if (__DEV__) console.log('[downloads] start()', { id: episode.id, n: episode.number });
@@ -143,6 +147,24 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
           progress: nextProgress,
         };
       });
+
+      // Smart downloads: auto-queue the next undownloaded episode. We
+      // look past the current episode in the provided siblings list and
+      // start the first one that isn't already downloading or done.
+      // Fire-and-forget — it starts a new independent download so this
+      // call returns to the caller normally.
+      if (useAppStore.getState().smartDownloads && siblings?.length) {
+        const nextIdx = siblings.findIndex((e) => e.id === episode.id) + 1;
+        const nextEp = siblings.slice(nextIdx).find((e) => {
+          const st = get().states[e.id];
+          return st !== 'done' && st !== 'downloading';
+        });
+        if (nextEp) {
+          if (__DEV__) console.log('[downloads] smart: queueing next', { id: nextEp.id, n: nextEp.number });
+          // No await — orphan the chain so the UI isn't blocked.
+          void get().start({ episode: nextEp, dramaId, dramaTitle, siblings });
+        }
+      }
     } catch (e: any) {
       if (__DEV__) console.log('[downloads] FAILED', { id: episode.id, err: e?.message, stack: e?.stack?.slice(0, 200) });
       set((s) => {

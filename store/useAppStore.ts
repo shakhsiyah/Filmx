@@ -46,6 +46,13 @@ type AppState = {
   wifiOnlyDownloads: boolean;
   setWifiOnlyDownloads: (v: boolean) => void;
 
+  // Netflix-style smart downloads. When on:
+  //   - finishing a downloaded episode (≥90% watched) auto-deletes it
+  //   - starting a download auto-queues the next unwatched episode
+  // Device-local like wifiOnlyDownloads — a storage/data-consumption pref.
+  smartDownloads: boolean;
+  setSmartDownloads: (v: boolean) => void;
+
   favorites: string[]; // drama ids (My List tab)
   watchlist: string[]; // drama ids (My List tab)
   likedEpisodes: string[]; // episode ids — TikTok-style per-video like
@@ -119,6 +126,9 @@ export const useAppStore = create<AppState>()(
   wifiOnlyDownloads: false,
   setWifiOnlyDownloads: (v) => set({ wifiOnlyDownloads: v }),
 
+  smartDownloads: false,
+  setSmartDownloads: (v) => set({ smartDownloads: v }),
+
   setThemeMode: async (m) => {
     const prev = get().themeMode;
     set({ themeMode: m });
@@ -177,6 +187,20 @@ export const useAppStore = create<AppState>()(
         },
       };
     });
+    // Smart downloads: auto-delete a downloaded episode as soon as it's
+    // been watched end-to-end. Dynamic require avoids a circular import
+    // (useDownloadsStore already imports from this file for the Wi-Fi
+    // preference). Fire-and-forget; failure is silent.
+    if (completed && get().smartDownloads) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const mod = require('@/store/useDownloadsStore');
+        const ds = mod.useDownloadsStore?.getState?.();
+        if (ds && ds.states[episodeId] === 'done') {
+          ds.remove(episodeId).catch(() => {});
+        }
+      } catch {}
+    }
   },
 
   hydrateFromServices: async (userId) => {
@@ -374,6 +398,7 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         watchProgressMap: state.watchProgressMap,
         wifiOnlyDownloads: state.wifiOnlyDownloads,
+        smartDownloads: state.smartDownloads,
       }),
     },
   )

@@ -113,8 +113,15 @@ export default function DramaDetailsScreen() {
     const state = useDownloadsStore.getState().states[ep.id];
     if (state === 'downloading') return;
     if (state === 'done') { removeDownload(ep.id); return; }
-    startDownload({ episode: ep, dramaId: dramaIdForDownload, dramaTitle: dramaTitleForDownload });
-  }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload]);
+    startDownload({
+      episode: ep,
+      dramaId: dramaIdForDownload,
+      dramaTitle: dramaTitleForDownload,
+      // Pass the ordered episode list so smart-downloads can chain the
+      // next undownloaded episode after this one finishes.
+      siblings: episodes,
+    });
+  }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload, episodes]);
   const handlePlayEpisode = useCallback((n: number) => {
     router.push({
       pathname: '/player',

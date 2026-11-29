@@ -27,6 +27,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { shouldUseMock } from '@/lib/env';
+import * as sync from '@/services/offline-sync';
 const INDEX_KEY = '@filmx/offline_index_v1';
 
 export type OfflineEntry = {
@@ -243,6 +244,18 @@ export const downloadEpisode = async (args: {
   idx[episodeId] = entry;
   await writeIndex(idx);
 
+  // Fire-and-forget server mirror. The local download already succeeded
+  // and is playable offline; failing to sync to the server doesn't block
+  // anything the user sees.
+  void sync.recordDownload({
+    episodeId,
+    dramaId,
+    dramaTitle,
+    episodeNumber,
+    sizeBytes,
+    licenseReason: license.reason,
+  });
+
   // Tell iOS we're done processing so it can release the background
   // session. No-op on Android and on foreground sessions. Must come
   // AFTER writeIndex so any pending metadata flush is persisted inside
@@ -281,6 +294,7 @@ export const deleteDownload = async (episodeId: string): Promise<void> => {
   } catch {}
   delete idx[episodeId];
   await writeIndex(idx);
+  void sync.forgetDownload(episodeId);
 };
 
 export const clearAllDownloads = async (): Promise<void> => {
@@ -289,6 +303,7 @@ export const clearAllDownloads = async (): Promise<void> => {
     if (dir.exists) dir.delete();
   } catch {}
   await AsyncStorage.removeItem(INDEX_KEY);
+  void sync.forgetDevice();
 };
 
 /**
