@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -8,21 +8,23 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Episode } from '@/data/types';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
+import { DownloadProgressRing } from '@/components/drama/DownloadProgressRing';
 
 type Props = {
   episode: Episode;
   isUnlocked: boolean;
   isPlaying?: boolean;
   onPress: () => void;
-  // When set, renders a download icon next to the duration. Only the
-  // *state* (idle/downloading/done) is subscribed — NOT progress. A
-  // 4Hz progress tick must not re-render any row, otherwise the parent
-  // ScrollView drops gesture frames and the page feels frozen.
+  // When set, renders a download control next to the duration. Both state
+  // and progress are subscribed with narrow selectors; progress updates
+  // are throttled to 2Hz in the store so only one row re-renders at most
+  // twice per second during a download.
   onToggleDownload?: () => void;
 };
 
 function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownload }: Props) {
   const downloadState = useDownloadsStore((s) => s.states[episode.id]);
+  const downloadProgress = useDownloadsStore((s) => s.progress[episode.id]);
   const { colors } = useTheme();
   const styles = useMemo(() => StyleSheet.create({
     row: {
@@ -121,7 +123,11 @@ function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownl
               style={{ marginLeft: 4, padding: 2, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 24, justifyContent: 'center' }}
             >
               {downloadState === 'downloading' ? (
-                <ActivityIndicator size="small" color={colors.brand} />
+                <DownloadProgressRing
+                  ratio={typeof downloadProgress === 'number' ? downloadProgress : 0}
+                  color={colors.brand}
+                  trackColor={colors.border}
+                />
               ) : (
                 <Ionicons
                   name={downloadState === 'done' ? 'checkmark-circle' : 'cloud-download-outline'}

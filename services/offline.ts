@@ -22,7 +22,8 @@
 // devices — the new File.downloadFileAsync streams to a temp file on iOS
 // and atomically moves into place on completion, which is both safer and
 // what newer SDKs are maintained around.
-import { File, Directory, Paths } from 'expo-file-system';
+import { File, Directory, DownloadTask, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { shouldUseMock } from '@/lib/env';
@@ -189,16 +190,39 @@ export const downloadEpisode = async (args: {
   // consistent with the latest fetch.
   try { if (target.exists) target.delete(); } catch {}
 
-  // Use File.downloadFileAsync (new API). Race against a 90s overall
-  // timeout so a stalled CDN response surfaces a clean failure instead
-  // of iOS killing the app process.
+  // Use DownloadTask with sessionType:'background' so iOS can keep the
+  // native URLSession alive while the app is backgrounded (home button /
+  // screen locked). deferBackgroundSessionCompletion gives us 25s after
+  // the native transfer finishes to write the metadata index and ack —
+  // otherwise iOS calls the session's completion handler as soon as the
+  // file lands, before our JS has run.
+  //
+  // Caveat: if iOS or the user force-kills the app, the native download
+  // still finishes but the JS metadata never gets written. That's the
+  // documented behavior — acceptable for Phase 2a; a full background-
+  // restart flow would need the newer BackgroundFetch API.
+  const useBackground = Platform.OS === 'ios';
+  const task = new DownloadTask(videoUrl, target, {
+    sessionType: useBackground ? 'background' : 'foreground',
+    deferBackgroundSessionCompletion: useBackground,
+    onProgress: onProgress
+      ? (data) => {
+          if (data.totalBytes > 0) {
+            onProgress(data.bytesWritten / data.totalBytes);
+          }
+        }
+      : undefined,
+  });
+  // Race against a 90s overall timeout so a stalled CDN response surfaces
+  // a clean failure instead of leaving the row spinner stuck forever.
   const downloaded = await Promise.race([
-    File.downloadFileAsync(videoUrl, target, { idempotent: true }),
+    task.downloadAsync(),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('download_timeout_90s')), 90_000)),
   ]);
+  if (!downloaded) throw new Error('download_paused');
   if (__DEV__) {
     console.log('[offline] downloadEpisode finished', {
-      episodeId, uri: downloaded.uri,
+      episodeId, uri: downloaded.uri, background: useBackground,
     });
   }
 
@@ -218,6 +242,14 @@ export const downloadEpisode = async (args: {
   const idx = await readIndex();
   idx[episodeId] = entry;
   await writeIndex(idx);
+
+  // Tell iOS we're done processing so it can release the background
+  // session. No-op on Android and on foreground sessions. Must come
+  // AFTER writeIndex so any pending metadata flush is persisted inside
+  // the 25-second deadline.
+  if (useBackground) {
+    try { await task.acknowledgeBackgroundCompletionAsync(); } catch {}
+  }
   return entry;
 };
 

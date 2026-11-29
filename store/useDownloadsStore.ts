@@ -50,9 +50,16 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
 
   hydrate: async () => {
     const list = await offline.listDownloads();
-    const states: Record<string, DownloadState> = {};
-    for (const e of list) states[e.episodeId] = 'done';
-    set({ states, progress: {} });
+    // Merge, don't replace. The drama detail screen calls hydrate() on
+    // every focus — if we replaced the whole states map we'd wipe any
+    // 'downloading' rows still in flight (the native task survives the
+    // navigation, but the UI state would blank out and the spinner would
+    // disappear until the download promise resolves).
+    set((s) => {
+      const nextStates = { ...s.states };
+      for (const e of list) nextStates[e.episodeId] = 'done';
+      return { states: nextStates };
+    });
   },
 
   start: async ({ episode, dramaId, dramaTitle }) => {
@@ -108,11 +115,11 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
       }
       if (!url) throw new Error('no_video_url');
 
-      // No onProgress: native FileSystem fires chunk-level callbacks across
-      // the RN bridge that saturate the JS thread with batched invocations
-      // — even an empty handler is enough to drop ScrollView gesture frames
-      // on the drama detail page. Since the UI shows only an indeterminate
-      // spinner (no %), there's nothing to render from progress anyway.
+      // Throttled progress → store. onProgress is called by the native
+      // DownloadTask at an unspecified rate; we commit to Zustand at
+      // most every 500ms so EpisodeRow re-renders at ~2Hz — enough for
+      // the % display to feel live without dropping ScrollView gestures.
+      let lastTick = 0;
       await offline.downloadEpisode({
         episodeId: episode.id,
         dramaId,
@@ -120,6 +127,12 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
         episodeNumber: episode.number,
         videoUrl: url,
         episodeAccess: episode.access as any,
+        onProgress: (ratio) => {
+          const now = Date.now();
+          if (now - lastTick < 500 && ratio < 1) return;
+          lastTick = now;
+          set((s) => ({ progress: { ...s.progress, [episode.id]: ratio } }));
+        },
       });
       if (__DEV__) console.log('[downloads] done()', { id: episode.id });
       set((s) => {
