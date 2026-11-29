@@ -133,21 +133,38 @@ export default function DramaDetailsScreen() {
     (async () => {
       setError(null);
 
-      // --- Cache seed: show the drama + similar instantly from the home-
-      // screen list cache. No spinner on return visits or when navigating
-      // in from the home grid.
+      // --- Cache seed: drama + episodes from the shared player cache
+      // (written below after a successful network refresh), then similar
+      // dramas from the home-screen list cache. This path is what keeps
+      // the Episodes tab populated in airplane mode and on cold-start
+      // return visits.
+      try {
+        const rawPlayer = await AsyncStorage.getItem(`@filmx/player_${id}_v1`);
+        if (rawPlayer && !cancelled) {
+          const parsed = JSON.parse(rawPlayer) as { drama: Drama; episodes: Episode[] };
+          if (parsed?.drama) {
+            setDrama(parsed.drama);
+            setEpisodes(parsed.episodes ?? []);
+            setLoading(false);
+            seeded = true;
+          }
+        }
+      } catch {}
+
       try {
         const raw = await AsyncStorage.getItem('@filmx/home_dramas_v1');
         if (raw && !cancelled) {
           const all = JSON.parse(raw) as Drama[];
           const d = all.find((x) => x.id === id);
           if (d) {
-            setDrama(d);
+            if (!seeded) {
+              setDrama(d);
+              setLoading(false);
+              seeded = true;
+            }
             setSimilar(
               all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10),
             );
-            setLoading(false);
-            seeded = true;
           }
         }
       } catch {}
