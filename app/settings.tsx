@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Switch, Alert, Image } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Switch, Alert, Image, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,33 @@ import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as account from '@/services/account';
 import { useBranding } from '@/services/branding';
+
+/**
+ * Device region derived from the OS region (not the language). Uses
+ * expo-localization because Hermes on Android often returns a locale
+ * without a region. Loaded ONCE at module eval time — if the native
+ * module isn't linked yet (before the next Xcode build), the try/catch
+ * swallows the throw, we cache "—", and no further renders retry (which
+ * would spam the global error handler with the same missing-module log).
+ */
+let cachedRegion: string | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Localization = require('expo-localization');
+  const code = Localization.getLocales?.()?.[0]?.regionCode;
+  if (code && typeof code === 'string' && code.length === 2) {
+    try {
+      cachedRegion = new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
+    } catch {
+      cachedRegion = code;
+    }
+  } else {
+    cachedRegion = '—';
+  }
+} catch {
+  cachedRegion = '—';
+}
+const detectRegion = (): string => cachedRegion ?? '—';
 
 function appVersion(): string | null {
   try {
@@ -109,13 +136,57 @@ export default function SettingsScreen() {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // Delete-account confirmation modal — SaaS pattern (GitHub/Stripe/
+    // Vercel). Type "DELETE" exactly to arm the destructive button.
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      justifyContent: 'center',
+      padding: spacing.lg,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalBullet: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      marginBottom: 6,
+    },
+    modalInput: {
+      marginTop: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: Platform.OS === 'ios' ? 12 : 8,
+      backgroundColor: colors.bg,
+      color: colors.text,
+      fontSize: 16,
+      letterSpacing: 2,
+    },
+    modalRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+    },
+    modalBtn: {
+      flex: 1,
+      paddingVertical: spacing.md,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
   }), [colors]);
   const [notifEpisodes, setNotifEpisodes] = useState(true);
   const [notifPromos, setNotifPromos] = useState(true);
   const [notifRewards, setNotifRewards] = useState(true);
   // Note: `autoplay` local state removed — the toggle now binds directly to
   // the store-backed autoplayNext + setAutoplayNext (persists to the DB).
-  const [analytics, setAnalytics] = useState(true);
   const logout = useAppStore((s) => s.logout);
   const email = useAppStore((s) => s.user.email);
   // Playback preference lives in the store (mirrored from
@@ -171,11 +242,10 @@ export default function SettingsScreen() {
 
         <Section styles={styles} title="LANGUAGE & REGION">
           <Row colors={colors} styles={styles} icon="language" label="App language" hint="English" />
-          <Row colors={colors} styles={styles} icon="flag-outline" label="Region" hint="United States" />
+          <Row colors={colors} styles={styles} icon="flag-outline" label="Region" hint={detectRegion()} />
         </Section>
 
         <Section styles={styles} title="PRIVACY">
-          <Row colors={colors} styles={styles} icon="analytics-outline" label="Usage analytics" right={<Switch value={analytics} onValueChange={setAnalytics} trackColor={{ true: colors.brand }} />} />
           <Row colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
           <Row colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
           <Row colors={colors} styles={styles} icon="download-outline" label="Download my data" />
@@ -216,37 +286,6 @@ export default function SettingsScreen() {
               </Text>
             ) : null}
           </View>
-        </Section>
-
-        <Section styles={styles} title="ACCOUNT ACTIONS">
-          <Row colors={colors} styles={styles} icon="log-out-outline" label="Log out" onPress={confirmLogout} />
-          <Row colors={colors} styles={styles} icon="trash-outline" label="Delete account" danger
-            onPress={() =>
-              Alert.alert(
-                'Delete account?',
-                'This is permanent. All your data, purchases, and progress will be erased.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: async () => {
-                      try {
-                        await account.deleteAccount();
-                        useAppStore.getState().logout();
-                        router.replace('/(auth)/onboarding');
-                      } catch (e) {
-                        Alert.alert(
-                          'Could not delete account',
-                          e instanceof Error ? e.message : 'Try again later or contact support.',
-                        );
-                      }
-                    },
-                  },
-                ]
-              )
-            }
-          />
         </Section>
 
         {/* Hardcoded footer removed — the ABOUT section above now carries

@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -13,6 +13,7 @@ import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import { useBranding } from '@/services/branding';
 import * as purchases from '@/services/purchases';
+import * as account from '@/services/account';
 import { getSession } from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
 
@@ -127,6 +128,49 @@ export default function ProfileScreen() {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    deleteBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      justifyContent: 'center',
+      padding: spacing.lg,
+    },
+    deleteCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    deleteBullet: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      marginBottom: 6,
+    },
+    deleteInput: {
+      marginTop: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: Platform.OS === 'ios' ? 12 : 8,
+      backgroundColor: colors.bg,
+      color: colors.text,
+      fontSize: 16,
+      letterSpacing: 2,
+    },
+    deleteRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+    },
+    deleteBtn: {
+      flex: 1,
+      paddingVertical: spacing.md,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
   }), [colors]);
 
   // Required by Apple for IAP apps. Asks RevenueCat to pull every past
@@ -170,11 +214,30 @@ export default function ProfileScreen() {
       { text: 'Log out', style: 'destructive', onPress: () => { logout(); router.replace('/(auth)/login'); } },
     ]);
 
-  const confirmDelete = () =>
-    Alert.alert('Delete account?', 'This will permanently remove your account and data. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive' },
-    ]);
+  // Delete-account confirmation. SaaS pattern (GitHub / Stripe / Vercel):
+  // user must type "DELETE" exactly before the red button arms. Modal
+  // rather than Alert so we can render the typed-input gate + a clear
+  // list of what gets erased.
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const canDelete = deleteConfirm.trim().toUpperCase() === 'DELETE' && !deleting;
+  const confirmDelete = () => { setDeleteConfirm(''); setDeleteModalOpen(true); };
+  const runDelete = async () => {
+    if (!canDelete) return;
+    setDeleting(true);
+    try {
+      await account.deleteAccount();
+      useAppStore.getState().logout();
+      setDeleteModalOpen(false);
+      setDeleteConfirm('');
+      router.replace('/(auth)/onboarding');
+    } catch (e) {
+      Alert.alert('Could not delete account', e instanceof Error ? e.message : 'Try again later or contact support.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -255,7 +318,7 @@ export default function ProfileScreen() {
 
         <View style={styles.section}>
           <Text variant="overline" muted style={styles.sectionTitle}>ACCOUNT</Text>
-          <SettingsRow colors={colors} styles={styles} icon="person-outline" label="Edit profile" onPress={() => router.push('/settings')} />
+          <SettingsRow colors={colors} styles={styles} icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="card-outline" label="Purchase history" hint="Coins, episodes, subscriptions" onPress={() => router.push('/purchase-history')} />
           <SettingsRow colors={colors} styles={styles} icon="star-outline" label="Manage subscription" hint={vipActive ? 'VIP active' : 'Not a VIP member'} onPress={() => router.push('/vip')} />
           <SettingsRow
@@ -273,7 +336,6 @@ export default function ProfileScreen() {
           <SettingsRow colors={colors} styles={styles} icon="language" label="Language" hint="English" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="notifications-outline" label="Notifications" hint="New episodes, promos" onPress={() => router.push('/notifications')} />
-          <SettingsRow colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy" onPress={() => router.push('/settings')} />
         </View>
 
         <View style={styles.section}>
@@ -294,6 +356,74 @@ export default function ProfileScreen() {
           {branding.appDisplayName}
         </Text>
       </ScrollView>
+
+      {/* Delete-account confirmation modal. Type "DELETE" to arm the red
+          button — mirrors GitHub / Stripe / Vercel. */}
+      <Modal
+        visible={deleteModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { if (!deleting) setDeleteModalOpen(false); }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.deleteBackdrop}
+        >
+          <View style={styles.deleteCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
+              <Ionicons name="warning" size={24} color={colors.danger} />
+              <Text variant="h3" style={{ color: colors.danger }}>Delete account</Text>
+            </View>
+            <Text variant="body" style={{ marginBottom: spacing.md, lineHeight: 20 }}>
+              This is permanent. We will erase:
+            </Text>
+            {[
+              'All watch history and progress',
+              'Coins, VIP status, and purchased episodes',
+              'Downloads on this device and your watchlist',
+              'Profile, saved preferences, and login',
+            ].map((line) => (
+              <View key={line} style={styles.deleteBullet}>
+                <Ionicons name="close" size={16} color={colors.textMuted} style={{ marginTop: 2 }} />
+                <Text variant="caption" muted style={{ flex: 1 }}>{line}</Text>
+              </View>
+            ))}
+            <Text variant="caption" muted style={{ marginTop: spacing.md }}>
+              Type <Text variant="caption" style={{ color: colors.text, fontWeight: '800' }}>DELETE</Text> to confirm:
+            </Text>
+            <TextInput
+              value={deleteConfirm}
+              onChangeText={setDeleteConfirm}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!deleting}
+              placeholder="DELETE"
+              placeholderTextColor={colors.textDim}
+              style={styles.deleteInput}
+            />
+            <View style={styles.deleteRow}>
+              <Pressable
+                onPress={() => { if (!deleting) setDeleteModalOpen(false); }}
+                style={[styles.deleteBtn, { backgroundColor: colors.surfaceAlt }]}
+              >
+                <Text variant="bodyBold">Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={runDelete}
+                disabled={!canDelete}
+                style={[
+                  styles.deleteBtn,
+                  { backgroundColor: canDelete ? colors.danger : colors.surfaceAlt, opacity: canDelete ? 1 : 0.5 },
+                ]}
+              >
+                <Text variant="bodyBold" style={{ color: canDelete ? colors.textInverse : colors.textMuted }}>
+                  {deleting ? 'Deleting…' : 'Delete forever'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
