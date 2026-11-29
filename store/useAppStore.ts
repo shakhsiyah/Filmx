@@ -40,6 +40,12 @@ type AppState = {
   themeMode: 'dark' | 'light' | 'system';
   setThemeMode: (m: 'dark' | 'light' | 'system') => Promise<void>;
 
+  // Download-over-cellular guard. Device-local (not DB-synced) because it's
+  // a per-network preference — the user's Wi-Fi at home vs. their mobile
+  // data allowance is a device thing, not an account thing.
+  wifiOnlyDownloads: boolean;
+  setWifiOnlyDownloads: (v: boolean) => void;
+
   favorites: string[]; // drama ids (My List tab)
   watchlist: string[]; // drama ids (My List tab)
   likedEpisodes: string[]; // episode ids — TikTok-style per-video like
@@ -109,6 +115,9 @@ export const useAppStore = create<AppState>()(
   },
 
   themeMode: 'system',
+
+  wifiOnlyDownloads: false,
+  setWifiOnlyDownloads: (v) => set({ wifiOnlyDownloads: v }),
 
   setThemeMode: async (m) => {
     const prev = get().themeMode;
@@ -362,7 +371,10 @@ export const useAppStore = create<AppState>()(
       storage: createJSONStorage(() => AsyncStorage),
       // Only persist watch progress — likes and saves come back from Supabase on
       // hydrate, so they don't need to be written to AsyncStorage.
-      partialize: (state) => ({ watchProgressMap: state.watchProgressMap }),
+      partialize: (state) => ({
+        watchProgressMap: state.watchProgressMap,
+        wifiOnlyDownloads: state.wifiOnlyDownloads,
+      }),
     },
   )
 );

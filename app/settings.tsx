@@ -115,7 +115,6 @@ export default function SettingsScreen() {
   const [notifRewards, setNotifRewards] = useState(true);
   // Note: `autoplay` local state removed — the toggle now binds directly to
   // the store-backed autoplayNext + setAutoplayNext (persists to the DB).
-  const [downloads, setDownloads] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const logout = useAppStore((s) => s.logout);
   const email = useAppStore((s) => s.user.email);
@@ -123,6 +122,8 @@ export default function SettingsScreen() {
   // public.user_preferences). setAutoplayNext persists immediately.
   const autoplayNext = useAppStore((s) => s.autoplayNext);
   const setAutoplayNext = useAppStore((s) => s.setAutoplayNext);
+  const wifiOnlyDownloads = useAppStore((s) => s.wifiOnlyDownloads);
+  const setWifiOnlyDownloads = useAppStore((s) => s.setWifiOnlyDownloads);
 
   const confirmLogout = () =>
     Alert.alert('Log out?', 'You will need to sign in again.', [
@@ -153,7 +154,7 @@ export default function SettingsScreen() {
 
         <Section styles={styles} title="PLAYBACK">
           <Row colors={colors} styles={styles} icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplayNext} onValueChange={setAutoplayNext} trackColor={{ true: colors.brand }} />} />
-          <Row colors={colors} styles={styles} icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={downloads} onValueChange={setDownloads} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={wifiOnlyDownloads} onValueChange={setWifiOnlyDownloads} trackColor={{ true: colors.brand }} />} />
           <Row colors={colors} styles={styles} icon="download-outline" label="Manage downloads" hint="Delete offline episodes" onPress={() => router.push('/downloads')} />
           <Row colors={colors} styles={styles} icon="videocam-outline" label="Video quality" hint="Auto" />
           <Row colors={colors} styles={styles} icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" />

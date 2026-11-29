@@ -3,6 +3,22 @@ import * as offline from '@/services/offline';
 import * as streaming from '@/services/streaming';
 import { Alert } from 'react-native';
 import type { Episode } from '@/data/types';
+import { useAppStore } from '@/store/useAppStore';
+
+// expo-network is a native module. Loading it via `import` at the top of
+// the file crashes the entire downloads screen when the native binary
+// isn't linked yet (e.g. right after `expo install` but before the next
+// Xcode build). Resolve it lazily via require() so a missing module just
+// makes the netcheck fail — the fail-safe path below then blocks the
+// download rather than taking down the app.
+let Network: typeof import('expo-network') | null = null;
+let networkLoadError: string | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Network = require('expo-network');
+} catch (e: any) {
+  networkLoadError = e?.message ?? 'expo-network not linked';
+}
 
 /**
  * Separate store from useAppStore so download-progress updates don't force
@@ -43,6 +59,36 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
     const current = get().states[episode.id];
     if (current === 'downloading') return;
     if (__DEV__) console.log('[downloads] start()', { id: episode.id, n: episode.number });
+
+    // Wi-Fi only guard. If the preference is on and we're on cellular
+    // (or unknown / no connection), bail with a friendly alert before
+    // touching the network. Fail-safe: if the native netcheck throws
+    // (e.g. expo-network not linked yet), we BLOCK rather than allow —
+    // otherwise the "Wi-Fi only" toggle silently lies to the user and
+    // their cellular data gets eaten.
+    const wifiOnly = useAppStore.getState().wifiOnlyDownloads;
+    if (__DEV__) console.log('[downloads] wifiOnlyDownloads pref =', wifiOnly);
+    if (wifiOnly) {
+      let isWifi = false;
+      let netErr: string | null = networkLoadError;
+      if (Network) {
+        try {
+          const net = await Network.getNetworkStateAsync();
+          if (__DEV__) console.log('[downloads] netstate', net);
+          isWifi = net.type === Network.NetworkStateType.WIFI && net.isConnected === true;
+        } catch (e: any) {
+          netErr = e?.message ?? String(e);
+          if (__DEV__) console.warn('[downloads] netcheck failed', netErr);
+        }
+      }
+      if (!isWifi) {
+        Alert.alert(
+          'Connect to Wi-Fi to download',
+          "You've set downloads to Wi-Fi only, so episodes won't save over mobile data. To continue:\n\n• Connect to a Wi-Fi network, or\n• Open Settings → Playback and turn off \"Downloads over Wi-Fi only\".",
+        );
+        return;
+      }
+    }
 
     set((s) => ({ states: { ...s.states, [episode.id]: 'downloading' } }));
 
