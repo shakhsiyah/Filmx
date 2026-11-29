@@ -134,7 +134,7 @@ PODS:
     - ExpoModulesCore
   - ExpoDomWebView (58.0.2):
     - ExpoModulesCore
-  - ExpoFileSystem (58.0.13):
+  - ExpoFileSystem (58.0.15):
     - ExpoModulesCore
   - ExpoFont (58.0.12):
     - ExpoModulesCore
@@ -2895,7 +2895,7 @@ SPEC CHECKSUMS:
   ExpoBlur: 2e537f983b0e99ff2eb4d2f83e832547b5c6424f
   ExpoDevice: e66f7502d02e0bcab94ccb60385196772b27b283
   ExpoDomWebView: 0d5f78af2d77c988ed5032ec33c0729d3f27936d
-  ExpoFileSystem: 28decdbda0c47127888bd16a7ecd53aee27e9af9
+  ExpoFileSystem: 04cfd56decbe8522feeeec50f4c2ebfb3d252a1b
   ExpoFont: 5471ff1ce8e24deb7bb1061a535e6661688e2dbd
   ExpoGlassEffect: 7c0e3917cb58499620eeaa779c17610c3860614a
   ExpoHaptics: d332de1aa87ae6c3d63b1e5cc55a66797a830aef

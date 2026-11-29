@@ -33,6 +33,7 @@ import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as streaming from '@/services/streaming';
 import * as analytics from '@/services/analytics';
+import * as offline from '@/services/offline';
 import * as rewardedAds from '@/services/rewardedAds';
 import { getMonetizationSettings, useMonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
@@ -191,6 +192,18 @@ export default function PlayerScreen() {
       setDrama(d);
       setEpisodes(eps);
       setIsPlayerLoading(false);
+      // Hydrate local file URIs for any episodes the user has downloaded,
+      // so sourceFor() picks them up immediately and skips signing.
+      Promise.all(
+        eps.map(async (ep) => {
+          const entry = await offline.getDownload(ep.id);
+          return entry ? ([ep.id, entry.localUri] as const) : null;
+        }),
+      ).then((pairs) => {
+        const next: Record<string, string> = {};
+        for (const p of pairs) if (p) next[p[0]] = p[1];
+        if (Object.keys(next).length > 0) setOfflineUrls(next);
+      }).catch(() => {});
       if (!setIndex) return;
       const idx = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
       setActiveIndex(idx);
@@ -339,6 +352,10 @@ export default function PlayerScreen() {
   // previously-visited episode reuses the fetched URL immediately instead of
   // waiting 30s for a new Edge Function call.
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  // Local file URLs for episodes downloaded via services/offline.ts. When
+  // present, sourceFor() returns the local file so playback works offline
+  // AND skips the network round-trip for signed URL resolution.
+  const [offlineUrls, setOfflineUrls] = useState<Record<string, string>>({});
   const [resumeSeconds, setResumeSeconds] = useState(0);
   const resumeSecondsRef = useRef(0);
 
@@ -740,7 +757,9 @@ export default function PlayerScreen() {
 
   // Resolved URI for an episode. Empty string while no URL is available yet.
   const sourceFor = (ep: Episode) => {
-    const url = (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
+    // Prefer the local sandbox file when the episode has been downloaded —
+    // it plays without any network at all (works in airplane mode).
+    const url = offlineUrls[ep.id] || (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') || signedUrls[ep.id] || '';
     if (__DEV__ && !url) console.log(`[player] no URL for ep ${ep.id} "${ep.title}" — videoUrl="${ep.videoUrl}" signed=${!!signedUrls[ep.id]}`);
     return url;
   };

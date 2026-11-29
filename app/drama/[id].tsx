@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
 import { useAppStore } from '@/store/useAppStore';
+import { useDownloadsStore } from '@/store/useDownloadsStore';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -98,6 +99,29 @@ export default function DramaDetailsScreen() {
   const favorites = useAppStore((s) => s.favorites);
   const watchlist = useAppStore((s) => s.watchlist);
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  // Downloads live in their own Zustand store so progress ticks only
+  // re-render the subscribing EpisodeRow — the whole drama detail page
+  // stays still while a download runs.
+  const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
+  const startDownload = useDownloadsStore((s) => s.start);
+  const removeDownload = useDownloadsStore((s) => s.remove);
+  useEffect(() => { hydrateDownloads(); }, [hydrateDownloads]);
+
+  const dramaIdForDownload = drama?.id ?? '';
+  const dramaTitleForDownload = drama?.title ?? '';
+  const handleToggleDownload = useCallback((ep: Episode) => {
+    const state = useDownloadsStore.getState().states[ep.id];
+    if (state === 'downloading') return;
+    if (state === 'done') { removeDownload(ep.id); return; }
+    startDownload({ episode: ep, dramaId: dramaIdForDownload, dramaTitle: dramaTitleForDownload });
+  }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload]);
+  const handlePlayEpisode = useCallback((n: number) => {
+    router.push({
+      pathname: '/player',
+      params: { dramaId: dramaIdForDownload, episodeNumber: String(n) },
+    });
+  }, [dramaIdForDownload]);
+  const unlockedSet = useMemo(() => new Set(unlockedEpisodes), [unlockedEpisodes]);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
 
@@ -281,9 +305,10 @@ export default function DramaDetailsScreen() {
               <EpisodeRow
                 key={ep.id}
                 episode={ep}
-                isUnlocked={ep.access === 'free' || unlockedEpisodes.includes(ep.id)}
+                isUnlocked={ep.access === 'free' || unlockedSet.has(ep.id)}
                 isPlaying={false}
-                onPress={() => play(ep.number)}
+                onPress={() => handlePlayEpisode(ep.number)}
+                onToggleDownload={() => handleToggleDownload(ep)}
               />
             ))}
             {episodes.length > 20 ? (

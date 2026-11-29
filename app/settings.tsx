@@ -154,6 +154,7 @@ export default function SettingsScreen() {
         <Section styles={styles} title="PLAYBACK">
           <Row colors={colors} styles={styles} icon="play-circle-outline" label="Autoplay next episode" right={<Switch value={autoplayNext} onValueChange={setAutoplayNext} trackColor={{ true: colors.brand }} />} />
           <Row colors={colors} styles={styles} icon="cloud-download-outline" label="Downloads over Wi-Fi only" right={<Switch value={downloads} onValueChange={setDownloads} trackColor={{ true: colors.brand }} />} />
+          <Row colors={colors} styles={styles} icon="download-outline" label="Manage downloads" hint="Delete offline episodes" onPress={() => router.push('/downloads')} />
           <Row colors={colors} styles={styles} icon="videocam-outline" label="Video quality" hint="Auto" />
           <Row colors={colors} styles={styles} icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" />
         </Section>

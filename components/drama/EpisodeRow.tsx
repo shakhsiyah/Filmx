@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -7,15 +7,22 @@ import { Badge } from '@/components/ui/Badge';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Episode } from '@/data/types';
+import { useDownloadsStore } from '@/store/useDownloadsStore';
 
 type Props = {
   episode: Episode;
   isUnlocked: boolean;
   isPlaying?: boolean;
   onPress: () => void;
+  // When set, renders a download icon next to the duration. Only the
+  // *state* (idle/downloading/done) is subscribed — NOT progress. A
+  // 4Hz progress tick must not re-render any row, otherwise the parent
+  // ScrollView drops gesture frames and the page feels frozen.
+  onToggleDownload?: () => void;
 };
 
-export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
+function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownload }: Props) {
+  const downloadState = useDownloadsStore((s) => s.states[episode.id]);
   const { colors } = useTheme();
   const styles = useMemo(() => StyleSheet.create({
     row: {
@@ -107,6 +114,23 @@ export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
           <Text variant="small" muted>
             {Math.round(episode.durationSec / 60) || 1}m
           </Text>
+          {onToggleDownload ? (
+            <Pressable
+              onPress={(e) => { e.stopPropagation?.(); onToggleDownload(); }}
+              hitSlop={10}
+              style={{ marginLeft: 4, padding: 2, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 24, justifyContent: 'center' }}
+            >
+              {downloadState === 'downloading' ? (
+                <ActivityIndicator size="small" color={colors.brand} />
+              ) : (
+                <Ionicons
+                  name={downloadState === 'done' ? 'checkmark-circle' : 'cloud-download-outline'}
+                  size={18}
+                  color={downloadState === 'done' ? colors.success : colors.text}
+                />
+              )}
+            </Pressable>
+          ) : null}
         </View>
         <Text variant="caption" muted numberOfLines={2} style={{ marginTop: 2 }}>
           {episode.synopsis}
@@ -116,4 +140,10 @@ export function EpisodeRow({ episode, isUnlocked, isPlaying, onPress }: Props) {
     </Pressable>
   );
 }
+
+// Memoize so a progress tick in the downloads store (which only mutates
+// the *downloading* row's own state slice) can't bubble up into a parent
+// re-render and trigger reconciliation of every row — that was dropping
+// scroll gesture frames on the drama detail page.
+export const EpisodeRow = React.memo(EpisodeRowImpl);
 
