@@ -33,6 +33,12 @@ export const env = {
   // to test the flow. Replace with the real ad unit IDs for production builds.
   admobIosRewardedUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID),
   admobAndroidRewardedUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID),
+
+  // AdMob interstitial ad unit IDs — shown between episodes for non-VIP
+  // users (DramaBox pattern). Same fallback-to-TestIds behaviour as the
+  // rewarded unit above.
+  admobIosInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID),
+  admobAndroidInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID),
 } as const;
 
 // Narrower helpers used by services.

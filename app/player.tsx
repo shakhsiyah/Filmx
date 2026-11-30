@@ -39,6 +39,7 @@ import { getMonetizationSettings, useMonetizationSettings } from '@/services/mon
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
 import { LiveActivityPlaybackSync } from '@/services/liveActivity';
+import * as interstitialAds from '@/services/interstitialAds';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -156,6 +157,13 @@ export default function PlayerScreen() {
 
   // Flush analytics on unmount so we don't drop the last batch.
   useEffect(() => () => { analytics.flushAnalytics(); }, []);
+
+  // Kick off the inter-episode interstitial preload so the first ad is
+  // ready by the time episode 1 finishes. Skipped for VIP — they never
+  // see the ad, so no reason to request one.
+  useEffect(() => {
+    if (!vipActive) interstitialAds.warmUp();
+  }, [vipActive]);
 
   // Re-fetch the signed URL for the current episode (called on error or foreground resume).
   const refreshSignedUrl = useCallback(async () => {
@@ -745,12 +753,23 @@ export default function PlayerScreen() {
     }
   };
 
-  const goToNext = () => {
-    if (activeIndex < episodes.length - 1) {
-      const next = activeIndex + 1;
-      listRef.current?.scrollToIndex({ index: next, animated: true });
-      setActiveIndex(next);
-    }
+  const goToNext = async () => {
+    if (activeIndex >= episodes.length - 1) return;
+    const next = activeIndex + 1;
+    const nextEp = episodes[next];
+    // Ad eligibility: VIP always skips. Users who actually paid COINS to
+    // unlock the next episode also skip (don't double-charge with
+    // attention). Everyone else — including free episodes — gets an ad
+    // on every boundary.
+    const nextEpisodeUnlocked = unlockedEpisodes.includes(nextEp?.id ?? '');
+    try {
+      await interstitialAds.maybeShowInterEpisode({
+        isVip: vipActive,
+        nextEpisodeUnlocked,
+      });
+    } catch { /* ad is best-effort — never block playback */ }
+    listRef.current?.scrollToIndex({ index: next, animated: true });
+    setActiveIndex(next);
   };
 
   const activeEpisode = episodes[activeIndex];
