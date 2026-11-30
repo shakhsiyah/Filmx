@@ -14,6 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.originmax1.app",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
@@ -39,6 +40,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-apple-authentication",
       [
         "expo-image-picker",
         {
@@ -84,7 +86,25 @@
           }
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.455976239861-r3vu74toe2agaim7gjdq9qk6n98sh6vl"
+        }
+      ],
+      [
+        "react-native-fbsdk-next",
+        {
+          "appID": "1427798472877888",
+          "clientToken": "c1a5da57487c489c53557796f53d9dc0",
+          "displayName": "Origin Max",
+          "scheme": "fb1427798472877888",
+          "advertiserIDCollectionEnabled": false,
+          "autoLogAppEventsEnabled": false,
+          "isAutoInitEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -70,6 +70,51 @@ export default function LoginScreen() {
     }
   };
 
+  const signInWithApple = async () => {
+    setLoading(true);
+    try {
+      const session = await authService.signInWithApple();
+      await hydrate(session.userId);
+      login();
+      router.replace('/(tabs)/home');
+    } catch (e) {
+      if (authService.isAppleCancelError(e)) return;
+      Alert.alert('Apple Sign-In failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    setLoading(true);
+    try {
+      const session = await authService.signInWithGoogle();
+      await hydrate(session.userId);
+      login();
+      router.replace('/(tabs)/home');
+    } catch (e) {
+      if (authService.isGoogleCancelError(e)) return;
+      Alert.alert('Google Sign-In failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithFacebook = async () => {
+    setLoading(true);
+    try {
+      const session = await authService.signInWithFacebook();
+      await hydrate(session.userId);
+      login();
+      router.replace('/(tabs)/home');
+    } catch (e) {
+      if (authService.isFacebookCancelError(e)) return;
+      Alert.alert('Facebook Sign-In failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Screen edges={['top', 'bottom']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -114,11 +159,34 @@ export default function LoginScreen() {
             </View>
 
             <View style={styles.socialRow}>
-              {(['logo-apple', 'logo-google', 'logo-facebook'] as const).map((icon) => (
-                <Pressable key={icon} style={styles.socialBtn} onPress={submit}>
-                  <Ionicons name={icon} size={22} color={colors.text} />
+              {Platform.OS === 'ios' && (
+                <Pressable
+                  style={styles.socialBtn}
+                  onPress={signInWithApple}
+                  disabled={loading}
+                  accessibilityLabel="Continue with Apple"
+                >
+                  <Ionicons name="logo-apple" size={22} color={colors.text} />
                 </Pressable>
-              ))}
+              )}
+              <Pressable
+                style={styles.socialBtn}
+                onPress={signInWithGoogle}
+                disabled={loading}
+                accessibilityLabel="Continue with Google"
+              >
+                <Ionicons name="logo-google" size={22} color={colors.text} />
+              </Pressable>
+              {Platform.OS === 'ios' && (
+                <Pressable
+                  style={styles.socialBtn}
+                  onPress={signInWithFacebook}
+                  disabled={loading}
+                  accessibilityLabel="Continue with Facebook"
+                >
+                  <Ionicons name="logo-facebook" size={22} color={colors.text} />
+                </Pressable>
+              )}
             </View>
 
             <View style={styles.footer}>

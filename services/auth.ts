@@ -1,3 +1,14 @@
+import { Platform } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import {
+  GoogleSignin,
+  statusCodes as googleStatusCodes,
+} from '@react-native-google-signin/google-signin';
+import {
+  LoginManager as FBLoginManager,
+  AuthenticationToken as FBAuthenticationToken,
+  Settings as FBSettings,
+} from 'react-native-fbsdk-next';
 import { supabase, getSupabase } from '@/lib/supabase';
 import { shouldUseMock, env } from '@/lib/env';
 
@@ -72,6 +83,160 @@ export const signUpWithPassword = async (email: string, password: string, displa
     email: data.user!.email ?? null,
     accessToken: data.session.access_token,
   };
+};
+
+// Sign in with Apple. Supabase's signInWithIdToken creates a new user if the
+// Apple account is unknown and signs in otherwise — same call handles both
+// registration and login. Apple only returns the user's full name on the very
+// first sign-in, so we persist it to user_metadata.display_name when present.
+export const signInWithApple = async (): Promise<AuthSession> => {
+  if (shouldUseMock()) return mockSession;
+  if (Platform.OS !== 'ios') throw new Error('Apple Sign-In is only available on iOS.');
+
+  const credential = await AppleAuthentication.signInAsync({
+    requestedScopes: [
+      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+      AppleAuthentication.AppleAuthenticationScope.EMAIL,
+    ],
+  });
+
+  const identityToken = credential.identityToken;
+  if (!identityToken) throw new Error('Apple did not return an identity token.');
+
+  const client = supabase();
+  const { data, error } = await client.auth.signInWithIdToken({
+    provider: 'apple',
+    token: identityToken,
+  });
+  if (error) throw error;
+
+  const fullName = credential.fullName;
+  const displayName = [fullName?.givenName, fullName?.familyName].filter(Boolean).join(' ').trim();
+  if (displayName && !data.user.user_metadata?.display_name) {
+    await client.auth.updateUser({ data: { display_name: displayName } });
+  }
+
+  return {
+    userId: data.user.id,
+    email: data.user.email ?? credential.email ?? null,
+    accessToken: data.session!.access_token,
+  };
+};
+
+// Surface user-cancelled Apple Sign-In so callers can skip the error alert.
+export const isAppleCancelError = (e: unknown): boolean => {
+  const code = (e as { code?: string })?.code;
+  return code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED';
+};
+
+// Lazy, idempotent GoogleSignin.configure — safe to call on every sign-in.
+let googleConfigured = false;
+const ensureGoogleConfigured = (): void => {
+  if (googleConfigured) return;
+  if (!env.googleWebClientId) {
+    throw new Error('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is not set.');
+  }
+  GoogleSignin.configure({
+    webClientId: env.googleWebClientId,
+    iosClientId: env.googleIosClientId,
+  });
+  googleConfigured = true;
+};
+
+// Sign in with Google. Same dynamic pattern as Apple — Supabase's
+// signInWithIdToken registers the user on first sign-in and logs them in on
+// return. Captures the Google-provided display name on first sign-in.
+export const signInWithGoogle = async (): Promise<AuthSession> => {
+  if (shouldUseMock()) return mockSession;
+  ensureGoogleConfigured();
+
+  if (Platform.OS === 'android') {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  }
+
+  const result = await GoogleSignin.signIn();
+  // google-signin v13+ returns { type: 'success' | 'cancelled', data? }
+  // Older versions returned the user object directly. Normalise both.
+  const userInfo: any = (result as any)?.data ?? result;
+  const idToken: string | undefined = userInfo?.idToken ?? userInfo?.user?.idToken;
+  if (!idToken) throw new Error('Google did not return an ID token.');
+
+  const client = supabase();
+  const { data, error } = await client.auth.signInWithIdToken({
+    provider: 'google',
+    token: idToken,
+  });
+  if (error) throw error;
+
+  const googleName: string | undefined = userInfo?.user?.name ?? userInfo?.name;
+  if (googleName && !data.user.user_metadata?.display_name) {
+    await client.auth.updateUser({ data: { display_name: googleName } });
+  }
+
+  return {
+    userId: data.user.id,
+    email: data.user.email ?? userInfo?.user?.email ?? null,
+    accessToken: data.session!.access_token,
+  };
+};
+
+export const isGoogleCancelError = (e: unknown): boolean => {
+  const code = (e as { code?: string })?.code;
+  return (
+    code === googleStatusCodes.SIGN_IN_CANCELLED ||
+    code === googleStatusCodes.IN_PROGRESS
+  );
+};
+
+// Generates a non-cryptographic random nonce. Supabase hashes it and compares
+// against the nonce claim embedded in Facebook's signed OIDC token.
+const makeNonce = (): string =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
+// Sign in with Facebook using iOS Limited Login (iOS 14+). FBSDK auto-inits
+// from Info.plist (FacebookAppID / FacebookClientToken) at app launch; we
+// just invoke the login manager. Returns an OIDC JWT that Supabase verifies
+// via signInWithIdToken. Android would need the web OAuth redirect flow.
+export const signInWithFacebook = async (): Promise<AuthSession> => {
+  if (shouldUseMock()) return mockSession;
+  if (Platform.OS !== 'ios') {
+    throw new Error('Facebook Sign-In is currently only wired up for iOS.');
+  }
+
+  const nonce = makeNonce();
+  const result = await FBLoginManager.logInWithPermissions(
+    ['public_profile', 'email'],
+    'limited',
+    nonce,
+  );
+  if (result.isCancelled) {
+    const err: any = new Error('cancelled');
+    err.code = 'FB_CANCELLED';
+    throw err;
+  }
+
+  const tokenData = await FBAuthenticationToken.getAuthenticationTokenIOS();
+  const idToken = tokenData?.authenticationToken;
+  if (!idToken) throw new Error('Facebook did not return an authentication token.');
+
+  const client = supabase();
+  const { data, error } = await client.auth.signInWithIdToken({
+    provider: 'facebook',
+    token: idToken,
+    nonce,
+  });
+  if (error) throw error;
+
+  return {
+    userId: data.user.id,
+    email: data.user.email ?? null,
+    accessToken: data.session!.access_token,
+  };
+};
+
+export const isFacebookCancelError = (e: unknown): boolean => {
+  const code = (e as { code?: string })?.code;
+  return code === 'FB_CANCELLED';
 };
 
 export const signOut = async (): Promise<void> => {

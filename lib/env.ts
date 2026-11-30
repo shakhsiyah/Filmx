@@ -39,6 +39,20 @@ export const env = {
   // rewarded unit above.
   admobIosInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID),
   admobAndroidInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID),
+
+  // Google Sign-In OAuth client IDs (Google Cloud Console → Credentials).
+  // webClientId is required by Supabase to verify the ID token; iosClientId
+  // is the native iOS OAuth client. Android uses webClientId only (plus the
+  // SHA-1 fingerprint registered in Cloud Console).
+  googleWebClientId: readString(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID),
+  googleIosClientId: readString(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID),
+
+  // Facebook Login (developers.facebook.com → App → Settings → Basic).
+  // App ID identifies the FB app; client token enables Limited Login (iOS 14+)
+  // without the classic App Review process. Both values are embedded in the
+  // native binary via the Expo plugin + Info.plist.
+  facebookAppId: readString(process.env.EXPO_PUBLIC_FACEBOOK_APP_ID),
+  facebookClientToken: readString(process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN),
 } as const;
 
 // Narrower helpers used by services.

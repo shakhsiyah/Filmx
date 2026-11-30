@@ -37,6 +37,18 @@
 				<string>exp+filmx</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.455976239861-r3vu74toe2agaim7gjdq9qk6n98sh6vl</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb1427798472877888</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
@@ -118,5 +130,11 @@
 	<string>Dark</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>FacebookAppID</key>
+	<string>1427798472877888</string>
+	<key>FacebookClientToken</key>
+	<string>c1a5da57487c489c53557796f53d9dc0</string>
+	<key>FacebookDisplayName</key>
+	<string>Origin Max</string>
 </dict>
 </plist>
