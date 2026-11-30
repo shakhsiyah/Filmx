@@ -25,6 +25,7 @@ import { Chip } from '@/components/ui/Chip';
 import { PlayerOverlay } from '@/components/player/PlayerOverlay';
 import { PaywallModal } from '@/components/player/PaywallModal';
 import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
+import { RemoveAdsModal } from '@/components/player/RemoveAdsModal';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
@@ -141,6 +142,12 @@ export default function PlayerScreen() {
   // from an earlier mount are never reused for a player that is loading anew.
   const mountTokensRef = useRef<Record<string, number>>({});
   const tokenCounterRef = useRef(0);
+  // Pre-roll + mid-roll ad gates. One of each per episode id so a mid-roll
+  // doesn't fire twice when onProgress ticks past 50% multiple times. Lives
+  // alongside the rest of the player's refs so these hooks are above every
+  // early return (Rules of Hooks).
+  const prerollFiredRef = useRef<Record<string, boolean>>({});
+  const midrollFiredRef = useRef<Record<string, boolean>>({});
   const userDraggedRef = useRef(false);
   // The episode the player was opened on. Its poster is shown while it loads;
   // after a swipe no poster is shown between episodes.
@@ -372,6 +379,11 @@ export default function PlayerScreen() {
   // automatically. Any explicit action (Watch ad, Use coins, Join VIP) closes
   // the whole flow.
   const [paywallOpen, setPaywallOpen] = useState(false);
+  // "Unlock no Ads" modal — distinct from the content-unlock paywall.
+  // Opens from the top-right chip or when the user taps anywhere during
+  // a VIP upsell moment.
+  const [removeAdsOpen, setRemoveAdsOpen] = useState(false);
+  const [removeAdsBusy, setRemoveAdsBusy] = useState(false);
   // Set when the user navigates away from the paywall to /coin-store or /vip.
   // When the player regains focus, if this ref is true AND ads are available
   // we open the UnlockPromptModal — same retention save as closing the paywall.
@@ -757,19 +769,46 @@ export default function PlayerScreen() {
     if (activeIndex >= episodes.length - 1) return;
     const next = activeIndex + 1;
     const nextEp = episodes[next];
-    // Ad eligibility: VIP always skips. Users who actually paid COINS to
-    // unlock the next episode also skip (don't double-charge with
-    // attention). Everyone else — including free episodes — gets an ad
-    // on every boundary.
-    const nextEpisodeUnlocked = unlockedEpisodes.includes(nextEp?.id ?? '');
-    try {
-      await interstitialAds.maybeShowInterEpisode({
-        isVip: vipActive,
-        nextEpisodeUnlocked,
-      });
-    } catch { /* ad is best-effort — never block playback */ }
+    // Inter-episode ad (slot 3 of 3). Same gating as pre-roll and
+    // mid-roll — VIP or users who've already paid coins to go ad-free
+    // on the next episode skip. All other transitions show an ad.
+    // showInterstitialWithPause pauses first so the next episode
+    // doesn't autoplay unmuted behind the AdMob overlay.
+    await showInterstitialWithPause(unlockedEpisodes.includes(nextEp?.id ?? ''));
     listRef.current?.scrollToIndex({ index: next, animated: true });
     setActiveIndex(next);
+  };
+
+  /**
+   * Show an interstitial while the video is paused, then resume. Used by
+   * all three slots (pre-roll / mid-roll / inter-episode) so the video
+   * never plays unmuted behind the AdMob overlay AND we don't trip over
+   * ref.seek() calls that were breaking the second mid-roll.
+   */
+  const showInterstitialWithPause = async (episodeAdFree: boolean) => {
+    const wasPaused = paused;
+    setPaused(true);
+    try {
+      await interstitialAds.maybeShow({ isVip: vipActive, episodeAdFree });
+    } catch {
+      /* ad is best-effort — never block playback */
+    }
+    // Only auto-resume if the user wasn't already paused before the ad.
+    if (!wasPaused) setPaused(false);
+  };
+
+  /** Fire a pre-roll ad before the active episode starts. Called from onLoad. */
+  const triggerPreRoll = async (ep: Episode) => {
+    if (prerollFiredRef.current[ep.id]) return;
+    prerollFiredRef.current[ep.id] = true;
+    await showInterstitialWithPause(unlockedEpisodes.includes(ep.id));
+  };
+
+  /** Fire a mid-roll ad ~halfway through the active episode. Called from onProgress. */
+  const triggerMidRoll = async (ep: Episode) => {
+    if (midrollFiredRef.current[ep.id]) return;
+    midrollFiredRef.current[ep.id] = true;
+    await showInterstitialWithPause(unlockedEpisodes.includes(ep.id));
   };
 
   const activeEpisode = episodes[activeIndex];
@@ -908,6 +947,9 @@ export default function PlayerScreen() {
                     positionsRef.current[ep.id] = resume;
                     if (isActive) currentTimeRef.current = resume;
                   }
+                  // Pre-roll (slot 1 of 3). Fired once per mount for the
+                  // active episode only; neighbours don't request ads.
+                  if (isActive) { triggerPreRoll(ep); }
                 }}
                 onProgress={({ currentTime }: OnProgressData) => {
                   positionsRef.current[ep.id] = currentTime;
@@ -915,6 +957,13 @@ export default function PlayerScreen() {
                   currentTimeRef.current = currentTime;
                   const d = durationRef.current;
                   if (d > 0) {
+                    // Mid-roll (slot 2 of 3). Fire once per episode mount
+                    // the first time we cross 50%. Scrubbing past the
+                    // midpoint still counts — the user sees the ad once
+                    // regardless of direction.
+                    if (currentTime >= d * 0.5 && !midrollFiredRef.current[ep.id]) {
+                      triggerMidRoll(ep);
+                    }
                     // Skip the UI write while the user is scrubbing — the
                     // Scrubber component is driving `progress` from the drag
                     // position, and we don't want the video's current time to
@@ -1042,6 +1091,11 @@ export default function PlayerScreen() {
             onToggleSave={() => toggleSaveEpisode(item.id, item.dramaId)}
             controlsVisible={controlsVisible}
             onShowControls={showControls}
+            // "Unlock no Ads" chip — only show when the user is non-VIP
+            // and hasn't already paid coins for this episode's ad-free
+            // status. VIP = no chip (already ad-free everywhere).
+            canRemoveAds={!vipActive && !unlockedEpisodes.includes(item.id)}
+            onRemoveAdsPress={() => setRemoveAdsOpen(true)}
             onSeekStart={() => {
               isScrubbingRef.current = true;
               setIsScrubbing(true);
@@ -1101,6 +1155,39 @@ export default function PlayerScreen() {
           <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)' }}>Swipe up for next episode</Text>
         </View>
       </Animated.View>
+
+      {/* "Unlock no Ads" — spend coins (or go VIP) to make THIS episode
+          ad-free. Doesn't block playback; the user can keep watching
+          with ads if they choose. */}
+      <RemoveAdsModal
+        visible={removeAdsOpen}
+        episodeNumber={activeEpisode?.number ?? 0}
+        cost={activeEpisode?.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20}
+        coinBalance={coins}
+        busy={removeAdsBusy}
+        onUnlockNoAds={async () => {
+          if (!activeEpisode || removeAdsBusy) return;
+          const cost = activeEpisode.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20;
+          setRemoveAdsBusy(true);
+          try {
+            await unlockEpisode(activeEpisode.dramaId, activeEpisode.id, cost);
+            setRemoveAdsOpen(false);
+            // Reset the per-episode ad gates so a mid-roll fired before
+            // the purchase doesn't count — user paid, they shouldn't get
+            // another interruption.
+            if (activeEpisode?.id) {
+              prerollFiredRef.current[activeEpisode.id] = true;
+              midrollFiredRef.current[activeEpisode.id] = true;
+            }
+          } catch (e) {
+            Alert.alert('Unlock failed', e instanceof Error ? e.message : 'Try again.');
+          } finally {
+            setRemoveAdsBusy(false);
+          }
+        }}
+        onGoVip={() => { setRemoveAdsOpen(false); router.push('/vip'); }}
+        onClose={() => setRemoveAdsOpen(false)}
+      />
 
       {/* Primary paywall — opens first on every lock-tap. Users who dismiss
           fall through to the UnlockPromptModal below. */}

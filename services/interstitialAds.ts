@@ -83,26 +83,28 @@ const primeNext = (): void => {
 };
 
 /**
- * Attempt to show an inter-episode interstitial. Returns `true` if we
- * actually showed one (so the caller can wait for the close before
- * starting the next episode), `false` otherwise.
+ * Shows an interstitial if one is eligible and ready. Returns `true`
+ * when we actually played an ad so the caller can wait for close.
  *
- * Reasons it won't show:
- *   - User is VIP (isVip=true)
- *   - The next episode is already unlocked for this user via coins
- *   - Native SDK not linked (Expo Go / web / before rebuild)
- *   - No preload or last preload failed to load
+ * Skipped silently when:
+ *   - User is VIP (isVip=true) — global ad-free.
+ *   - The current episode has been coin-unlocked for no-ads.
+ *   - Native SDK not linked, or no preload was ready in time.
+ *
+ * Used for all three ad slots in the player: pre-roll, mid-roll, and
+ * inter-episode. The caller tracks "have I already shown a mid-roll
+ * for this mount" so it only fires once per episode.
  */
-export const maybeShowInterEpisode = async ({
+export const maybeShow = async ({
   isVip,
-  nextEpisodeUnlocked,
+  episodeAdFree,
 }: {
   isVip: boolean;
-  nextEpisodeUnlocked: boolean;
+  episodeAdFree: boolean;
 }): Promise<boolean> => {
   if (!nativeAds) { primed = null; return false; }
   if (isVip) return false;
-  if (nextEpisodeUnlocked) return false;
+  if (episodeAdFree) return false;
 
   await ensureInitialized();
 
@@ -146,3 +148,6 @@ export const warmUp = (): void => {
   if (!nativeAds || primed) return;
   ensureInitialized().then(primeNext).catch(() => {});
 };
+
+// Back-compat alias — some older call sites still reference this name.
+export const maybeShowInterEpisode = maybeShow;

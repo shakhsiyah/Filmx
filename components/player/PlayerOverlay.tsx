@@ -31,6 +31,11 @@ type Props = {
   onEpisodesPress: () => void;
   onToggleLike: () => void;
   onToggleSave: () => void;
+  /** Shown when the user hasn't paid coins or VIP for this episode's
+   *  ad-free status. Tap → RemoveAdsModal in the parent. Hidden for VIP
+   *  users and for already-unlocked episodes. */
+  canRemoveAds?: boolean;
+  onRemoveAdsPress?: () => void;
   /** Called when the user starts dragging the progress bar. Parent should
    *  gate onProgress updates so they don't fight the drag. */
   onSeekStart?: () => void;
@@ -74,6 +79,8 @@ export function PlayerOverlay({
   onSeekStart,
   onSeekEnd,
   controlsVisible,
+  canRemoveAds,
+  onRemoveAdsPress,
   onShowControls,
 }: Props) {
   const { colors } = useTheme();
@@ -119,6 +126,24 @@ export function PlayerOverlay({
       width: 48, height: 48, borderRadius: 24,
       backgroundColor: 'rgba(0,0,0,0.5)',
       alignItems: 'center', justifyContent: 'center',
+    },
+    // "Unlock no Ads" pill. Pinned top-right, below the status bar AND
+    // below the drama-title / coin-pill header strip, auto-hides with
+    // the control overlay. Semi-transparent dark background so it
+    // reads on bright content.
+    noAdsChip: {
+      position: 'absolute',
+      top: 110,
+      right: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.18)',
     },
     bottomInfo: {
       position: 'absolute',
@@ -172,42 +197,28 @@ export function PlayerOverlay({
         </Pressable>
       ) : null}
 
-      {/* Locked prompt */}
-      {!isUnlocked ? (
-        <View style={styles.lockedState}>
-          <View style={styles.lockIconWrap}>
-            <Ionicons
-              name={episode.access === 'vip' ? 'star' : 'lock-closed'}
-              size={34}
-              color={colors.onMedia}
-            />
-          </View>
-          <Text variant="h2" align="center">
-            {episode.access === 'vip' ? 'VIP episode' : 'Unlock this episode'}
-          </Text>
-          <Text variant="body" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.xxl }}>
-            {episode.access === 'vip'
-              ? 'Go VIP to stream every episode of every drama, ad-free.'
-              : `Spend ${episode.coinPrice} coins to unlock Ep ${episode.number} and keep watching.`}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl }}>
-            <Button
-              title={episode.access === 'vip' ? 'Get VIP' : `Unlock · ${episode.coinPrice}`}
-              icon={episode.access === 'vip' ? 'star' : 'lock-open-outline'}
-              variant={episode.access === 'vip' ? 'gold' : 'primary'}
-              size="md"
-              onPress={onRequestUnlock}
-            />
-            <Button title="Back" variant="outline" size="md" onPress={() => router.back()} />
-          </View>
-        </View>
-      ) : null}
+      {/* Locked-content prompt removed — every episode is free to watch
+          under the ads-supported model. The "Unlock no Ads" chip in the
+          header replaces the paywall for the coin-spend flow, and VIP
+          is still promoted through that same modal. */}
 
       {/* Rail + bottom info — fade with the controls overlay */}
       <Animated.View
         style={[StyleSheet.absoluteFill, controlsAnimStyle]}
         pointerEvents={controlsVisible ? 'box-none' : 'none'}
       >
+        {/* "Unlock no Ads" pill — fades with the controls so it's out of
+            sight when the user just wants to watch. VIP and already-paid
+            users don't see it. */}
+        {canRemoveAds && onRemoveAdsPress ? (
+          <Pressable onPress={onRemoveAdsPress} style={styles.noAdsChip} hitSlop={6}>
+            <Ionicons name="shield-checkmark" size={14} color={colors.onMedia} />
+            <Text variant="small" style={{ color: colors.onMedia, fontWeight: '700' }}>
+              Unlock no Ads
+            </Text>
+          </Pressable>
+        ) : null}
+
         {/* Right-side action rail */}
         <View style={styles.rail}>
           {viewCount > 0 ? (
