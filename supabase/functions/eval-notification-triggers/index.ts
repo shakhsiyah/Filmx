@@ -51,7 +51,10 @@ type TemplateDoc = {
   trigger: {
     mode: 'manual' | 'scheduled' | 'event';
     cadence?: 'hourly' | 'daily' | 'weekly';
+    // `hourUtc` is the historical name; interpreted as device-local hour
+    // since the device-time migration. Kept this name for DB back-compat.
     hourUtc?: number;
+    minuteLocal?: string;
     dayOfWeek?: string;
     cooldownHours?: number;
     maxRecipientsPerRun?: number;
@@ -115,16 +118,20 @@ serve(async (req) => {
   const templates = (tplJson.docs ?? []) as TemplateDoc[];
   summary.evaluated = templates.length;
 
-  // --- 2. Filter to templates due this hour ---
+  // --- 2. Templates are no longer time-gated here — the device-local
+  // matching happens per-user in findMatchingUsers (SQL filters on
+  // profiles.timezone + hour/minute). Hourly cadence still fires every
+  // 15-min tick, daily/weekly filter users whose local clock currently
+  // reads the template's localHour:localMinute.
+  // We keep dayOfWeek at the template level only for weekly cadence —
+  // the day is server-side (UTC) rather than per-user; good enough for
+  // launch, revisit if users near the dateline complain.
   const due = templates.filter((t) => {
     const cadence = t.trigger?.cadence ?? 'daily';
     if (cadence === 'hourly') return true;
-    if (cadence === 'daily') return hour === (t.trigger.hourUtc ?? 18);
+    if (cadence === 'daily') return true;
     if (cadence === 'weekly') {
-      return (
-        hour === (t.trigger.hourUtc ?? 18) &&
-        String(dayOfWeek) === (t.trigger.dayOfWeek ?? '1')
-      );
+      return String(dayOfWeek) === (t.trigger.dayOfWeek ?? '1');
     }
     return false;
   });
@@ -161,8 +168,18 @@ serve(async (req) => {
         }
       }
 
-      // --- 3. Resolve candidate user_ids from conditions ---
-      const candidates = await findMatchingUsers(admin, tpl.trigger?.conditions ?? {});
+      // --- 3. Resolve candidate user_ids from conditions + device-local
+      // time gate. Hourly cadence passes null (fires every tick regardless
+      // of clock); daily/weekly pass the configured hour+minute so only
+      // users in matching timezones get picked up this tick.
+      const cadence = tpl.trigger?.cadence ?? 'daily';
+      const gate: TimeGate | null = cadence === 'hourly'
+        ? null
+        : {
+            hour: tpl.trigger?.hourUtc ?? 18,
+            minute: Number(tpl.trigger?.minuteLocal ?? '0') || 0,
+          };
+      const candidates = await findMatchingUsers(admin, tpl.trigger?.conditions ?? {}, gate);
       result.matched = candidates.length;
 
       // --- 4. Apply cooldown filter ---
@@ -267,6 +284,28 @@ async function stampLastFired(admin: any, templateId: string, sent: number) {
 }
 
 /** Cheap existence probe — one row is enough to short-circuit. */
+/**
+ * Current hour + minute in a given IANA timezone, using Intl.
+ * Returns null for invalid timezones (which happens when profiles.timezone
+ * has garbage — we skip those users rather than send at the wrong time).
+ */
+function localHourMinute(tz: string): { hour: number; minute: number } | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const hour = Number(parts.find((p) => p.type === 'hour')?.value);
+    const minute = Number(parts.find((p) => p.type === 'minute')?.value);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+    return { hour, minute };
+  } catch {
+    return null;
+  }
+}
+
 async function anyActiveCampaign(admin: any): Promise<boolean> {
   const { data, error } = await admin.rpc('notification_any_active_campaign');
   if (error) {
@@ -286,7 +325,13 @@ async function anyActiveCampaign(admin: any): Promise<boolean> {
  * into memory — the first (most selective) condition narrows the set, and
  * subsequent ones intersect.
  */
-async function findMatchingUsers(admin: any, c: TriggerConditions): Promise<string[]> {
+type TimeGate = { hour: number; minute: number };
+
+async function findMatchingUsers(
+  admin: any,
+  c: TriggerConditions,
+  timeGate: TimeGate | null = null,
+): Promise<string[]> {
   // Start with everyone who has a push token.
   let userIds = new Set<string>();
   {
@@ -297,6 +342,34 @@ async function findMatchingUsers(admin: any, c: TriggerConditions): Promise<stri
     for (const r of data ?? []) userIds.add(r.user_id);
   }
   if (userIds.size === 0) return [];
+
+  // --- Device-local time gate ---
+  // Convert the current UTC moment into each user's own time zone via
+  // `profiles.timezone` (IANA name, default 'UTC'). Keep users whose
+  // local clock reads timeGate.hour:timeGate.minute within a ±7-min
+  // window so the quarter-hour cron tick catches them even if their
+  // device clock skews a bit. Falls back to UTC for users with no tz
+  // set (so existing users still match until the next mobile sync).
+  if (timeGate) {
+    const { data } = await admin
+      .from('profiles')
+      .select('id, timezone')
+      .in('id', Array.from(userIds));
+    const keep = new Set<string>();
+    const tgtMinutes = timeGate.hour * 60 + timeGate.minute;
+    for (const row of data ?? []) {
+      const tz = row.timezone || 'UTC';
+      const local = localHourMinute(tz);
+      if (local == null) continue;
+      const localMinutes = local.hour * 60 + local.minute;
+      // ±7 minutes so a 15-minute cron can hit :00/:15/:30/:45 reliably.
+      const diff = Math.abs(localMinutes - tgtMinutes);
+      const wrapped = Math.min(diff, 1440 - diff);
+      if (wrapped <= 7) keep.add(row.id);
+    }
+    userIds = new Set([...userIds].filter((u) => keep.has(u)));
+    if (userIds.size === 0) return [];
+  }
 
   // --- Coin balance ---
   if (typeof c.maxCoinBalance === 'number' || typeof c.minCoinBalance === 'number') {

@@ -50,6 +50,27 @@ export const updateProfile = async (
   if (error) throw error;
 };
 
+/**
+ * Write the device's current IANA timezone to profiles.timezone. Used by
+ * the server-side notification scheduler to deliver "9:30pm bedtime" and
+ * similar at each user's local time instead of UTC. Call once at boot
+ * after hydrate — if the user travels, their next cold start updates it.
+ */
+export const syncTimezone = async (userId: string): Promise<void> => {
+  if (shouldUseMock()) return;
+  let tz = 'UTC';
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    // Hermes without full Intl falls back to UTC — matches column default.
+  }
+  try {
+    await supabase().from('profiles').update({ timezone: tz }).eq('id', userId);
+  } catch {
+    // Fire-and-forget; next launch will try again.
+  }
+};
+
 // Viewing stats driven by the public.app_user_metrics view (same source
 // Payload admin reads). Returns zeros when not authed or on any failure so
 // the Profile tab never shows a blank number.

@@ -205,6 +205,11 @@ export const useAppStore = create<AppState>()(
 
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
+    // Fire-and-forget: write the device's current IANA timezone to
+    // profiles.timezone so the server-side notification scheduler can
+    // deliver "9:30pm bedtime" in the user's own local clock instead of
+    // UTC. Failure is swallowed — next launch tries again.
+    userService.syncTimezone(userId).catch(() => {});
     try {
       const [
         favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes,

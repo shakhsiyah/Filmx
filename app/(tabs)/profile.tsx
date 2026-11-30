@@ -333,7 +333,7 @@ export default function ProfileScreen() {
 
         <View style={styles.section}>
           <Text variant="overline" muted style={styles.sectionTitle}>PREFERENCES</Text>
-          <SettingsRow colors={colors} styles={styles} icon="language" label="Language" hint="English" onPress={() => router.push('/settings')} />
+          <SettingsRow colors={colors} styles={styles} icon="language" label="App language" hint="English" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="notifications-outline" label="Notifications" hint="New episodes, promos" onPress={() => router.push('/notifications')} />
         </View>
@@ -341,7 +341,9 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text variant="overline" muted style={styles.sectionTitle}>SUPPORT</Text>
           <SettingsRow colors={colors} styles={styles} icon="help-circle-outline" label="Help center" />
-          <SettingsRow colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Contact support" />
+          <SettingsRow colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Contact support" hint="We reply within 24 hours" />
+          <SettingsRow colors={colors} styles={styles} icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
+          <SettingsRow colors={colors} styles={styles} icon="warning-outline" label="DMCA / Copyright" onPress={() => router.push('/legal/dmca')} />
           <SettingsRow colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
           <SettingsRow colors={colors} styles={styles} icon="lock-closed-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
         </View>

@@ -12,33 +12,6 @@ import { useAppStore } from '@/store/useAppStore';
 import * as account from '@/services/account';
 import { useBranding } from '@/services/branding';
 
-/**
- * Device region derived from the OS region (not the language). Uses
- * expo-localization because Hermes on Android often returns a locale
- * without a region. Loaded ONCE at module eval time — if the native
- * module isn't linked yet (before the next Xcode build), the try/catch
- * swallows the throw, we cache "—", and no further renders retry (which
- * would spam the global error handler with the same missing-module log).
- */
-let cachedRegion: string | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const Localization = require('expo-localization');
-  const code = Localization.getLocales?.()?.[0]?.regionCode;
-  if (code && typeof code === 'string' && code.length === 2) {
-    try {
-      cachedRegion = new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
-    } catch {
-      cachedRegion = code;
-    }
-  } else {
-    cachedRegion = '—';
-  }
-} catch {
-  cachedRegion = '—';
-}
-const detectRegion = (): string => cachedRegion ?? '—';
-
 function appVersion(): string | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -238,23 +211,6 @@ export default function SettingsScreen() {
           <Row colors={colors} styles={styles} icon="megaphone-outline" label="New episodes" right={<Switch value={notifEpisodes} onValueChange={setNotifEpisodes} trackColor={{ true: colors.brand }} />} />
           <Row colors={colors} styles={styles} icon="pricetag-outline" label="Promotions" right={<Switch value={notifPromos} onValueChange={setNotifPromos} trackColor={{ true: colors.brand }} />} />
           <Row colors={colors} styles={styles} icon="gift-outline" label="Coin rewards" right={<Switch value={notifRewards} onValueChange={setNotifRewards} trackColor={{ true: colors.brand }} />} />
-        </Section>
-
-        <Section styles={styles} title="LANGUAGE & REGION">
-          <Row colors={colors} styles={styles} icon="language" label="App language" hint="English" />
-          <Row colors={colors} styles={styles} icon="flag-outline" label="Region" hint={detectRegion()} />
-        </Section>
-
-        <Section styles={styles} title="PRIVACY">
-          <Row colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
-          <Row colors={colors} styles={styles} icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
-          <Row colors={colors} styles={styles} icon="download-outline" label="Download my data" />
-        </Section>
-
-        <Section styles={styles} title="SUPPORT">
-          <Row colors={colors} styles={styles} icon="help-circle-outline" label="Help center" />
-          <Row colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Contact support" hint="We reply within 24 hours" />
-          <Row colors={colors} styles={styles} icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
         </Section>
 
         <Section styles={styles} title="ABOUT">
