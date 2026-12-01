@@ -1181,6 +1181,7 @@ export default function PlayerScreen() {
             setRemoveAdsBusy(false);
           }
         }}
+        onBuyCoins={() => { setRemoveAdsOpen(false); router.push('/coin-store'); }}
         onGoVip={() => { setRemoveAdsOpen(false); router.push('/vip'); }}
         onClose={() => setRemoveAdsOpen(false)}
       />

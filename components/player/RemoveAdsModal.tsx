@@ -24,6 +24,7 @@ type Props = {
   cost: number;
   coinBalance: number;
   onUnlockNoAds: () => void;
+  onBuyCoins: () => void;
   onGoVip: () => void;
   onClose: () => void;
   busy?: boolean;
@@ -35,6 +36,7 @@ export function RemoveAdsModal({
   cost,
   coinBalance,
   onUnlockNoAds,
+  onBuyCoins,
   onGoVip,
   onClose,
   busy,
@@ -172,11 +174,11 @@ export function RemoveAdsModal({
               </LinearGradient>
             </Pressable>
           ) : (
-            <Pressable onPress={onGoVip} style={styles.primaryDisabled}>
+            <Pressable onPress={onBuyCoins} style={styles.primaryDisabled}>
               <Text variant="bodyBold" muted>
                 Need {cost - coinBalance} more coins
               </Text>
-              <Text variant="caption" dim>Tap to get VIP (no ads forever)</Text>
+              <Text variant="caption" dim>Tap to buy more coins</Text>
             </Pressable>
           )}
 
