@@ -60,9 +60,19 @@ export default function ProfileScreen() {
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   // The header shows the active account_profile (viewing identity), not the
   // Supabase account owner. Email + stats stay account-level below.
+  //
+  // Avatar resolution order:
+  //   1. Profile's own avatar_url (uploaded in-app or captured from OAuth)
+  //   2. Profile's selected preset PNG (the 12-tile picker)
+  //   3. Account owner's photo (only if no profile at all)
+  //   4. Generic person icon
+  //
+  // Historically we fell back to the account photo whenever the profile
+  // had no upload — but Google returns an "S" initial placeholder for
+  // accounts without a real photo, which beat the user's picker choice.
   const headerName = activeProfile?.name ?? user.name;
-  const headerAvatarUrl = activeProfile?.avatar_url ?? user.avatarUrl;
   const headerPreset = activeProfile ? getAvatar(activeProfile.avatar_key) : null;
+  const headerAvatarUrl = activeProfile?.avatar_url ?? (!activeProfile ? user.avatarUrl : null);
   const vipActive = user.vipStatus === 'active';
   const [restoring, setRestoring] = React.useState(false);
   const styles = useMemo(() => StyleSheet.create({
@@ -262,8 +272,8 @@ export default function ProfileScreen() {
               {headerAvatarUrl ? (
                 <Image source={{ uri: headerAvatarUrl }} style={styles.avatar} />
               ) : headerPreset ? (
-                <View style={[styles.avatar, { backgroundColor: `#${headerPreset.bg}`, alignItems: 'center', justifyContent: 'center' }]}>
-                  <Text style={{ fontSize: 34 }}>{headerPreset.emoji}</Text>
+                <View style={[styles.avatar, { backgroundColor: `#${headerPreset.bg}`, overflow: 'hidden' }]}>
+                  <Image source={headerPreset.image} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
                 </View>
               ) : (
                 <View style={[styles.avatar, styles.avatarPlaceholder]}>

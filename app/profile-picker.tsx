@@ -9,12 +9,14 @@ import { spacing, radius } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as auth from '@/services/auth';
 import { getAvatar } from '@/data/profileAvatars';
+import { useAccountSettings } from '@/services/accountSettings';
 
 export default function ProfilePickerScreen() {
   const { colors } = useTheme();
   const profiles = useAppStore((s) => s.profiles);
   const setActiveProfile = useAppStore((s) => s.setActiveProfile);
   const hydrateProfiles = useAppStore((s) => s.hydrateProfiles);
+  const { maxProfilesPerAccount } = useAccountSettings();
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
 
@@ -86,7 +88,7 @@ export default function ProfilePickerScreen() {
     );
   }
 
-  const canAddMore = profiles.length < 5;
+  const canAddMore = profiles.length < maxProfilesPerAccount;
 
   const onTileTap = (profileId: string) => {
     if (editMode) {
@@ -113,7 +115,7 @@ export default function ProfilePickerScreen() {
                   {p.avatar_url ? (
                     <Image source={{ uri: p.avatar_url }} style={StyleSheet.absoluteFill} />
                   ) : (
-                    <Text style={{ fontSize: 44 }}>{av.emoji}</Text>
+                    <Image source={av.image} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
                   )}
                   {editMode && (
                     <View style={styles.avatarEditRing}>

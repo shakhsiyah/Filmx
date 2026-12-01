@@ -138,7 +138,7 @@ export default function ProfileEditScreen() {
             {avatarUrl ? (
               <Image source={{ uri: avatarUrl }} style={StyleSheet.absoluteFill} />
             ) : (
-              <Text style={{ fontSize: 56 }}>{av.emoji}</Text>
+              <Image source={av.image} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
             )}
           </View>
         </View>
@@ -162,11 +162,11 @@ export default function ProfileEditScreen() {
               onPress={() => { setAvatarKey(a.key); setAvatarUrl(null); }}
               style={[
                 styles.avatarChoice,
-                { backgroundColor: `#${a.bg}` },
+                { backgroundColor: `#${a.bg}`, overflow: 'hidden' },
                 avatarKey === a.key && styles.avatarChoiceActive,
               ]}
             >
-              <Text style={{ fontSize: 30 }}>{a.emoji}</Text>
+              <Image source={a.image} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
             </Pressable>
           ))}
         </View>
