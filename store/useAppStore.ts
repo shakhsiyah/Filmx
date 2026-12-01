@@ -16,6 +16,7 @@ import * as userService from '@/services/user';
 import * as rewards from '@/services/rewards';
 import * as profilesService from '@/services/profiles';
 import type { Profile } from '@/services/profiles';
+import { getDeviceId } from '@/services/offline-sync';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -496,15 +497,28 @@ export const useAppStore = create<AppState>()(
       });
       profiles = [created];
     }
-    // Keep the previously selected profile if it still exists; otherwise the
-    // picker will prompt. Don't auto-pick the first — on multi-profile
-    // accounts the user expects to be asked.
+    // Resolve which profile to activate after fetching the list:
+    //   1. The one already in local store (persisted across warm launches)
+    //   2. The server-stored last_used_profile_id (survives cache wipes
+    //      and reinstalls on any device)
+    //   3. If there's only one profile, auto-pick it
+    //   4. Otherwise null — the picker prompts.
     const s = get();
-    const stillExists = s.activeProfileId && profiles.some((p) => p.id === s.activeProfileId);
-    set({
-      profiles,
-      activeProfileId: stillExists ? s.activeProfileId : (profiles.length === 1 ? profiles[0].id : null),
-    });
+    let chosenId: string | null = null;
+    if (s.activeProfileId && profiles.some((p) => p.id === s.activeProfileId)) {
+      chosenId = s.activeProfileId;
+    } else {
+      const deviceId = await getDeviceId().catch(() => '');
+      const serverLast = deviceId
+        ? await profilesService.getLastUsedProfileId(userId, deviceId).catch(() => null)
+        : null;
+      if (serverLast && profiles.some((p) => p.id === serverLast)) {
+        chosenId = serverLast;
+      } else if (profiles.length === 1) {
+        chosenId = profiles[0].id;
+      }
+    }
+    set({ profiles, activeProfileId: chosenId });
   },
 
   setActiveProfile: (profileId) => {
@@ -523,6 +537,11 @@ export const useAppStore = create<AppState>()(
     // Fire-and-forget: UI starts rendering with empty lists, repopulates when
     // the network call returns. Keeps profile switch feeling instant.
     get().hydrateProfileData(profileId).catch(() => {});
+    // Persist the choice server-side so a cache wipe or reinstall lands
+    // the user back here instead of the picker.
+    getDeviceId()
+      .then((deviceId) => profilesService.setLastUsedProfileId(deviceId, profileId))
+      .catch(() => {});
   },
 
   createProfile: async ({ name, avatarKey, avatarUrl, isKids }) => {

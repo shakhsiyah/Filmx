@@ -108,6 +108,39 @@ export const updateProfile = async (args: {
   return data as Profile;
 };
 
+/** Read the server-stored last-used profile for THIS DEVICE. Null if never
+ *  set on this device. Netflix-style per-device scoping — Mom's iPhone
+ *  remembers Mom, Kid's iPad remembers Kid, independently. */
+export const getLastUsedProfileId = async (
+  userId: string,
+  deviceId: string,
+): Promise<string | null> => {
+  if (shouldUseMock()) return null;
+  const { data, error } = await supabase()
+    .from('device_last_profile')
+    .select('profile_id')
+    .eq('user_id', userId)
+    .eq('device_id', deviceId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data as { profile_id: string | null }).profile_id ?? null;
+};
+
+/** Fire-and-forget. Persists the active profile so cache wipes / reinstalls
+ *  on THIS SPECIFIC DEVICE land the user back on their last-used viewing
+ *  identity. Other devices on the same account are unaffected. */
+export const setLastUsedProfileId = async (
+  deviceId: string,
+  profileId: string,
+): Promise<void> => {
+  if (shouldUseMock()) return;
+  const { error } = await supabase().rpc('set_last_used_profile', {
+    p_device_id: deviceId,
+    p_profile_id: profileId,
+  });
+  if (error) throw error;
+};
+
 export const deleteProfile = async (id: string): Promise<void> => {
   if (shouldUseMock()) {
     const i = MOCK_PROFILES.findIndex((p) => p.id === id);

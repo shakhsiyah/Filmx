@@ -1,4 +1,5 @@
 import { payload } from '@/lib/payload';
+import { shouldUseMockContent } from '@/lib/env';
 import { Drama, Episode, Genre, Language } from '@/data/types';
 import {
   PayloadDrama,
@@ -198,3 +199,20 @@ export const searchDramas = async (query: string): Promise<Drama[]> => {
 };
 
 export const listTrending = async (): Promise<Drama[]> => listDramas({ featured: true, limit: 20 });
+
+// Genre names from the Payload `genres` collection, used to render the
+// BROWSE GENRES chips on the search screen. Sorted by sortOrder then name.
+// Fire-and-forget: if Payload is unreachable, the caller can fall back to
+// the static data/GENRES list.
+export const listGenres = async (): Promise<string[]> => {
+  if (shouldUseMockContent()) return [];
+  try {
+    const res = await payload.find<{ id: string; name: string; sortOrder?: number }>('genres', {
+      sort: 'sortOrder,name',
+      limit: 50,
+    });
+    return res.docs.map((g) => g.name).filter(Boolean);
+  } catch {
+    return [];
+  }
+};

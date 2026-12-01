@@ -4,18 +4,22 @@ import { getSession } from '@/services/auth';
 
 /**
  * Record a search query that resolved to at least one result. Fire-and-forget
- * from the UI — logs the query against the current user if authed, otherwise
- * anonymously (user_id null). Powers the dynamic Trending / Popular / Recent
- * lists on the search screen.
+ * from the UI — logs the query against the current user + profile if authed,
+ * otherwise anonymously (user_id null, profile_id null). Powers the dynamic
+ * Trending / Popular (global aggregates) and Recent (per-profile) lists.
  */
-export const logSearch = async (query: string): Promise<void> => {
+export const logSearch = async (query: string, profileId: string | null): Promise<void> => {
   if (shouldUseMock()) return;
   const clean = query.trim();
   if (!clean) return;
   const session = await getSession();
   const { error } = await supabase()
     .from('search_events')
-    .insert({ query: clean, user_id: session?.userId ?? null });
+    .insert({
+      query: clean,
+      user_id: session?.userId ?? null,
+      profile_id: session ? profileId : null,
+    });
   if (error && error.code !== '23505') throw error;
 };
 
@@ -35,15 +39,14 @@ export const listPopularSearches = async (limit = 6): Promise<string[]> => {
   return ((data ?? []) as { query: string }[]).map((r) => r.query);
 };
 
-/** Current user's most recent distinct search queries. */
-export const listRecentSearches = async (limit = 6): Promise<string[]> => {
+/** Most recent distinct search queries for the given profile. */
+export const listRecentSearches = async (profileId: string | null, limit = 6): Promise<string[]> => {
   if (shouldUseMock()) return [];
-  const session = await getSession();
-  if (!session) return [];
+  if (!profileId) return [];
   const { data, error } = await supabase()
     .from('search_events')
     .select('query, created_at')
-    .eq('user_id', session.userId)
+    .eq('profile_id', profileId)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -60,14 +63,13 @@ export const listRecentSearches = async (limit = 6): Promise<string[]> => {
   return out;
 };
 
-/** Clear the current user's recent-search history. */
-export const clearRecentSearches = async (): Promise<void> => {
+/** Clear recent-search history for the given profile only. */
+export const clearRecentSearches = async (profileId: string | null): Promise<void> => {
   if (shouldUseMock()) return;
-  const session = await getSession();
-  if (!session) return;
+  if (!profileId) return;
   const { error } = await supabase()
     .from('search_events')
     .delete()
-    .eq('user_id', session.userId);
+    .eq('profile_id', profileId);
   if (error) throw error;
 };

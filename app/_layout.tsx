@@ -92,6 +92,12 @@ export default function RootLayout() {
   // gets its initial state.
   useEffect(() => {
     const hydrate = useAppStore.getState().hydrateFromServices;
+    // Also pull the profiles list at boot. Without this, a warm launch
+    // that routes straight to /(tabs)/home (because activeProfileId was
+    // persisted) leaves the `profiles` array empty — the Profile tab
+    // can't find the active profile and falls through to the account's
+    // Google avatar ("S").
+    const hydrateProfiles = useAppStore.getState().hydrateProfiles;
     const setAuthed = useAppStore.setState;
 
     // Prime from existing SecureStore session on launch.
@@ -103,6 +109,7 @@ export default function RootLayout() {
         if (!shouldUseMock()) {
           try {
             hydrate(s.userId);
+            hydrateProfiles(s.userId).catch((e) => console.error('[auth] hydrateProfiles failed', e));
           } catch (e) { console.error('[auth] hydrate failed', e); }
           configurePurchases(s.userId).catch((e) => console.error('[auth] configurePurchases failed', e));
           registerForPushNotifications().catch((e) => console.error('[auth] registerForPushNotifications failed', e));
@@ -117,6 +124,7 @@ export default function RootLayout() {
           setAuthed((st) => ({ authed: true, user: { ...st.user, email: session.email ?? st.user.email } }));
           if (!shouldUseMock()) {
             hydrate(session.userId);
+            hydrateProfiles(session.userId).catch((e) => console.error('[auth] hydrateProfiles (onChange) failed', e));
             configurePurchases(session.userId).catch((e) => console.error('[auth] configurePurchases (onChange) failed', e));
             registerForPushNotifications().catch((e) => console.error('[auth] registerForPushNotifications (onChange) failed', e));
           }

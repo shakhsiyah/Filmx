@@ -3,15 +3,17 @@ import { View, ScrollView, StyleSheet, Pressable, Dimensions, Keyboard } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '@/components/ui/Text';
 import { SearchBar } from '@/components/drama/SearchBar';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
-import { GENRES } from '@/data';
+import { GENRES as GENRES_FALLBACK } from '@/data';
 import * as content from '@/services/content';
 import * as search from '@/services/search';
+import { useAppStore } from '@/store/useAppStore';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_PADDING = 16;
@@ -21,6 +23,7 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) 
 
 export default function SearchScreen() {
   const { colors } = useTheme();
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q ?? '');
   const styles = useMemo(() => StyleSheet.create({
@@ -68,53 +71,100 @@ export default function SearchScreen() {
     },
     grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: GRID_PADDING },
   }), [colors]);
-  const [results, setResults] = useState<Drama[]>([]);
+  // Pre-fetched full drama catalog. We filter against this in-memory so
+  // chip taps and keystrokes feel instant (no network round-trip, no 300ms
+  // debounce, no spinner). The cache from splash gives us a warm start —
+  // we also refresh in the background so edits in Payload show up.
+  const [allDramas, setAllDramas] = useState<Drama[]>([]);
   const [trending, setTrending] = useState<string[]>([]);
   const [popular, setPopular] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
+  // Live genre list from Payload. Falls back to the static data/GENRES
+  // array while the fetch is in flight or if Payload is unreachable.
+  const [genres, setGenres] = useState<string[]>(() => [...GENRES_FALLBACK]);
 
   useEffect(() => { if (q) setQuery(q); }, [q]);
 
   // Load all three suggestion lists from Supabase in parallel. Failures leave
   // the respective list empty so the section just hides.
+  // Trending + Popular are global across all users (deliberate). Recent is
+  // per-profile — depends on activeProfileId, so loadSuggestions re-runs
+  // when the user switches profiles via the picker.
   const loadSuggestions = useCallback(async () => {
     try {
       const [t, p, r] = await Promise.all([
         search.listTrendingSearches(3).catch(() => [] as string[]),
         search.listPopularSearches(6).catch(() => [] as string[]),
-        search.listRecentSearches(6).catch(() => [] as string[]),
+        search.listRecentSearches(activeProfileId, 6).catch(() => [] as string[]),
       ]);
       setTrending(t);
       setPopular(p);
       setRecent(r);
     } catch { /* noop */ }
-  }, []);
+  }, [activeProfileId]);
 
   useEffect(() => { loadSuggestions(); }, [loadSuggestions]);
 
-  const clearRecent = useCallback(() => {
-    setRecent([]);
-    search.clearRecentSearches().catch(() => {});
+  // Pull the genre chips from Payload so content admins can add / reorder
+  // them without an app release. Non-empty response replaces the static
+  // fallback; an empty response leaves the fallback in place.
+  useEffect(() => {
+    content.listGenres()
+      .then((list) => { if (list.length > 0) setGenres(list); })
+      .catch(() => {});
   }, []);
 
-  // Debounced search — 300ms after the user stops typing. Logs successful
-  // searches so they bubble up into Trending / Popular / Recent on next load.
+  const clearRecent = useCallback(() => {
+    setRecent([]);
+    search.clearRecentSearches(activeProfileId).catch(() => {});
+  }, [activeProfileId]);
+
+  // Warm start: read the cached drama catalog written by splash so the
+  // user can filter instantly on first open. Then refresh from Payload in
+  // the background so recently-published dramas appear.
   useEffect(() => {
-    if (!query.trim()) { setResults([]); return; }
     let cancelled = false;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('@filmx/home_dramas_v1');
+        if (!cancelled && raw) {
+          const cached = JSON.parse(raw) as Drama[];
+          if (Array.isArray(cached) && cached.length > 0) setAllDramas(cached);
+        }
+      } catch { /* ignore cache errors */ }
+      try {
+        const fresh = await content.listDramas({ limit: 200 });
+        if (!cancelled) setAllDramas(fresh);
+      } catch (e) {
+        if (__DEV__) console.warn('[search] listDramas failed:', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // In-memory filter — pure, synchronous, instant. Same matching logic as
+  // the old content.searchDramas (title / synopsis / genres / cast).
+  const results = useMemo<Drama[]>(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return allDramas.filter((d) =>
+      d.title.toLowerCase().includes(q) ||
+      (d.synopsis ?? '').toLowerCase().includes(q) ||
+      d.genres.some((g) => g.toLowerCase().includes(q)) ||
+      (d.cast ?? []).some((c) => c.name.toLowerCase().includes(q)),
+    );
+  }, [query, allDramas]);
+
+  // Log successful searches (fire-and-forget) so they bubble into
+  // Trending / Popular. Runs AFTER results settle to avoid spamming the
+  // server on every keystroke — small debounce is enough.
+  useEffect(() => {
+    if (!query.trim() || results.length === 0) return;
     const t = setTimeout(() => {
-      content.searchDramas(query)
-        .then((r) => {
-          if (cancelled) return;
-          setResults(r);
-          if (r.length > 0) {
-            search.logSearch(query).then(loadSuggestions).catch(() => {});
-          }
-        })
-        .catch(() => {});
-    }, 300);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [query, loadSuggestions]);
+      search.logSearch(query, activeProfileId).then(loadSuggestions).catch(() => {});
+    }, 600);
+    return () => clearTimeout(t);
+  }, [query, results.length, activeProfileId, loadSuggestions]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -189,7 +239,7 @@ export default function SearchScreen() {
 
             <Text variant="overline" muted style={styles.sectionLabel}>BROWSE GENRES</Text>
             <View style={[styles.tagRow, { marginBottom: spacing.xxl }]}>
-              {GENRES.map((g) => (
+              {genres.map((g) => (
                 <Pressable key={g} onPress={() => setQuery(g)} style={styles.genreTag}>
                   <Text variant="caption">{g}</Text>
                 </Pressable>
