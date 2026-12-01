@@ -177,16 +177,6 @@ export default function LoginScreen() {
               >
                 <Ionicons name="logo-google" size={22} color={colors.text} />
               </Pressable>
-              {Platform.OS === 'ios' && (
-                <Pressable
-                  style={styles.socialBtn}
-                  onPress={signInWithFacebook}
-                  disabled={loading}
-                  accessibilityLabel="Continue with Facebook"
-                >
-                  <Ionicons name="logo-facebook" size={22} color={colors.text} />
-                </Pressable>
-              )}
             </View>
 
             <View style={styles.footer}>

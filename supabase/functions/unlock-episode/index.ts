@@ -25,7 +25,7 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL')!;
 
-type Body = { episodeId: string };
+type Body = { episodeId: string; mode?: 'content' | 'ad_removal' };
 
 serve(async (req) => {
   const cors = corsHeaders(req);
@@ -52,9 +52,22 @@ serve(async (req) => {
   const ep = await epRes.json();
 
   if (ep.status !== 'published') return json({ error: 'not_available' }, 403, cors);
-  if (ep.access === 'free') return json({ error: 'already_free' }, 400, cors);
-  if (ep.access === 'vip') return json({ error: 'vip_only' }, 400, cors);
-  if (ep.access !== 'coins') return json({ error: 'not_purchasable' }, 400, cors);
+
+  // 'content' mode (default): charging coins to unlock paywalled content.
+  // The episode must be coin-gated — free/vip episodes are rejected.
+  //
+  // 'ad_removal' mode: charging coins to watch THIS episode without ads.
+  // The episode's own access gate is irrelevant (it can be free/coins/vip);
+  // the user is buying ad-removal, not content access. Only VIP is rejected
+  // because VIPs already don't see ads.
+  const mode = body.mode === 'ad_removal' ? 'ad_removal' : 'content';
+  if (mode === 'content') {
+    if (ep.access === 'free') return json({ error: 'already_free' }, 400, cors);
+    if (ep.access === 'vip') return json({ error: 'vip_only' }, 400, cors);
+    if (ep.access !== 'coins') return json({ error: 'not_purchasable' }, 400, cors);
+  } else {
+    if (ep.access === 'vip') return json({ error: 'vip_only' }, 400, cors);
+  }
 
   // 3. Compute real price server-side. Episode override > drama default > 15.
   const dramaObj = typeof ep.drama === 'object' ? ep.drama : null;
@@ -66,14 +79,22 @@ serve(async (req) => {
     (dramaObj && typeof dramaObj.defaultCoinPrice === 'number' ? dramaObj.defaultCoinPrice : null) ??
     15;
 
-  // 4. Call the server-only RPC.
+  // 4. Call the server-only RPC — different RPC per mode. Each writes to its
+  // own table (episode_unlocks vs episode_ad_removals) and debits the wallet
+  // via coin_transactions.
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-  const { data, error } = await admin.rpc('unlock_episode_server', {
-    p_user_id: user.id,
-    p_drama_id: dramaId,
-    p_episode_id: ep.id,
-    p_cost: price,
-  });
+  const { data, error } = mode === 'ad_removal'
+    ? await admin.rpc('remove_episode_ads_server', {
+        p_user_id: user.id,
+        p_episode_id: ep.id,
+        p_cost: price,
+      })
+    : await admin.rpc('unlock_episode_server', {
+        p_user_id: user.id,
+        p_drama_id: dramaId,
+        p_episode_id: ep.id,
+        p_cost: price,
+      });
 
   if (error) {
     const msg = String(error.message ?? '');
@@ -82,7 +103,10 @@ serve(async (req) => {
     return json({ error: 'unlock_failed', detail: msg }, 500, cors);
   }
 
-  return json({ ok: true, unlock: data, chargedCoins: price }, 200, cors);
+  // Shape is different per mode: content unlock returns an episode_unlocks
+  // row, ad_removal returns an episode_ad_removals row. Clients only care
+  // that it succeeded and how many coins were charged.
+  return json({ ok: true, mode, unlock: data, chargedCoins: price }, 200, cors);
 });
 
 const corsHeaders = (req: Request) => ({

@@ -300,6 +300,7 @@ export default function PlayerScreen() {
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const playerMonet = useMonetizationSettings();
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const adFreeEpisodes = useAppStore((s) => s.adFreeEpisodes);
   const unlockEpisode = useAppStore((s) => s.unlockEpisode);
 
   // True when we should call the Edge Function to sign a URL for this episode.
@@ -768,13 +769,6 @@ export default function PlayerScreen() {
   const goToNext = async () => {
     if (activeIndex >= episodes.length - 1) return;
     const next = activeIndex + 1;
-    const nextEp = episodes[next];
-    // Inter-episode ad (slot 3 of 3). Same gating as pre-roll and
-    // mid-roll — VIP or users who've already paid coins to go ad-free
-    // on the next episode skip. All other transitions show an ad.
-    // showInterstitialWithPause pauses first so the next episode
-    // doesn't autoplay unmuted behind the AdMob overlay.
-    await showInterstitialWithPause(unlockedEpisodes.includes(nextEp?.id ?? ''));
     listRef.current?.scrollToIndex({ index: next, animated: true });
     setActiveIndex(next);
   };
@@ -801,6 +795,7 @@ export default function PlayerScreen() {
   const triggerPreRoll = async (ep: Episode) => {
     if (prerollFiredRef.current[ep.id]) return;
     prerollFiredRef.current[ep.id] = true;
+    if (adFreeEpisodes.includes(ep.id)) return;
     await showInterstitialWithPause(unlockedEpisodes.includes(ep.id));
   };
 
@@ -808,6 +803,7 @@ export default function PlayerScreen() {
   const triggerMidRoll = async (ep: Episode) => {
     if (midrollFiredRef.current[ep.id]) return;
     midrollFiredRef.current[ep.id] = true;
+    if (adFreeEpisodes.includes(ep.id)) return;
     await showInterstitialWithPause(unlockedEpisodes.includes(ep.id));
   };
 
@@ -1094,7 +1090,7 @@ export default function PlayerScreen() {
             // "Unlock no Ads" chip — only show when the user is non-VIP
             // and hasn't already paid coins for this episode's ad-free
             // status. VIP = no chip (already ad-free everywhere).
-            canRemoveAds={!vipActive && !unlockedEpisodes.includes(item.id)}
+            canRemoveAds={!vipActive && !unlockedEpisodes.includes(item.id) && !adFreeEpisodes.includes(item.id)}
             onRemoveAdsPress={() => setRemoveAdsOpen(true)}
             onSeekStart={() => {
               isScrubbingRef.current = true;
@@ -1170,7 +1166,7 @@ export default function PlayerScreen() {
           const cost = activeEpisode.coinPrice ?? playerMonet?.defaultEpisodeCoinCost ?? 20;
           setRemoveAdsBusy(true);
           try {
-            await unlockEpisode(activeEpisode.dramaId, activeEpisode.id, cost);
+            await unlockEpisode(activeEpisode.dramaId, activeEpisode.id, cost, 'ad_removal');
             setRemoveAdsOpen(false);
             // Reset the per-episode ad gates so a mid-roll fired before
             // the purchase doesn't count — user paid, they shouldn't get

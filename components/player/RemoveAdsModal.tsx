@@ -146,7 +146,7 @@ export function RemoveAdsModal({
               Unlock no Ads
             </Text>
             <Text variant="caption" muted style={styles.sub}>
-              Watch Ep {episodeNumber} without pre-roll, mid-roll, or inter-episode interruptions.
+              Watch Ep {episodeNumber} without pre-roll or mid-roll interruptions.
             </Text>
           </View>
 

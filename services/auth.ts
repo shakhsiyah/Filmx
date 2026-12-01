@@ -154,10 +154,15 @@ export const signInWithGoogle = async (): Promise<AuthSession> => {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   }
 
-  const result = await GoogleSignin.signIn();
-  // google-signin v13+ returns { type: 'success' | 'cancelled', data? }
-  // Older versions returned the user object directly. Normalise both.
-  const userInfo: any = (result as any)?.data ?? result;
+  const result: any = await GoogleSignin.signIn();
+  // google-signin v13+ returns { type: 'success' | 'cancelled', data? }.
+  // Older versions returned the user object directly or threw on cancel.
+  if (result?.type === 'cancelled') {
+    const err: any = new Error('cancelled');
+    err.code = googleStatusCodes.SIGN_IN_CANCELLED;
+    throw err;
+  }
+  const userInfo: any = result?.data ?? result;
   const idToken: string | undefined = userInfo?.idToken ?? userInfo?.user?.idToken;
   if (!idToken) throw new Error('Google did not return an ID token.');
 

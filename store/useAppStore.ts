@@ -59,6 +59,7 @@ type AppState = {
   savedEpisodes: string[]; // episode ids — TikTok-style per-video save/bookmark
   unlockedDramas: string[]; // drama ids (VIP-unlocked / trial)
   unlockedEpisodes: string[]; // episode ids
+  adFreeEpisodes: string[]; // episode ids where user paid to remove ads
 
   // In-memory watch progress cache, keyed by episodeId.
   // Updated synchronously by the player so the home screen reflects new progress
@@ -83,7 +84,7 @@ type AppState = {
 
   spendCoins: (amount: number) => boolean;
   addCoins: (amount: number) => void;
-  unlockEpisode: (dramaId: string, episodeId: string, coinCost: number) => Promise<void>;
+  unlockEpisode: (dramaId: string, episodeId: string, coinCost: number, mode?: 'content' | 'ad_removal') => Promise<void>;
   activateVip: () => void;
 };
 
@@ -104,6 +105,7 @@ export const useAppStore = create<AppState>()(
   savedEpisodes: [],
   unlockedDramas: shouldUseMock() ? [...UNLOCKED_DRAMAS] : [],
   unlockedEpisodes: shouldUseMock() ? [...PURCHASED_EPISODES] : [],
+  adFreeEpisodes: [],
   watchProgressMap: {},
   autoplayNext: true,
 
@@ -165,6 +167,7 @@ export const useAppStore = create<AppState>()(
       savedEpisodes: [],
       unlockedDramas: [],
       unlockedEpisodes: [],
+      adFreeEpisodes: [],
       watchProgressMap: {},
       user: { ...MOCK_USER, coins: 0 },
     });
@@ -213,6 +216,7 @@ export const useAppStore = create<AppState>()(
     try {
       const [
         favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes,
+        adFreeEpisodes,
         wallet, continueRows, profile, stats, checkIn, prefs,
       ] = await Promise.all([
         viewing.listFavorites(userId),
@@ -220,6 +224,7 @@ export const useAppStore = create<AppState>()(
         viewing.listLikedEpisodes(userId),
         viewing.listSavedEpisodes(userId),
         monetisation.listUnlockedEpisodes(userId),
+        monetisation.listAdFreeEpisodes(userId),
         monetisation.getWallet(userId),
         viewing.listContinueWatching(userId, 50),
         userService.getProfile(userId),
@@ -246,6 +251,7 @@ export const useAppStore = create<AppState>()(
         likedEpisodes,
         savedEpisodes,
         unlockedEpisodes,
+        adFreeEpisodes,
         autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
         themeMode: prefs?.theme_mode ?? s.themeMode,
         user: {
@@ -354,20 +360,30 @@ export const useAppStore = create<AppState>()(
     set({ user: { ...s.user, coins: s.user.coins + amount } });
   },
 
-  unlockEpisode: async (dramaId, episodeId, coinCost) => {
+  unlockEpisode: async (dramaId, episodeId, coinCost, mode = 'content') => {
     const s = get();
-    if (s.unlockedEpisodes.includes(episodeId)) return;
+    // Idempotency: content unlock and ad-removal each check their own list.
+    // (A user can own content but not ad-removal on the same episode, so
+    // these are tracked independently.)
+    if (mode === 'content' && s.unlockedEpisodes.includes(episodeId)) return;
+    if (mode === 'ad_removal' && s.adFreeEpisodes.includes(episodeId)) return;
 
-    // Optimistic update — snappy UI.
+    // Optimistic update — snappy UI. Append to whichever list matches the
+    // mode; the other list stays untouched.
     set({
       user: { ...s.user, coins: s.user.coins - coinCost },
-      unlockedEpisodes: [...s.unlockedEpisodes, episodeId],
+      unlockedEpisodes: mode === 'content'
+        ? [...s.unlockedEpisodes, episodeId]
+        : s.unlockedEpisodes,
+      adFreeEpisodes: mode === 'ad_removal'
+        ? [...s.adFreeEpisodes, episodeId]
+        : s.adFreeEpisodes,
     });
 
     try {
       // expectedCost is informational only — the Edge Function determines the
       // real price from Payload server-side (prevents price spoofing).
-      const result = await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost });
+      const result = await monetisation.unlockEpisodeWithCoins({ dramaId, episodeId, expectedCost: coinCost, mode });
       // Adjust local balance for any server-side price difference (e.g. drama
       // default overrides the episode coinPrice shown in the UI).
       const actualCharged = result.chargedCoins ?? coinCost;
@@ -379,6 +395,7 @@ export const useAppStore = create<AppState>()(
       set({
         user: { ...s.user, coins: s.user.coins },
         unlockedEpisodes: s.unlockedEpisodes,
+        adFreeEpisodes: s.adFreeEpisodes,
       });
       const msg = err instanceof Error ? err.message : 'unlock_failed';
       console.error('[unlockEpisode] failed:', msg);

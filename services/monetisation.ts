@@ -121,6 +121,20 @@ export const listUnlockedEpisodes = async (userId: string): Promise<string[]> =>
   return (data ?? []).map((r) => r.episode_id as string);
 };
 
+// Episodes the user has bought ad-removal on. Distinct from content unlock —
+// ad-free is a separate purchase that persists across sessions. Player skips
+// pre-roll / mid-roll / inter-episode ads when the current episode is in this
+// list.
+export const listAdFreeEpisodes = async (userId: string): Promise<string[]> => {
+  if (shouldUseMock()) return [];
+  const { data, error } = await supabase()
+    .from('episode_ad_removals')
+    .select('episode_id')
+    .eq('user_id', userId);
+  if (error) throw error;
+  return (data ?? []).map((r) => r.episode_id as string);
+};
+
 /**
  * Unlocks an episode by spending coins. The price is determined server-side
  * from Payload — the `expectedCost` arg is only used to show the user what
@@ -133,6 +147,7 @@ export const unlockEpisodeWithCoins = async (args: {
   dramaId: string;
   episodeId: string;
   expectedCost?: number;
+  mode?: 'content' | 'ad_removal';
 }): Promise<EpisodeUnlockRow & { chargedCoins: number }> => {
   if (shouldUseMock()) {
     return {
@@ -153,7 +168,7 @@ export const unlockEpisodeWithCoins = async (args: {
     cost?: number;
     detail?: string;
   }>('unlock-episode', {
-    body: { episodeId: args.episodeId },
+    body: { episodeId: args.episodeId, mode: args.mode ?? 'content' },
   });
   if (error) {
     // FunctionsHttpError wraps the raw Response in .context — parse it for the real message.
