@@ -47,7 +47,11 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   isNew: false,
   posterUrl: asMediaUrl(d.poster, 'poster') ?? '',
   portraitUrl: asMediaUrl(d.poster, 'card') ?? asMediaUrl(d.poster, 'poster') ?? '',
-  backdropUrl: asMediaUrl(d.cover, 'hero') ?? asMediaUrl(d.cover) ?? '',
+  // 'card' is 1080×1440 (exactly 3:4) — matches the aspect ratio of the
+  // cover upload. 'hero' is 1920×1080 (16:9) which Payload would centre-
+  // crop from the 3:4 original, zooming the subject. Fall back to the
+  // original asset if neither variant is present.
+  backdropUrl: asMediaUrl(d.cover, 'card') ?? asMediaUrl(d.cover) ?? '',
   // Prefer the direct-to-R2 trailerUrl (set by R2TrailerUploader admin UI).
   // Fall back to the legacy `trailer` media relation for older rows.
   trailerUrl: (d.trailerUrl?.trim() || asMediaUrl(d.trailer)) || undefined,

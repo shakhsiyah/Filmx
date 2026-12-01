@@ -245,7 +245,7 @@ export default function DramaDetailsScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Cinematic hero */}
         <View style={[styles.hero, { height: SCREEN_HEIGHT * 0.65 }]}>
-          <Image source={{ uri: drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <Image source={{ uri: drama.backdropUrl || drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient
             colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.9)', '#000']}
             locations={[0, 0.35, 0.82, 1]}

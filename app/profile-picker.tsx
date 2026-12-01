@@ -14,11 +14,16 @@ import { useAccountSettings } from '@/services/accountSettings';
 export default function ProfilePickerScreen() {
   const { colors } = useTheme();
   const profiles = useAppStore((s) => s.profiles);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
   const setActiveProfile = useAppStore((s) => s.setActiveProfile);
   const hydrateProfiles = useAppStore((s) => s.hydrateProfiles);
   const { maxProfilesPerAccount } = useAccountSettings();
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
+  // Only let the user dismiss the picker if they already have an active
+  // profile — otherwise they'd exit into a profile-less app state and the
+  // splash router would just bounce them back here.
+  const canClose = !!activeProfileId;
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +46,15 @@ export default function ProfilePickerScreen() {
 
   const styles = useMemo(() => StyleSheet.create({
     header: { alignItems: 'center', paddingTop: spacing.xxxl, paddingBottom: spacing.xl },
+    closeBtn: {
+      position: 'absolute',
+      top: spacing.md,
+      right: spacing.md,
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: colors.surface,
+      alignItems: 'center', justifyContent: 'center',
+      zIndex: 10,
+    },
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -101,6 +115,11 @@ export default function ProfilePickerScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
+      {canClose && (
+        <Pressable onPress={() => router.back()} style={styles.closeBtn} hitSlop={8} accessibilityLabel="Close">
+          <Ionicons name="close" size={22} color={colors.text} />
+        </Pressable>
+      )}
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
         <View style={styles.header}>
           <Text variant="h2">{editMode ? 'Manage Profiles' : 'Choose your profile'}</Text>

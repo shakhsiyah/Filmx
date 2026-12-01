@@ -35,6 +35,20 @@ export default function ProfileEditScreen() {
   const [busy, setBusy] = useState(false);
 
   const styles = useMemo(() => StyleSheet.create({
+    closeBtn: {
+      position: 'absolute',
+      top: spacing.md,
+      right: spacing.md,
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: colors.surface,
+      alignItems: 'center', justifyContent: 'center',
+      zIndex: 10,
+    },
+    titleRow: {
+      alignItems: 'center',
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.sm,
+    },
     heroAvatarWrap: {
       alignItems: 'center',
       paddingTop: spacing.xl,
@@ -131,8 +145,14 @@ export default function ProfileEditScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Stack.Screen options={{ title: isEdit ? 'Edit Profile' : 'Add Profile' }} />
+      <Stack.Screen options={{ headerShown: false }} />
+      <Pressable onPress={() => router.back()} style={styles.closeBtn} hitSlop={8} accessibilityLabel="Close">
+        <Ionicons name="close" size={22} color={colors.text} />
+      </Pressable>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
+        <View style={styles.titleRow}>
+          <Text variant="h2">{isEdit ? 'Edit Profile' : 'Add Profile'}</Text>
+        </View>
         <View style={styles.heroAvatarWrap}>
           <View style={[styles.heroAvatar, { backgroundColor: `#${av.bg}`, overflow: 'hidden' }]}>
             {avatarUrl ? (

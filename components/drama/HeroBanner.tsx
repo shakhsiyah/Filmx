@@ -73,7 +73,7 @@ export function HeroBanner({ drama }: Props) {
 
   return (
     <View style={[styles.wrap, { height: theme.layout.heroHeight }]}>
-      <Image source={{ uri: drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Image source={{ uri: drama.backdropUrl || drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
 
       <LinearGradient
         colors={['rgba(0,0,0,0.25)', 'transparent', 'rgba(0,0,0,0.75)', '#000']}
