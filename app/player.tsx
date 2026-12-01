@@ -26,7 +26,7 @@ import { PlayerOverlay } from '@/components/player/PlayerOverlay';
 import { PaywallModal } from '@/components/player/PaywallModal';
 import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
 import { RemoveAdsModal } from '@/components/player/RemoveAdsModal';
-import { useTheme } from '@/theme/ThemeContext';
+import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -72,7 +72,20 @@ const safeSeek = (ref: VideoRef | null | undefined, seconds: number) => {
   }
 };
 
+// Player is immersive media — always render on dark chrome regardless of
+// the user's chosen light/dark theme. Text and icons sit over the video
+// or dark overlays, so we need the "onMedia" white-on-dark palette
+// throughout. ForceDarkTheme overrides useTheme for all descendants
+// (including <Text>, CoinPill, etc.) that read their own theme context.
 export default function PlayerScreen() {
+  return (
+    <ForceDarkTheme>
+      <PlayerScreenInner />
+    </ForceDarkTheme>
+  );
+}
+
+function PlayerScreenInner() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { dramaId, episodeNumber } = useLocalSearchParams<{ dramaId: string; episodeNumber?: string }>();

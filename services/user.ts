@@ -84,16 +84,19 @@ export const getViewingStats = async (userId: string): Promise<ViewingStats> => 
   if (shouldUseMock()) {
     return { dramasCompleted: 42, episodesWatched: 318, watchMinutes: 0 };
   }
-  const { data, error } = await supabase()
-    .from('app_user_metrics')
-    .select('dramas_completed, episodes_watched, watch_minutes')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error || !data) return { dramasCompleted: 0, episodesWatched: 0, watchMinutes: 0 };
+  // RPC wrapper over public.app_user_metrics. The underlying view is
+  // locked down (service_role only — see 20261205000200 migration) because
+  // it joins auth.users. The RPC is SECURITY DEFINER and returns only
+  // auth.uid()'s three stat columns, so it's safe to expose.
+  const { data, error } = await supabase().rpc('get_my_viewing_stats');
+  if (error || !data || !Array.isArray(data) || data.length === 0) {
+    return { dramasCompleted: 0, episodesWatched: 0, watchMinutes: 0 };
+  }
+  const row = data[0] as any;
   return {
-    dramasCompleted: Number((data as any).dramas_completed ?? 0),
-    episodesWatched: Number((data as any).episodes_watched ?? 0),
-    watchMinutes: Number((data as any).watch_minutes ?? 0),
+    dramasCompleted: Number(row?.dramas_completed ?? 0),
+    episodesWatched: Number(row?.episodes_watched ?? 0),
+    watchMinutes: Number(row?.watch_minutes ?? 0),
   };
 };
 

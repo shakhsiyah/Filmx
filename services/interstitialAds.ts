@@ -115,14 +115,20 @@ export const maybeShow = async ({
   if (!primed.loaded) return false;
 
   const ad = primed.ad;
+  // Consume the primed slot and kick off the next preload BEFORE calling
+  // show() — otherwise a concurrent maybeShow() in the same tick (e.g.
+  // pre-roll + mid-roll firing back-to-back) would read the same `primed`
+  // and call show() on an instance that's already been requested, which
+  // throws "Show has already been requested for this InterstitialAd".
+  primed = null;
+  primeNext();
+
   const AdEventType = nativeAds.AdEventType;
   return await new Promise<boolean>((resolve) => {
     let settled = false;
     const closed = ad.addAdEventListener(AdEventType.CLOSED, () => {
       if (settled) return;
       settled = true;
-      primed = null;
-      primeNext(); // start the next preload immediately
       closed();
       resolve(true);
     });
@@ -131,7 +137,6 @@ export const maybeShow = async ({
     } catch {
       if (!settled) {
         settled = true;
-        primed = null;
         closed();
         resolve(false);
       }

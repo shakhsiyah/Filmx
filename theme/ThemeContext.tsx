@@ -41,6 +41,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/**
+ * Wraps a subtree in a forced dark theme regardless of the user's chosen
+ * mode. Use for immersive media screens (player, fullscreen trailers) where
+ * text and icons sit over a dark video background — a light-theme caller
+ * would flip `colors.text` to black and make the chrome unreadable.
+ */
+export function ForceDarkTheme({ children }: { children: React.ReactNode }) {
+  const setMode = useAppStore((s) => s.setThemeMode);
+  const value = useMemo<ThemeContextValue>(() => ({
+    mode: 'dark',
+    resolvedMode: 'dark',
+    colors: darkColors,
+    setMode,
+  }), [setMode]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
