@@ -29,10 +29,10 @@ export type LikeRow = {
 
 // --- Watch history --------------------------------------------------------
 
-export const listWatchHistory = async (userId: string, limit = 30): Promise<WatchHistoryRow[]> => {
+export const listWatchHistory = async (profileId: string, limit = 30): Promise<WatchHistoryRow[]> => {
   if (shouldUseMock()) {
     return WATCH_HISTORY.slice(0, limit).map((h) => ({
-      user_id: userId,
+      user_id: profileId,
       drama_id: h.dramaId,
       episode_id: h.episodeId,
       episode_number: 1,
@@ -45,17 +45,17 @@ export const listWatchHistory = async (userId: string, limit = 30): Promise<Watc
   const { data, error } = await supabase()
     .from('watch_history')
     .select('*')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .order('last_watched_at', { ascending: false })
     .limit(limit);
   if (error) throw error;
   return data as WatchHistoryRow[];
 };
 
-export const listContinueWatching = async (userId: string, limit = 10): Promise<WatchHistoryRow[]> => {
+export const listContinueWatching = async (profileId: string, limit = 10): Promise<WatchHistoryRow[]> => {
   if (shouldUseMock()) {
     return CONTINUE_WATCHING.slice(0, limit).map((c) => ({
-      user_id: userId,
+      user_id: profileId,
       drama_id: c.dramaId,
       episode_id: c.episodeId,
       episode_number: 1,
@@ -68,7 +68,7 @@ export const listContinueWatching = async (userId: string, limit = 10): Promise<
   const { data, error } = await supabase()
     .from('watch_history')
     .select('*')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .eq('completed', false)
     .order('last_watched_at', { ascending: false })
     .limit(limit);
@@ -77,6 +77,7 @@ export const listContinueWatching = async (userId: string, limit = 10): Promise<
 };
 
 export const recordWatchProgress = async (args: {
+  profileId: string;
   dramaId: string;
   episodeId: string;
   episodeNumber: number;
@@ -85,6 +86,7 @@ export const recordWatchProgress = async (args: {
 }): Promise<void> => {
   if (shouldUseMock()) return;
   const { error } = await supabase().rpc('record_watch_progress', {
+    p_profile_id: args.profileId,
     p_drama_id: args.dramaId,
     p_episode_id: args.episodeId,
     p_episode_number: args.episodeNumber,
@@ -96,64 +98,66 @@ export const recordWatchProgress = async (args: {
 
 // --- Watchlist ------------------------------------------------------------
 
-export const listWatchlist = async (userId: string): Promise<string[]> => {
+export const listWatchlist = async (profileId: string): Promise<string[]> => {
   if (shouldUseMock()) return [...MY_WATCHLIST];
   const { data, error } = await supabase()
     .from('watchlist')
     .select('drama_id')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .order('added_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map((r) => r.drama_id as string);
 };
 
-export const addToWatchlist = async (dramaId: string): Promise<void> => {
+export const addToWatchlist = async (dramaId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
   const session = await getSession();
   if (!session) throw new Error('not_authenticated');
-  const { error } = await supabase().from('watchlist').insert({ drama_id: dramaId, user_id: session.userId });
+  const { error } = await supabase()
+    .from('watchlist')
+    .insert({ drama_id: dramaId, user_id: session.userId, profile_id: profileId });
   if (error && error.code !== '23505') throw error;
 };
 
-export const removeFromWatchlist = async (dramaId: string): Promise<void> => {
+export const removeFromWatchlist = async (dramaId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const session = await getSession();
-  if (!session) throw new Error('not_authenticated');
-  const { error } = await supabase().from('watchlist').delete().eq('user_id', session.userId).eq('drama_id', dramaId);
+  const { error } = await supabase()
+    .from('watchlist')
+    .delete()
+    .eq('profile_id', profileId)
+    .eq('drama_id', dramaId);
   if (error) throw error;
 };
 
 // --- Likes / favorites ----------------------------------------------------
 
-export const listFavorites = async (userId: string): Promise<string[]> => {
+export const listFavorites = async (profileId: string): Promise<string[]> => {
   if (shouldUseMock()) return [...MY_LIST_FAVORITES];
   const { data, error } = await supabase()
     .from('likes')
     .select('target_id')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .eq('target_type', 'drama');
   if (error) throw error;
   return (data ?? []).map((r) => r.target_id as string);
 };
 
-export const likeDrama = async (dramaId: string): Promise<void> => {
+export const likeDrama = async (dramaId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
   const session = await getSession();
   if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
-    .insert({ target_type: 'drama', target_id: dramaId, user_id: session.userId });
+    .insert({ target_type: 'drama', target_id: dramaId, user_id: session.userId, profile_id: profileId });
   if (error && error.code !== '23505') throw error;
 };
 
-export const unlikeDrama = async (dramaId: string): Promise<void> => {
+export const unlikeDrama = async (dramaId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const session = await getSession();
-  if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
     .delete()
-    .eq('user_id', session.userId)
+    .eq('profile_id', profileId)
     .eq('target_type', 'drama')
     .eq('target_id', dramaId);
   if (error) throw error;
@@ -167,70 +171,66 @@ export type SavedEpisodeRow = {
   created_at: string;
 };
 
-export const listSavedEpisodes = async (userId: string): Promise<SavedEpisodeRow[]> => {
+export const listSavedEpisodes = async (profileId: string): Promise<SavedEpisodeRow[]> => {
   if (shouldUseMock()) return [];
   const { data, error } = await supabase()
     .from('episode_bookmarks')
     .select('episode_id, drama_id, created_at')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as SavedEpisodeRow[];
 };
 
-export const saveEpisode = async (episodeId: string, dramaId: string): Promise<void> => {
+export const saveEpisode = async (episodeId: string, dramaId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
   const session = await getSession();
   if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('episode_bookmarks')
-    .insert({ episode_id: episodeId, drama_id: dramaId, user_id: session.userId });
+    .insert({ episode_id: episodeId, drama_id: dramaId, user_id: session.userId, profile_id: profileId });
   if (error && error.code !== '23505') throw error;
 };
 
-export const unsaveEpisode = async (episodeId: string): Promise<void> => {
+export const unsaveEpisode = async (episodeId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const session = await getSession();
-  if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('episode_bookmarks')
     .delete()
-    .eq('user_id', session.userId)
+    .eq('profile_id', profileId)
     .eq('episode_id', episodeId);
   if (error) throw error;
 };
 
 // --- Episode-level likes (TikTok-style per-video heart) -----------------
 
-export const listLikedEpisodes = async (userId: string): Promise<string[]> => {
+export const listLikedEpisodes = async (profileId: string): Promise<string[]> => {
   if (shouldUseMock()) return [];
   const { data, error } = await supabase()
     .from('likes')
     .select('target_id')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .eq('target_type', 'episode');
   if (error) throw error;
   return (data ?? []).map((r) => r.target_id as string);
 };
 
-export const likeEpisode = async (episodeId: string): Promise<void> => {
+export const likeEpisode = async (episodeId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
   const session = await getSession();
   if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
-    .insert({ target_type: 'episode', target_id: episodeId, user_id: session.userId });
+    .insert({ target_type: 'episode', target_id: episodeId, user_id: session.userId, profile_id: profileId });
   if (error && error.code !== '23505') throw error;
 };
 
-export const unlikeEpisode = async (episodeId: string): Promise<void> => {
+export const unlikeEpisode = async (episodeId: string, profileId: string): Promise<void> => {
   if (shouldUseMock()) return;
-  const session = await getSession();
-  if (!session) throw new Error('not_authenticated');
   const { error } = await supabase()
     .from('likes')
     .delete()
-    .eq('user_id', session.userId)
+    .eq('profile_id', profileId)
     .eq('target_type', 'episode')
     .eq('target_id', episodeId);
   if (error) throw error;

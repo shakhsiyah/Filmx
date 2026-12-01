@@ -166,7 +166,7 @@ export type UserPreferences = {
   theme_mode: 'dark' | 'light' | 'system';
 };
 
-export const getPreferences = async (userId: string): Promise<UserPreferences | null> => {
+export const getPreferences = async (profileId: string): Promise<UserPreferences | null> => {
   if (shouldUseMock()) {
     return {
       autoplay_next: true,
@@ -180,15 +180,15 @@ export const getPreferences = async (userId: string): Promise<UserPreferences | 
   const { data, error } = await supabase()
     .from('user_preferences')
     .select('*')
-    .eq('user_id', userId)
+    .eq('profile_id', profileId)
     .maybeSingle();
   if (error) throw error;
   return data as UserPreferences | null;
 };
 
-export const updatePreferences = async (userId: string, patch: Partial<UserPreferences>): Promise<void> => {
+export const updatePreferences = async (profileId: string, patch: Partial<UserPreferences>): Promise<void> => {
   if (shouldUseMock()) return;
-  const { error } = await supabase().from('user_preferences').update(patch).eq('user_id', userId);
+  const { error } = await supabase().from('user_preferences').update(patch).eq('profile_id', profileId);
   if (error) throw error;
 };
 

@@ -50,7 +50,7 @@ export default function RegisterScreen() {
         await hydrate(session.userId);
       }
       login();
-      router.replace('/(tabs)/home');
+      router.replace('/profile-picker');
     } catch (e) {
       Alert.alert('Sign-up failed', e instanceof Error ? e.message : String(e));
     } finally {

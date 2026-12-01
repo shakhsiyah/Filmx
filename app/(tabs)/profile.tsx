@@ -11,6 +11,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
+import { getAvatar } from '@/data/profileAvatars';
 import { useBranding } from '@/services/branding';
 import * as purchases from '@/services/purchases';
 import * as account from '@/services/account';
@@ -54,6 +55,14 @@ export default function ProfileScreen() {
   const user = useAppStore((s) => s.user);
   const logout = useAppStore((s) => s.logout);
   const hydrate = useAppStore((s) => s.hydrateFromServices);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
+  const profiles = useAppStore((s) => s.profiles);
+  const activeProfile = profiles.find((p) => p.id === activeProfileId);
+  // The header shows the active account_profile (viewing identity), not the
+  // Supabase account owner. Email + stats stay account-level below.
+  const headerName = activeProfile?.name ?? user.name;
+  const headerAvatarUrl = activeProfile?.avatar_url ?? user.avatarUrl;
+  const headerPreset = activeProfile ? getAvatar(activeProfile.avatar_key) : null;
   const vipActive = user.vipStatus === 'active';
   const [restoring, setRestoring] = React.useState(false);
   const styles = useMemo(() => StyleSheet.create({
@@ -246,12 +255,16 @@ export default function ProfileScreen() {
         <LinearGradient colors={['#1a0404', '#000']} style={styles.hero}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <Pressable
-              onPress={() => router.push('/edit-profile')}
+              onPress={() => router.push('/profile-picker')}
               style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
               hitSlop={6}
             >
-              {user.avatarUrl ? (
-                <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+              {headerAvatarUrl ? (
+                <Image source={{ uri: headerAvatarUrl }} style={styles.avatar} />
+              ) : headerPreset ? (
+                <View style={[styles.avatar, { backgroundColor: `#${headerPreset.bg}`, alignItems: 'center', justifyContent: 'center' }]}>
+                  <Text style={{ fontSize: 34 }}>{headerPreset.emoji}</Text>
+                </View>
               ) : (
                 <View style={[styles.avatar, styles.avatarPlaceholder]}>
                   <Ionicons name="person" size={28} color={colors.onMediaMuted} />
@@ -259,11 +272,11 @@ export default function ProfileScreen() {
               )}
             </Pressable>
             <Pressable
-              onPress={() => router.push('/edit-profile')}
+              onPress={() => router.push('/profile-picker')}
               style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
               hitSlop={6}
             >
-              <Text variant="h3" style={{ color: colors.onMedia }}>{user.name}</Text>
+              <Text variant="h3" style={{ color: colors.onMedia }}>{headerName}</Text>
               <Text variant="caption" style={{ color: colors.onMediaMuted }}>{user.email}</Text>
               <Text variant="small" style={{ marginTop: 4, color: colors.onMediaDim }}>
                 Member since {new Date(user.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}

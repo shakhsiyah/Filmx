@@ -14,6 +14,7 @@ export default function SplashScreen() {
   const { colors } = useTheme();
   const authed = useAppStore((s) => s.authed);
   const onboardingComplete = useAppStore((s) => s.onboardingComplete);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
   const branding = useBranding();
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -75,17 +76,22 @@ export default function SplashScreen() {
   useEffect(() => {
     console.log('[splash] effect scheduled');
     const t = setTimeout(() => {
+      // Routing order: onboarding → login → profile picker → home. The picker
+      // short-circuits when the last-used profile is still valid so a warm
+      // launch skips straight to home.
       const dest = !onboardingComplete
         ? '/(auth)/onboarding'
         : !authed
           ? '/(auth)/login'
-          : '/(tabs)/home';
+          : !activeProfileId
+            ? '/profile-picker'
+            : '/(tabs)/home';
       console.log('[splash] navigating to', dest);
       router.replace(dest as any);
       console.log('[splash] navigate returned (no sync throw)');
     }, 1300);
     return () => clearTimeout(t);
-  }, [authed, onboardingComplete]);
+  }, [authed, onboardingComplete, activeProfileId]);
 
   return (
     <View style={styles.container}>

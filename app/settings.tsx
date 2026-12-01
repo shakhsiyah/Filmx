@@ -162,6 +162,9 @@ export default function SettingsScreen() {
   // the store-backed autoplayNext + setAutoplayNext (persists to the DB).
   const logout = useAppStore((s) => s.logout);
   const email = useAppStore((s) => s.user.email);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
+  const profiles = useAppStore((s) => s.profiles);
+  const activeProfile = profiles.find((p) => p.id === activeProfileId);
   // Playback preference lives in the store (mirrored from
   // public.user_preferences). setAutoplayNext persists immediately.
   const autoplayNext = useAppStore((s) => s.autoplayNext);
@@ -192,6 +195,14 @@ export default function SettingsScreen() {
           <Row colors={colors} styles={styles} icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row colors={colors} styles={styles} icon="mail-outline" label="Email" hint={email} />
           <Row colors={colors} styles={styles} icon="lock-closed-outline" label="Change password" onPress={() => router.push('/change-password')} />
+          <Row
+            colors={colors}
+            styles={styles}
+            icon="people-outline"
+            label="Switch profile"
+            hint={activeProfile ? activeProfile.name : undefined}
+            onPress={() => router.push('/profile-picker')}
+          />
         </Section>
 
         <Section styles={styles} title="APPEARANCE">

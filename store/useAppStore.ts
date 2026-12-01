@@ -14,6 +14,8 @@ import * as monetisation from '@/services/monetisation';
 import * as auth from '@/services/auth';
 import * as userService from '@/services/user';
 import * as rewards from '@/services/rewards';
+import * as profilesService from '@/services/profiles';
+import type { Profile } from '@/services/profiles';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -61,6 +63,14 @@ type AppState = {
   unlockedEpisodes: string[]; // episode ids
   adFreeEpisodes: string[]; // episode ids where user paid to remove ads
 
+  // Netflix-style multi-profile picker. profiles is the full list owned by
+  // the current Supabase account; activeProfileId is the one currently
+  // "signed in". activeProfileId is persisted to AsyncStorage so a warm
+  // launch skips the picker. Phase 1 only — Phase 2 scopes viewing data
+  // (favorites, watchlist, progress) to activeProfileId.
+  profiles: Profile[];
+  activeProfileId: string | null;
+
   // In-memory watch progress cache, keyed by episodeId.
   // Updated synchronously by the player so the home screen reflects new progress
   // immediately without waiting for the Supabase write to complete.
@@ -74,6 +84,11 @@ type AppState = {
   /** Replace local state with values fetched from services. Called once at app boot. */
   hydrateFromServices: (userId: string) => Promise<void>;
 
+  /** Load the per-profile viewing lists (favorites, watchlist, likes, saves)
+   *  for the given profile. Called whenever the active profile changes so
+   *  switching accounts in the picker instantly shows the right data. */
+  hydrateProfileData: (profileId: string) => Promise<void>;
+
   /** Record a watch-progress update locally (home screen reads this; Supabase write is async). */
   cacheWatchProgress: (episodeId: string, dramaId: string, episodeNumber: number, progressSeconds: number, durationSeconds: number, ts?: string) => void;
 
@@ -86,6 +101,16 @@ type AppState = {
   addCoins: (amount: number) => void;
   unlockEpisode: (dramaId: string, episodeId: string, coinCost: number, mode?: 'content' | 'ad_removal') => Promise<void>;
   activateVip: () => void;
+
+  // Profile actions. hydrateProfiles loads the list from Supabase and
+  // auto-creates a 'Default' profile if the account has none (so existing
+  // users aren't stranded on an empty picker). setActiveProfile persists
+  // the choice to AsyncStorage.
+  hydrateProfiles: (userId: string) => Promise<void>;
+  setActiveProfile: (profileId: string) => void;
+  createProfile: (args: { name: string; avatarKey: string; avatarUrl?: string | null; isKids: boolean }) => Promise<Profile>;
+  updateProfile: (args: { id: string; name?: string; avatarKey?: string; avatarUrl?: string | null; isKids?: boolean }) => Promise<void>;
+  deleteProfile: (id: string) => Promise<void>;
 };
 
 export const useAppStore = create<AppState>()(
@@ -106,16 +131,18 @@ export const useAppStore = create<AppState>()(
   unlockedDramas: shouldUseMock() ? [...UNLOCKED_DRAMAS] : [],
   unlockedEpisodes: shouldUseMock() ? [...PURCHASED_EPISODES] : [],
   adFreeEpisodes: [],
+  profiles: [],
+  activeProfileId: null,
   watchProgressMap: {},
   autoplayNext: true,
 
   setAutoplayNext: async (v) => {
     set({ autoplayNext: v });
     if (shouldUseMock()) return;
-    const session = await auth.getSession();
-    if (!session) return;
+    const activeId = get().activeProfileId;
+    if (!activeId) return;
     try {
-      await userService.updatePreferences(session.userId, { autoplay_next: v });
+      await userService.updatePreferences(activeId, { autoplay_next: v });
     } catch (e) {
       if (__DEV__) console.warn('setAutoplayNext persist failed', e);
       // Rollback if the write fails so the UI stays truthful.
@@ -135,10 +162,10 @@ export const useAppStore = create<AppState>()(
     const prev = get().themeMode;
     set({ themeMode: m });
     if (shouldUseMock()) return;
-    const session = await auth.getSession();
-    if (!session) return;
+    const activeId = get().activeProfileId;
+    if (!activeId) return;
     try {
-      await userService.updatePreferences(session.userId, { theme_mode: m });
+      await userService.updatePreferences(activeId, { theme_mode: m });
     } catch (e) {
       if (__DEV__) console.warn('setThemeMode persist failed', e);
       set({ themeMode: prev });
@@ -168,6 +195,8 @@ export const useAppStore = create<AppState>()(
       unlockedDramas: [],
       unlockedEpisodes: [],
       adFreeEpisodes: [],
+      profiles: [],
+      activeProfileId: null,
       watchProgressMap: {},
       user: { ...MOCK_USER, coins: 0 },
     });
@@ -214,46 +243,22 @@ export const useAppStore = create<AppState>()(
     // UTC. Failure is swallowed — next launch tries again.
     userService.syncTimezone(userId).catch(() => {});
     try {
+      // Account-wide (shared across profiles) data only. Per-profile viewing
+      // lists live in hydrateProfileData — called from setActiveProfile.
       const [
-        favorites, watchlist, likedEpisodes, savedRows, unlockedEpisodes,
-        adFreeEpisodes,
-        wallet, continueRows, profile, stats, checkIn, prefs,
+        unlockedEpisodes, adFreeEpisodes,
+        wallet, profile, stats, checkIn,
       ] = await Promise.all([
-        viewing.listFavorites(userId),
-        viewing.listWatchlist(userId),
-        viewing.listLikedEpisodes(userId),
-        viewing.listSavedEpisodes(userId),
         monetisation.listUnlockedEpisodes(userId),
         monetisation.listAdFreeEpisodes(userId),
         monetisation.getWallet(userId),
-        viewing.listContinueWatching(userId, 50),
         userService.getProfile(userId),
         userService.getViewingStats(userId),
         rewards.getDailyCheckInStatus().catch(() => null),
-        userService.getPreferences(userId).catch(() => null),
       ]);
-      const savedEpisodes = savedRows.map((r) => r.episode_id);
-      const progressMap: Record<string, WatchProgressEntry> = {};
-      for (const row of continueRows) {
-        if (row.duration_seconds > 0) {
-          progressMap[row.episode_id] = {
-            dramaId: row.drama_id,
-            episodeNumber: row.episode_number,
-            progress: row.progress_seconds / row.duration_seconds,
-            ts: row.last_watched_at,
-            completed: row.completed,
-          };
-        }
-      }
       set((s) => ({
-        favorites,
-        watchlist,
-        likedEpisodes,
-        savedEpisodes,
         unlockedEpisodes,
         adFreeEpisodes,
-        autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
-        themeMode: prefs?.theme_mode ?? s.themeMode,
         user: {
           ...s.user,
           coins: wallet?.balance ?? 0,
@@ -270,23 +275,69 @@ export const useAppStore = create<AppState>()(
           totalEpisodesWatched: stats.episodesWatched,
           streakDays: checkIn?.streak ?? 0,
         },
-        watchProgressMap: { ...s.watchProgressMap, ...progressMap },
       }));
+
+      // Warm-launch path: if the user has a previously-selected profile
+      // persisted, also pull its viewing lists + prefs + progress now so
+      // Home / My List render populated instead of empty-then-populated.
+      const activeId = get().activeProfileId;
+      if (activeId) await get().hydrateProfileData(activeId);
     } catch (err) {
       // Don't crash the app on hydration failure — mock defaults stay in place.
       if (__DEV__) console.warn('hydrateFromServices failed', err);
     }
   },
 
+  hydrateProfileData: async (profileId) => {
+    if (shouldUseMock()) return;
+    try {
+      const [favorites, watchlist, likedEpisodes, savedRows, continueRows, prefs] = await Promise.all([
+        viewing.listFavorites(profileId),
+        viewing.listWatchlist(profileId),
+        viewing.listLikedEpisodes(profileId),
+        viewing.listSavedEpisodes(profileId),
+        viewing.listContinueWatching(profileId, 50),
+        userService.getPreferences(profileId).catch(() => null),
+      ]);
+      const progressMap: Record<string, WatchProgressEntry> = {};
+      for (const row of continueRows) {
+        if (row.duration_seconds > 0) {
+          progressMap[row.episode_id] = {
+            dramaId: row.drama_id,
+            episodeNumber: row.episode_number,
+            progress: row.progress_seconds / row.duration_seconds,
+            ts: row.last_watched_at,
+            completed: row.completed,
+          };
+        }
+      }
+      set((s) => ({
+        favorites,
+        watchlist,
+        likedEpisodes,
+        savedEpisodes: savedRows.map((r) => r.episode_id),
+        autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
+        themeMode: prefs?.theme_mode ?? s.themeMode,
+        watchProgressMap: progressMap,
+      }));
+    } catch (err) {
+      if (__DEV__) console.warn('hydrateProfileData failed', err);
+    }
+  },
+
   // Optimistic: flip local state immediately, sync through the service in the
-  // background. If the service call fails, roll back.
+  // background. If the service call fails, roll back. All four toggle actions
+  // require an active profile — without one we fall back to an optimistic
+  // local update so the UI stays responsive even before the picker completes.
   toggleFavorite: async (dramaId) => {
-    const prev = get().favorites;
+    const s = get();
+    const prev = s.favorites;
     const nowFaved = !prev.includes(dramaId);
     set({ favorites: nowFaved ? [dramaId, ...prev] : prev.filter((x) => x !== dramaId) });
+    if (!s.activeProfileId) return;
     try {
-      if (nowFaved) await viewing.likeDrama(dramaId);
-      else await viewing.unlikeDrama(dramaId);
+      if (nowFaved) await viewing.likeDrama(dramaId, s.activeProfileId);
+      else await viewing.unlikeDrama(dramaId, s.activeProfileId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[toggleFavorite] failed:', msg, err);
@@ -298,12 +349,14 @@ export const useAppStore = create<AppState>()(
   },
 
   toggleWatchlist: async (dramaId) => {
-    const prev = get().watchlist;
+    const s = get();
+    const prev = s.watchlist;
     const nowOn = !prev.includes(dramaId);
     set({ watchlist: nowOn ? [dramaId, ...prev] : prev.filter((x) => x !== dramaId) });
+    if (!s.activeProfileId) return;
     try {
-      if (nowOn) await viewing.addToWatchlist(dramaId);
-      else await viewing.removeFromWatchlist(dramaId);
+      if (nowOn) await viewing.addToWatchlist(dramaId, s.activeProfileId);
+      else await viewing.removeFromWatchlist(dramaId, s.activeProfileId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[toggleWatchlist] failed:', msg, err);
@@ -315,12 +368,14 @@ export const useAppStore = create<AppState>()(
 
   // Per-episode like — syncs to Supabase likes table with target_type='episode'.
   toggleLikeEpisode: async (episodeId) => {
-    const prev = get().likedEpisodes;
+    const s = get();
+    const prev = s.likedEpisodes;
     const nowLiked = !prev.includes(episodeId);
     set({ likedEpisodes: nowLiked ? [episodeId, ...prev] : prev.filter((x) => x !== episodeId) });
+    if (!s.activeProfileId) return;
     try {
-      if (nowLiked) await viewing.likeEpisode(episodeId);
-      else await viewing.unlikeEpisode(episodeId);
+      if (nowLiked) await viewing.likeEpisode(episodeId, s.activeProfileId);
+      else await viewing.unlikeEpisode(episodeId, s.activeProfileId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[toggleLikeEpisode] failed:', msg, err);
@@ -333,15 +388,27 @@ export const useAppStore = create<AppState>()(
   // Per-episode save — syncs to Supabase episode_bookmarks table. dramaId is
   // stored alongside so the My List tab can group/filter bookmarks by drama.
   toggleSaveEpisode: async (episodeId, dramaId) => {
-    const prev = get().savedEpisodes;
+    const s = get();
+    const prev = s.savedEpisodes;
     const nowSaved = !prev.includes(episodeId);
     set({ savedEpisodes: nowSaved ? [episodeId, ...prev] : prev.filter((x) => x !== episodeId) });
+    if (!s.activeProfileId) {
+      if (__DEV__) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-native').Alert.alert('Save not persisting', 'No active profile — the bookmark only lives in local state and will disappear on refresh. Open the profile picker and select a profile.');
+      }
+      return;
+    }
     try {
-      if (nowSaved) await viewing.saveEpisode(episodeId, dramaId);
-      else await viewing.unsaveEpisode(episodeId);
+      if (nowSaved) await viewing.saveEpisode(episodeId, dramaId, s.activeProfileId);
+      else await viewing.unsaveEpisode(episodeId, s.activeProfileId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[toggleSaveEpisode] failed:', msg, err);
+      if (__DEV__) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-native').Alert.alert('Save failed', msg);
+      }
       if (msg !== 'not_authenticated') {
         set({ savedEpisodes: prev });
       }
@@ -411,6 +478,82 @@ export const useAppStore = create<AppState>()(
         vipExpiry: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       },
     })),
+
+  hydrateProfiles: async (userId) => {
+    let profiles = await profilesService.listProfiles(userId);
+    // First-login bootstrap: every account must have at least one profile
+    // or the picker screen would be empty. Seed the name and avatar from
+    // the OAuth provider (Google/Apple) when available so social sign-ins
+    // land on a profile that already looks like them.
+    if (profiles.length === 0) {
+      const identity = await auth.getProviderIdentity().catch(() => ({ name: null, avatarUrl: null }));
+      const created = await profilesService.createProfile({
+        userId,
+        name: identity.name ?? 'You',
+        avatarKey: 'default',
+        avatarUrl: identity.avatarUrl,
+        isKids: false,
+      });
+      profiles = [created];
+    }
+    // Keep the previously selected profile if it still exists; otherwise the
+    // picker will prompt. Don't auto-pick the first — on multi-profile
+    // accounts the user expects to be asked.
+    const s = get();
+    const stillExists = s.activeProfileId && profiles.some((p) => p.id === s.activeProfileId);
+    set({
+      profiles,
+      activeProfileId: stillExists ? s.activeProfileId : (profiles.length === 1 ? profiles[0].id : null),
+    });
+  },
+
+  setActiveProfile: (profileId) => {
+    const s = get();
+    if (!s.profiles.some((p) => p.id === profileId)) return;
+    // Clear the previous profile's lists immediately so a stale watchlist
+    // or Continue row doesn't flash while hydration is in-flight.
+    set({
+      activeProfileId: profileId,
+      favorites: [],
+      watchlist: [],
+      likedEpisodes: [],
+      savedEpisodes: [],
+      watchProgressMap: {},
+    });
+    // Fire-and-forget: UI starts rendering with empty lists, repopulates when
+    // the network call returns. Keeps profile switch feeling instant.
+    get().hydrateProfileData(profileId).catch(() => {});
+  },
+
+  createProfile: async ({ name, avatarKey, avatarUrl, isKids }) => {
+    const session = await auth.getSession();
+    if (!session) throw new Error('not_authenticated');
+    const created = await profilesService.createProfile({
+      userId: session.userId,
+      name,
+      avatarKey,
+      avatarUrl,
+      isKids,
+    });
+    set((s) => ({ profiles: [...s.profiles, created] }));
+    return created;
+  },
+
+  updateProfile: async ({ id, name, avatarKey, avatarUrl, isKids }) => {
+    const updated = await profilesService.updateProfile({ id, name, avatarKey, avatarUrl, isKids });
+    set((s) => ({
+      profiles: s.profiles.map((p) => (p.id === id ? updated : p)),
+    }));
+  },
+
+  deleteProfile: async (id) => {
+    await profilesService.deleteProfile(id);
+    set((s) => ({
+      profiles: s.profiles.filter((p) => p.id !== id),
+      // If the user just deleted the active profile, force the picker.
+      activeProfileId: s.activeProfileId === id ? null : s.activeProfileId,
+    }));
+  },
     }),
     {
       name: 'filmx-watch-progress',
@@ -421,6 +564,7 @@ export const useAppStore = create<AppState>()(
         watchProgressMap: state.watchProgressMap,
         wifiOnlyDownloads: state.wifiOnlyDownloads,
         smartDownloads: state.smartDownloads,
+        activeProfileId: state.activeProfileId,
       }),
     },
   )

@@ -105,9 +105,18 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
 
 const PUBLISHED = { status: { equals: 'published' } };
 
-export const listDramas = async (opts: { featured?: boolean; limit?: number } = {}): Promise<Drama[]> => {
+export const listDramas = async (opts: {
+  featured?: boolean;
+  limit?: number;
+  // Kids profile filter. Expected to hide mature content, but the Payload
+  // Drama schema has no isMature flag yet — this param is wired into the
+  // caller side so the plumbing exists. Enable the filter below (uncomment
+  // the `where.isMature` line) once Payload adds the field.
+  kidsOnly?: boolean;
+} = {}): Promise<Drama[]> => {
   const where: Record<string, any> = { ...PUBLISHED };
   if (opts.featured) where.featured = { equals: true };
+  // if (opts.kidsOnly) where.isMature = { equals: false };
   const res = await payload.find<PayloadDrama>('dramas', { where, depth: 2, limit: opts.limit ?? 50 });
   const dramas = res.docs.map(payloadDramaToDrama);
   await hydrateEpisodeCounts(dramas);

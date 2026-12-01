@@ -43,6 +43,67 @@ export const getSession = async (): Promise<AuthSession | null> => {
   };
 };
 
+// Pulls the OAuth-provided display name and avatar URL from the current
+// session user's metadata. Used by the profile picker when auto-creating
+// a default profile so the user's Google/Apple name and photo show up
+// instead of a generic "You". Returns null if nothing usable is available.
+export type ProviderIdentity = {
+  name: string | null;
+  avatarUrl: string | null;
+};
+
+// On first OAuth sign-in, Supabase's signup trigger stamps public.profiles
+// with the email prefix as display_name and leaves avatar_url null. If the
+// provider gave us a real name / photo, write them into public.profiles —
+// but ONLY when the current value is still the auto-generated placeholder.
+// Never overwrites a value the user explicitly set later.
+const backfillPublicProfile = async (args: {
+  userId: string;
+  email: string | null;
+  providerName: string | null;
+  providerAvatarUrl: string | null;
+}): Promise<void> => {
+  if (!args.providerName && !args.providerAvatarUrl) return;
+  const client = supabase();
+  const { data: existing } = await client
+    .from('profiles')
+    .select('display_name, avatar_url')
+    .eq('id', args.userId)
+    .maybeSingle();
+  const emailPrefix = args.email ? args.email.split('@')[0] : '';
+  const patch: Record<string, string> = {};
+  if (
+    args.providerName &&
+    (!existing?.display_name || existing.display_name === emailPrefix)
+  ) {
+    patch.display_name = args.providerName;
+  }
+  if (args.providerAvatarUrl && !existing?.avatar_url) {
+    patch.avatar_url = args.providerAvatarUrl;
+  }
+  if (Object.keys(patch).length === 0) return;
+  await client.from('profiles').update(patch).eq('id', args.userId);
+};
+
+export const getProviderIdentity = async (): Promise<ProviderIdentity> => {
+  if (shouldUseMock()) return { name: null, avatarUrl: null };
+  const { data } = await supabase().auth.getUser();
+  const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const pickString = (...keys: string[]): string | null => {
+    for (const k of keys) {
+      const v = meta[k];
+      if (typeof v === 'string' && v.trim().length > 0) return v.trim();
+    }
+    return null;
+  };
+  // Supabase mirrors OIDC claims into user_metadata. Google provides `name` /
+  // `full_name` / `picture`; Apple only provides a name on the first sign-in
+  // (we mirror it as `display_name` in signInWithApple).
+  const name = pickString('display_name', 'full_name', 'name');
+  const avatarUrl = pickString('avatar_url', 'picture');
+  return { name, avatarUrl };
+};
+
 export const signInWithPassword = async (email: string, password: string): Promise<AuthSession> => {
   if (shouldUseMock()) return mockSession;
   const { data, error } = await supabase().auth.signInWithPassword({ email, password });
@@ -116,6 +177,16 @@ export const signInWithApple = async (): Promise<AuthSession> => {
     await client.auth.updateUser({ data: { display_name: displayName } });
   }
 
+  // Mirror the Apple-provided name onto public.profiles (Apple only sends
+  // it on the very first sign-in, so this is our one shot). No avatar —
+  // Apple doesn't provide one.
+  await backfillPublicProfile({
+    userId: data.user.id,
+    email: data.user.email ?? credential.email ?? null,
+    providerName: displayName || null,
+    providerAvatarUrl: null,
+  }).catch((e) => { if (__DEV__) console.warn('backfillPublicProfile (apple) failed', e); });
+
   return {
     userId: data.user.id,
     email: data.user.email ?? credential.email ?? null,
@@ -173,10 +244,29 @@ export const signInWithGoogle = async (): Promise<AuthSession> => {
   });
   if (error) throw error;
 
+  // Google's ID-token claims populate user_metadata.name/picture automatically.
+  // The native SDK also hands back user.name/user.photo directly; we mirror
+  // those into display_name / avatar_url on first sign-in so the default
+  // profile picker can read them from one place.
   const googleName: string | undefined = userInfo?.user?.name ?? userInfo?.name;
-  if (googleName && !data.user.user_metadata?.display_name) {
-    await client.auth.updateUser({ data: { display_name: googleName } });
+  const googlePhoto: string | undefined = userInfo?.user?.photo ?? userInfo?.photo;
+  const metaPatch: Record<string, string> = {};
+  if (googleName && !data.user.user_metadata?.display_name) metaPatch.display_name = googleName;
+  if (googlePhoto && !data.user.user_metadata?.avatar_url) metaPatch.avatar_url = googlePhoto;
+  if (Object.keys(metaPatch).length > 0) {
+    await client.auth.updateUser({ data: metaPatch });
   }
+
+  // Mirror the Google name + photo onto public.profiles so the user Profile
+  // tab shows them instead of the email-prefix placeholder from the signup
+  // trigger. Safe to call every sign-in; it's a no-op when the user has
+  // customised their name or already has an avatar.
+  await backfillPublicProfile({
+    userId: data.user.id,
+    email: data.user.email ?? null,
+    providerName: googleName ?? null,
+    providerAvatarUrl: googlePhoto ?? null,
+  }).catch((e) => { if (__DEV__) console.warn('backfillPublicProfile (google) failed', e); });
 
   return {
     userId: data.user.id,

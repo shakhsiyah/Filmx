@@ -520,11 +520,11 @@ export default function PlayerScreen() {
           .catch(() => {});
       }
 
-      // 2. Resume position from watch_history.
+      // 2. Resume position from watch_history (per-profile since Phase 3).
       try {
-        const session = await getSession();
-        if (session && !cancelled) {
-          const rows = await viewing.listWatchHistory(session.userId, 50);
+        const profileId = useAppStore.getState().activeProfileId;
+        if (profileId && !cancelled) {
+          const rows = await viewing.listWatchHistory(profileId, 50);
           // The user may have swiped on while this was loading; applying the
           // result now would seek / resume the wrong episode.
           if (cancelled) return;
@@ -582,8 +582,14 @@ export default function PlayerScreen() {
       // Update local store synchronously so home screen reflects progress immediately
       // without waiting for the Supabase round-trip to complete.
       useAppStore.getState().cacheWatchProgress(ep.id, drama.id, ep.number, Math.floor(now), Math.floor(dur));
+      // Server write is per-profile (Phase 3) — skip if the user hasn't
+      // picked a profile yet. UI still reflects local progress via the
+      // cache above.
+      const activeProfileId = useAppStore.getState().activeProfileId;
+      if (!activeProfileId) return;
       viewing
         .recordWatchProgress({
+          profileId: activeProfileId,
           dramaId: drama.id,
           episodeId: ep.id,
           episodeNumber: ep.number,

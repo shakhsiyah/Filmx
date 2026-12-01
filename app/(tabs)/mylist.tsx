@@ -34,6 +34,7 @@ export default function MyListScreen() {
   const [tab, setTab] = useState<TabKey>('Series');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const watchlist = useAppStore((s) => s.watchlist);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     header: {
@@ -88,12 +89,12 @@ export default function MyListScreen() {
       (async () => {
         setLoading(true);
         try {
-          const session = await getSession();
-          // Continue is derived from the live store (same as Home), so no fetch here.
+          // History + Saved are per-profile (Phase 2/3). If no profile has
+          // been picked yet, show empty rather than mixing accounts.
           const [allDramas, hist, saved] = await Promise.all([
             content.listDramas({ limit: 200 }),
-            session ? viewing.listWatchHistory(session.userId, 50) : Promise.resolve([]),
-            session ? viewing.listSavedEpisodes(session.userId) : Promise.resolve([]),
+            activeProfileId ? viewing.listWatchHistory(activeProfileId, 50) : Promise.resolve([]),
+            activeProfileId ? viewing.listSavedEpisodes(activeProfileId) : Promise.resolve([]),
           ]);
           if (cancelled) return;
           setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
@@ -119,7 +120,7 @@ export default function MyListScreen() {
         }
       })();
       return () => { cancelled = true; };
-    }, []),
+    }, [activeProfileId]),
   );
 
   // Reactively derive Continue items from the store — matches Home exactly, so

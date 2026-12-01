@@ -234,6 +234,8 @@ function ThemedRoot() {
           <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="profile-picker" options={{ animation: 'fade', headerShown: false }} />
+          <Stack.Screen name="profile-edit" options={{ animation: 'slide_from_right' }} />
         </Stack>
       </GestureHandlerRootView>
   );
