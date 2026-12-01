@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { useTheme } from '@/theme/ThemeContext';
+import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { theme } from '@/theme';
 import { Drama } from '@/data/types';
@@ -16,7 +16,18 @@ type Props = {
   drama: Drama;
 };
 
+// The hero sits over a dark backdrop image — force the dark palette inside
+// so Button / Text children render white-on-dark regardless of the user's
+// theme choice. Same pattern as the player.
 export function HeroBanner({ drama }: Props) {
+  return (
+    <ForceDarkTheme>
+      <HeroBannerInner drama={drama} />
+    </ForceDarkTheme>
+  );
+}
+
+function HeroBannerInner({ drama }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => StyleSheet.create({
     wrap: {
