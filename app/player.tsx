@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   AppState,
   Platform,
+  Animated as RNAnimated,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
@@ -145,6 +146,16 @@ function PlayerScreenInner() {
   const [isPlayerLoading, setIsPlayerLoading] = useState(true);
 
   const listRef = useRef<FlatList>(null);
+  // Scroll offset driven by the FlatList, used to translate each video's
+  // backing View so pre-mounted neighbour videos slide into view as the
+  // user drags — TikTok-style real-time swipe instead of "nothing moves
+  // until release". useNativeDriver keeps the transform at 60 fps.
+  //
+  // Seeded in the episodes-load effect below and then updated by onScroll.
+  // Programmatic scrolls (episode-list tap, auto-advance) use animated:true
+  // and fire onScroll throughout, so the Animated.Value tracks them
+  // without an extra useEffect sync.
+  const scrollY = useRef(new RNAnimated.Value(0)).current;
   // One player per mounted episode (previous / active / next), keyed by episode id.
   const videoRefs = useRef<Record<string, VideoRef | null>>({});
   const durationsRef = useRef<Record<string, number>>({});   // per-episode duration (s)
@@ -177,6 +188,21 @@ function PlayerScreenInner() {
 
   // Flush analytics on unmount so we don't drop the last batch.
   useEffect(() => () => { analytics.flushAnalytics(); }, []);
+
+  // Seed scrollY when episodes first load so the videos start at the right
+  // offset — `initialScrollIndex` positions the FlatList without firing
+  // onScroll, so the Animated.Value would otherwise sit at 0 while the
+  // list is actually scrolled to activeIndex * SCREEN_HEIGHT, dumping every
+  // video off-screen until the user first drags. Programmatic scrolls after
+  // this (auto-advance, episode-list tap) use animated:true and keep
+  // scrollY in sync via onScroll naturally.
+  const scrollSeededRef = useRef(false);
+  useEffect(() => {
+    if (scrollSeededRef.current) return;
+    if (!episodes || episodes.length === 0) return;
+    scrollY.setValue(activeIndex * SCREEN_HEIGHT);
+    scrollSeededRef.current = true;
+  }, [episodes, activeIndex, scrollY]);
 
   // Kick off the inter-episode interstitial preload so the first ad is
   // ready by the time episode 1 finishes. Skipped for VIP — they never
@@ -898,10 +924,19 @@ function PlayerScreenInner() {
 
         {playerEpisodes.map((ep) => {
           const isActive = ep.id === activeEpisode.id;
+          // Position each pre-mounted video at its absolute slot in the
+          // episodes list, then translate by -scrollY so that as the user
+          // drags the pager the videos physically slide with the finger.
+          // Active video sits at translateY = 0 when the pager is at rest.
+          const epIndex = episodes.indexOf(ep);
+          const translateY = RNAnimated.subtract(
+            new RNAnimated.Value(epIndex * SCREEN_HEIGHT),
+            scrollY,
+          );
           return (
-            <View
+            <RNAnimated.View
               key={`${ep.id}:${mountTokensRef.current[ep.id]}`}
-              style={[StyleSheet.absoluteFill, { opacity: isActive ? 1 : 0 }]}
+              style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}
               collapsable={false}
             >
               <Video
@@ -1043,16 +1078,18 @@ function PlayerScreenInner() {
                 progressUpdateInterval={300}
                 ignoreSilentSwitch="ignore"
               />
-            </View>
+            </RNAnimated.View>
           );
         })}
       </View>
 
       {/* === Transparent swipeable overlay list ===
-          Items are transparent — the video shows through. */}
-      <FlatList
-        ref={listRef}
-        data={episodes}
+          Items are transparent — the video shows through. Animated.FlatList
+          so the Animated.event below can bind on the native thread and
+          drive the per-video translateY at 60 fps during a drag. */}
+      <RNAnimated.FlatList
+        ref={listRef as any}
+        data={episodes as any}
         keyExtractor={(e) => e.id}
         extraData={[likedEpisodes, savedEpisodes, activeIndex, progress, paused, viewCount, isScrubbing]}
         pagingEnabled
@@ -1071,15 +1108,21 @@ function PlayerScreenInner() {
           const i = Math.round(e.nativeEvent.contentOffset.y / SCREEN_HEIGHT);
           setActiveIndex(Math.max(0, Math.min(episodes.length - 1, i)));
         }}
-        // A slow drag released right on a page can end without momentum, so
-        // onMomentumScrollEnd never fires. Also switch whenever a user scroll
-        // comes to rest exactly on a page (setState with the same index is a no-op).
-        onScroll={(e) => {
-          if (!userDraggedRef.current) return;
-          const y = e.nativeEvent.contentOffset.y;
-          const i = Math.round(y / SCREEN_HEIGHT);
-          if (Math.abs(y - i * SCREEN_HEIGHT) < 1 && i >= 0 && i < episodes.length) setActiveIndex(i);
-        }}
+        // Animated.event drives scrollY on the native thread so the video
+        // transforms stay buttery smooth during a drag. The JS listener
+        // preserves the existing "snap-to-page without momentum" fallback.
+        onScroll={RNAnimated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          {
+            useNativeDriver: true,
+            listener: (e: any) => {
+              if (!userDraggedRef.current) return;
+              const y = e.nativeEvent.contentOffset.y;
+              const i = Math.round(y / SCREEN_HEIGHT);
+              if (Math.abs(y - i * SCREEN_HEIGHT) < 1 && i >= 0 && i < episodes.length) setActiveIndex(i);
+            },
+          },
+        )}
         scrollEventThrottle={16}
         windowSize={3}
         initialNumToRender={2}
