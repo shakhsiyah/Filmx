@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { TopBar } from '@/components/drama/TopBar';
 import { HeroBanner } from '@/components/drama/HeroBanner';
+import { RotatingHero } from '@/components/drama/RotatingHero';
 import { CarouselSection } from '@/components/drama/CarouselSection';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Top10Card } from '@/components/drama/Top10Card';
@@ -230,7 +231,12 @@ export default function HomeScreen() {
   // Derive carousels from the fetched list. Once the CMS has lots of dramas
   // this becomes wasteful and we switch to per-section queries driven by
   // homepage-sections. For now this keeps the layout stable.
-  const featured = dramasWithViews[0];
+  //
+  // Hero cycles through all dramas with the "Featured" checkbox ticked in
+  // Payload (mapped to drama.trending). Falls back to the first drama if
+  // nothing is marked Featured — better than showing a blank hero.
+  const featuredList = dramasWithViews.filter((d) => d.trending);
+  const heroList = featuredList.length > 0 ? featuredList : dramasWithViews.slice(0, 1);
   const trending = dramasWithViews.filter((d) => d.trending).length > 0 ? dramasWithViews.filter((d) => d.trending) : dramasWithViews.slice(0, 8);
   const topTen = dramasWithViews.slice(0, Math.min(10, dramasWithViews.length));
   const newReleases = [...dramasWithViews].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
@@ -247,7 +253,7 @@ export default function HomeScreen() {
         <View style={{ paddingTop: insets.top }}>
           <TopBar />
         </View>
-        <HeroBanner drama={featured} />
+        <RotatingHero dramas={heroList} />
 
         <View style={styles.chipsRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
