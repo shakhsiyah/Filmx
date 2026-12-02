@@ -199,6 +199,15 @@ export default function HomeScreen() {
     [dramas, viewCounts],
   );
 
+  // Hero cycles through all dramas with the "Featured" checkbox ticked in
+  // Payload (mapped to drama.trending). Falls back to the first drama if
+  // nothing is marked Featured — better than showing a blank hero.
+  // Must be before early returns to satisfy the Rules of Hooks.
+  const heroList = useMemo(() => {
+    const featured = dramasWithViews.filter((d) => d.trending);
+    return featured.length > 0 ? featured : dramasWithViews.slice(0, 1);
+  }, [dramasWithViews]);
+
   // Still loading and nothing cached yet — show a plain black screen so the
   // transition from the splash (same background) is seamless with no spinner.
   if (isLoading && dramas.length === 0) {
@@ -231,12 +240,7 @@ export default function HomeScreen() {
   // Derive carousels from the fetched list. Once the CMS has lots of dramas
   // this becomes wasteful and we switch to per-section queries driven by
   // homepage-sections. For now this keeps the layout stable.
-  //
-  // Hero cycles through all dramas with the "Featured" checkbox ticked in
-  // Payload (mapped to drama.trending). Falls back to the first drama if
-  // nothing is marked Featured — better than showing a blank hero.
-  const featuredList = dramasWithViews.filter((d) => d.trending);
-  const heroList = featuredList.length > 0 ? featuredList : dramasWithViews.slice(0, 1);
+  // (heroList is hoisted above the early returns — see useMemo near top.)
   const trending = dramasWithViews.filter((d) => d.trending).length > 0 ? dramasWithViews.filter((d) => d.trending) : dramasWithViews.slice(0, 8);
   const topTen = dramasWithViews.slice(0, Math.min(10, dramasWithViews.length));
   const newReleases = [...dramasWithViews].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);

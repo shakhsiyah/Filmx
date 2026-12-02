@@ -6,7 +6,9 @@ export type LegalSlug =
   | 'privacy-policy'
   | 'terms-of-service'
   | 'cookie-policy'
-  | 'eula';
+  | 'eula'
+  | 'dmca'
+  | 'customer-support';
 
 export type LegalSection = { heading: string; body: string };
 
