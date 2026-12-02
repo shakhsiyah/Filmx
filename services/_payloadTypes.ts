@@ -69,6 +69,7 @@ export type PayloadDrama = {
   // the R2 flow landed. Mobile mapping prefers the URL fields.
   posterUrl?: string;
   coverUrl?: string;
+  logoUrl?: string;
   poster?: PayloadMedia | string;
   cover?: PayloadMedia | string;
   logo?: PayloadMedia | string;
