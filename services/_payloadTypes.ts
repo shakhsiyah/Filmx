@@ -64,12 +64,16 @@ export type PayloadDrama = {
   status: 'draft' | 'scheduled' | 'published' | 'archived';
   completed?: boolean;
   featured?: boolean;
-  poster: PayloadMedia | string;
-  cover: PayloadMedia | string;
+  // Artwork — R2-direct URLs (preferred) set by R2ImageUploader. Legacy
+  // Payload Media relations kept as fallback for dramas uploaded before
+  // the R2 flow landed. Mobile mapping prefers the URL fields.
+  posterUrl?: string;
+  coverUrl?: string;
+  poster?: PayloadMedia | string;
+  cover?: PayloadMedia | string;
   logo?: PayloadMedia | string;
+  // Trailer: also R2-direct. Legacy `trailer` Media relation kept too.
   trailer?: PayloadMedia | string;
-  // Direct-to-R2 trailer URL set by the R2TrailerUploader admin field.
-  // Prefer this over the legacy `trailer` media relation.
   trailerUrl?: string;
   genres: (PayloadGenre | string)[];
   languageOriginal: PayloadLanguage | string;
