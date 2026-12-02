@@ -109,11 +109,19 @@ serve(async (req) => {
       const cap = Math.max(1, tpl.trigger?.maxRecipientsPerRun ?? 10000);
       const toSend = eligible.slice(0, cap);
 
+      // For profile-scoped templates, build a user_id → [profile_ids] map so
+      // send-notification can fan out one in-app row per watcher PROFILE
+      // (not just per user). Push is still one per device/user. Account-wide
+      // templates (promos, billing) skip this entirely — profile_id stays
+      // null on their notifications and every profile sees them.
+      const profileScoping = await buildProfileScoping(admin, tpl.key, payload, toSend);
+
       const sendRes = await invokeSendNotification({
         templateKey: tpl.key,
         recipients: toSend,
         data: payload,
         triggeredByAdmin: triggeredBy,
+        profileScoping,
       });
       result.sent = sendRes.sent ?? 0;
       result.failed = sendRes.failed ?? 0;
@@ -178,7 +186,10 @@ async function resolveRecipients(
     }
 
     case 'watchlist_new_episodes': {
-      // Users who saved the drama to their watchlist.
+      // Users whose profile saved the drama to its watchlist. Returns the
+      // deduped user_id list for push delivery; per-profile fan-out of the
+      // in-app row happens in send-notification via the profileScoping map
+      // we'll build separately below.
       const dramaId = p.dramaId ?? p.drama_id;
       if (!dramaId) return [];
       const { data } = await admin
@@ -303,11 +314,50 @@ async function filterByCooldown(
   return userIds.filter((u) => !skip.has(u));
 }
 
+/**
+ * Build a user_id → [profile_ids] map for per-profile scoping. Only certain
+ * templates are profile-scoped (watchlist drops, personalised rewards);
+ * everything else returns null and the in-app notification stays account-
+ * wide (profile_id NULL → visible to every profile).
+ *
+ * For watchlist_new_episodes: query the watchlist to find which profile(s)
+ * of each recipient saved the drama, so the in-app row only shows for
+ * those profiles — not for siblings who don't care about the show.
+ */
+async function buildProfileScoping(
+  admin: any,
+  templateKey: string,
+  payload: Record<string, any>,
+  recipients: string[],
+): Promise<Record<string, string[]> | undefined> {
+  if (recipients.length === 0) return undefined;
+  switch (templateKey) {
+    case 'watchlist_new_episodes': {
+      const dramaId = payload.dramaId ?? payload.drama_id;
+      if (!dramaId) return undefined;
+      const { data } = await admin
+        .from('watchlist')
+        .select('user_id, profile_id')
+        .eq('drama_id', String(dramaId))
+        .in('user_id', recipients);
+      const map: Record<string, string[]> = {};
+      for (const row of (data ?? []) as Array<{ user_id: string; profile_id: string | null }>) {
+        if (!row.profile_id) continue; // legacy row — stays account-wide
+        (map[row.user_id] ??= []).push(row.profile_id);
+      }
+      return Object.keys(map).length > 0 ? map : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 async function invokeSendNotification(body: {
   templateKey: string;
   recipients: string[];
   data?: Record<string, any>;
   triggeredByAdmin: string;
+  profileScoping?: Record<string, string[]>;
 }): Promise<{ sent?: number; failed?: number }> {
   const projectRefMatch = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/);
   const projectRef = projectRefMatch?.[1];
@@ -324,6 +374,7 @@ async function invokeSendNotification(body: {
       recipients: body.recipients,
       data: body.data,
       triggeredByAdmin: body.triggeredByAdmin,
+      profileScoping: body.profileScoping,
     }),
   });
   if (!res.ok) throw new Error(`send_notification_${res.status}`);

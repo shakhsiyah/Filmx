@@ -11,20 +11,27 @@ import { radius, spacing } from '@/theme/spacing';
 import type { Notification } from '@/data/types';
 import * as notificationsService from '@/services/notifications';
 import { getSession } from '@/services/auth';
+import { useAppStore } from '@/store/useAppStore';
 
-// Display labels for every notification type the DB can return. The filter
-// chips at the top of the screen are built by intersecting this table with
-// the types that actually appear in the current user's notifications —
-// so a type with zero rows doesn't show an empty filter.
+// Display labels for every notification type the DB can return. Keys MUST
+// match the `kind` check constraint on public.notifications (see migration
+// 20261117000400). The filter chips at the top of the screen are built by
+// intersecting this table with the types that actually appear in the
+// current user's notifications — so a type with zero rows doesn't show
+// an empty filter.
 const TYPE_LABELS: Record<string, string> = {
   new_episode: 'New episodes',
+  drama_released: 'New dramas',
+  reward_earned: 'Rewards',
+  coin_received: 'Coins',
+  vip_expiring: 'VIP',
   promo: 'Promos',
-  reward: 'Rewards',
   system: 'System',
 };
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
   const [filter, setFilter] = useState<string>('All');
   const [items, setItems] = useState<Notification[] | null>(null);
   const styles = useMemo(() => StyleSheet.create({
@@ -65,7 +72,7 @@ export default function NotificationsScreen() {
       const session = await getSession();
       if (!session) { if (!cancelled) setItems([]); return; }
       try {
-        const n = await notificationsService.listNotifications(session.userId, 100);
+        const n = await notificationsService.listNotifications(session.userId, activeProfileId, 100);
         if (!cancelled) setItems(n);
       } catch (e) {
         if (!cancelled) setItems([]);
@@ -73,7 +80,7 @@ export default function NotificationsScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [activeProfileId]);
 
   // Tap handler: flip the row to read locally + in DB, then route based on
   // action_type. Mirrors the deep-link switch in _layout.tsx so tapping
@@ -136,7 +143,7 @@ export default function NotificationsScreen() {
     const session = await getSession();
     if (!session) return;
     try {
-      await notificationsService.markAllNotificationsRead(session.userId);
+      await notificationsService.markAllNotificationsRead(session.userId, activeProfileId);
       setItems((prev) => prev?.map((n) => ({ ...n, read: true })) ?? null);
     } catch (e) { if (__DEV__) console.warn('markAllRead failed', e); }
   };

@@ -43,6 +43,13 @@ type SendBody = {
   triggeredByAdmin?: string;
   bypassPreferences?: boolean;
   skipInbox?: boolean;
+  // Per-profile fan-out map: user_id → profile_ids. When set for a user,
+  // one in-app notification row is written per profile_id (so a single
+  // user with 3 profiles that all watchlisted a drama gets 3 rows, each
+  // scoped to the correct profile). When absent for a user, a single
+  // account-wide row is written (profile_id NULL). Push notifications
+  // are unaffected — still one per device/user.
+  profileScoping?: Record<string, string[]>;
 };
 
 serve(async (req) => {
@@ -135,17 +142,41 @@ serve(async (req) => {
   }
 
   // --- 4. Write in-app notifications rows (skipped for test sends) ---
+  // If profileScoping is provided (per-profile templates like
+  // watchlist_new_episodes), fan out one row per (user, profile) pair so
+  // only the matching profile sees the notification in-app. Users without
+  // an entry in the map get the account-wide row (profile_id NULL) —
+  // keeps backward compat for templates that don't opt in.
   if (!body.skipInbox) {
-    await admin.from('notifications').insert(
-      recipients.map((userId) => ({
-        user_id: userId,
-        kind: template.kind,
-        title,
-        body: bodyText,
-        action_type: action === 'none' ? null : action,
-        action_target: actionTarget,
-      })),
-    );
+    const profileScoping = body.profileScoping ?? {};
+    const rows: Array<Record<string, unknown>> = [];
+    for (const userId of recipients) {
+      const profileIds = profileScoping[userId];
+      if (profileIds && profileIds.length > 0) {
+        for (const profileId of profileIds) {
+          rows.push({
+            user_id: userId,
+            profile_id: profileId,
+            kind: template.kind,
+            title,
+            body: bodyText,
+            action_type: action === 'none' ? null : action,
+            action_target: actionTarget,
+          });
+        }
+      } else {
+        rows.push({
+          user_id: userId,
+          profile_id: null,
+          kind: template.kind,
+          title,
+          body: bodyText,
+          action_type: action === 'none' ? null : action,
+          action_target: actionTarget,
+        });
+      }
+    }
+    if (rows.length > 0) await admin.from('notifications').insert(rows);
   }
 
   // --- 5. Collect push tokens + send via Expo ---
