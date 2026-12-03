@@ -32,13 +32,17 @@ export type LiveActivityBridge = {
 // Resolve the Expo module lazily so Android (and any environment where the
 // module isn't linked) just falls through to the stub below without throwing
 // at module-load time.
-type NativeModuleShape = typeof import('expo-live-activity');
+// Imported by path: the local module isn't installed as a package, so the bare
+// name 'expo-live-activity' doesn't resolve. Inside this try/catch Metro treats
+// an unresolvable require as optional, so it failed silently and every call
+// fell through to the no-op stub (isSupported() === false).
+type NativeModuleShape = typeof import('../../modules/expo-live-activity');
 let native: NativeModuleShape | null = null;
 
 if (Platform.OS === 'ios') {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    native = require('expo-live-activity') as NativeModuleShape;
+    native = require('../../modules/expo-live-activity') as NativeModuleShape;
   } catch {
     native = null;
   }
