@@ -34,7 +34,11 @@ export const getBranding = async (): Promise<Branding> => {
   if (shouldUseMockContent()) return DEFAULTS;
   if (cached && Date.now() - cachedAt < TTL_MS) return cached;
   try {
-    const data = await payload.findGlobal<any>('branding');
+    // depth=1 so the upload relations (inAppLogo / inAppLogoDark /
+    // splashLogoOverride) come back as populated Media objects with their
+    // .url set. At depth=0 Payload returns just the Media document ID and
+    // `asMediaUrl` below would silently drop it.
+    const data = await payload.findGlobal<any>('branding', 1);
     cached = {
       appDisplayName: (data?.appDisplayName as string) || DEFAULTS.appDisplayName,
       tagline: (data?.tagline as string) || null,

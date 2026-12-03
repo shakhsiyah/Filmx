@@ -19,12 +19,16 @@ type Props = {
 };
 
 export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Props) {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
   const coins = useAppStore((s) => s.user.coins);
   const monet = useMonetizationSettings();
   const branding = useBranding();
-  // Prefer dark-theme variant when available — the app is dark-mode by default.
-  const logoUri = branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl;
+  // Pick the logo that matches the ACTIVE theme (so dark pixels on light BG,
+  // light pixels on dark BG). Falls back to the other variant if only one is
+  // uploaded — a single-upload setup still shows a logo in both themes.
+  const logoUri = resolvedMode === 'dark'
+    ? branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl
+    : branding.inAppLogoUrl ?? branding.inAppLogoDarkUrl;
 
   return (
     <View style={styles.row}>

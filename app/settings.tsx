@@ -54,8 +54,13 @@ function Section({ title, children, styles }: { title: string; children: React.R
 }
 
 export default function SettingsScreen() {
-  const { colors } = useTheme();
+  const { colors, resolvedMode } = useTheme();
   const branding = useBranding();
+  // Match the top bar's logo-selection rule so the About card shows the
+  // same variant the user sees in the nav.
+  const aboutLogoUri = resolvedMode === 'dark'
+    ? branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl
+    : branding.inAppLogoUrl ?? branding.inAppLogoDarkUrl;
   const version = appVersion();
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
@@ -226,9 +231,9 @@ export default function SettingsScreen() {
 
         <Section styles={styles} title="ABOUT">
           <View style={styles.aboutCard}>
-            {branding.inAppLogoDarkUrl || branding.inAppLogoUrl ? (
+            {aboutLogoUri ? (
               <Image
-                source={{ uri: (branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl)! }}
+                source={{ uri: aboutLogoUri }}
                 style={styles.aboutLogo}
                 resizeMode="contain"
               />
