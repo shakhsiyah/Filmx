@@ -105,9 +105,15 @@ export function DramaCard({
       marginHorizontal: 6,
     },
   }), [colors]);
-  const handlePress = () =>
-    onPress?.() ??
+  // Only fall back to the drama-detail route when the caller DIDN'T pass an
+  // onPress. The previous `onPress?.() ?? router.push(...)` fired both — the
+  // optional-call returns undefined, which the `??` then treats as "no
+  // handler," pushing the drama screen on top of whatever the caller just
+  // navigated to.
+  const handlePress = () => {
+    if (onPress) { onPress(); return; }
     router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
+  };
 
   const w = width ?? (variant === 'posterLarge' ? theme.layout.cardWidth.lg : variant === 'wide' || variant === 'continue' ? theme.layout.cardWidth.xl : theme.layout.cardWidth.md);
   const h =

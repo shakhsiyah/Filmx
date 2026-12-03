@@ -2,13 +2,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { useTheme } from '@/theme/ThemeContext';
-import { radius, spacing } from '@/theme/spacing';
+import { spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
@@ -62,14 +61,6 @@ export default function MyListScreen() {
       width: 72, height: 72, borderRadius: 36,
       backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
       borderWidth: 1, borderColor: colors.border,
-    },
-    historyRow: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-      paddingVertical: spacing.sm,
-      borderBottomWidth: 1, borderBottomColor: colors.divider,
-    },
-    historyThumb: {
-      width: 76, height: 48, borderRadius: radius.sm, backgroundColor: colors.surface,
     },
   }), [colors]);
   // Subscribe to the live watch-progress map so Continue updates reactively —
@@ -159,116 +150,103 @@ export default function MyListScreen() {
     </View>
   );
 
-  const renderGrid = (items: Drama[]) => (
+  // Single grid renderer used for every tab so the card layout is identical
+  // (9:16 poster via DramaCard). Optional caption + onPress let the
+  // episode-level tabs (Saved / Continue / History) keep their per-episode
+  // info without introducing a second card variant.
+  type GridItem = { key: string; drama: Drama; caption?: string; captionColor?: string; onPress?: () => void };
+  const renderCardGrid = (items: GridItem[]) => (
     <View style={styles.grid}>
-      {items.map((d, i) => (
-        <View key={d.id} style={{ marginRight: (i + 1) % GRID_COLUMNS === 0 ? 0 : GRID_GAP, marginBottom: GRID_GAP }}>
-          <DramaCard drama={d} width={CARD_WIDTH} />
+      {items.map((it, i) => (
+        <View
+          key={it.key}
+          style={{
+            width: CARD_WIDTH,
+            marginRight: (i + 1) % GRID_COLUMNS === 0 ? 0 : GRID_GAP,
+            marginBottom: GRID_GAP,
+          }}
+        >
+          <DramaCard drama={it.drama} width={CARD_WIDTH} onPress={it.onPress} />
+          {it.caption ? (
+            <Text
+              variant="small"
+              numberOfLines={1}
+              style={{ marginTop: 6, color: it.captionColor ?? colors.textMuted }}
+            >
+              {it.caption}
+            </Text>
+          ) : null}
         </View>
       ))}
     </View>
   );
 
-  const renderSavedEpisodes = (
+  const gridFromDramas = (items: Drama[]): GridItem[] =>
+    items.map((d) => ({ key: d.id, drama: d }));
+
+  const gridFromSaved = (
     rows: viewing.SavedEpisodeRow[],
     dramasByIdMap: Record<string, Drama>,
     epMap: Record<string, { number: number; title: string }>,
-  ) => (
-    <View style={{ paddingHorizontal: GRID_PADDING }}>
-      {rows.map((r) => {
+  ): GridItem[] =>
+    rows
+      .map((r): GridItem | null => {
         const d = dramasByIdMap[r.drama_id];
         if (!d) return null;
         const ep = epMap[r.episode_id];
-        return (
-          <Pressable
-            key={r.episode_id}
-            onPress={() =>
-              router.push({
-                pathname: '/player',
-                params: { dramaId: d.id, episodeNumber: String(ep?.number ?? 1) },
-              })
-            }
-            style={styles.historyRow}
-          >
-            <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyBold" numberOfLines={1}>{d.title}</Text>
-              <Text variant="small" muted>
-                {ep ? `Ep ${ep.number}${ep.title ? ` · ${ep.title}` : ''}` : 'Episode'}
-              </Text>
-              <Text variant="small" muted style={{ marginTop: 2 }}>
-                Saved {new Date(r.created_at).toLocaleDateString()}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+        return {
+          key: r.episode_id,
+          drama: d,
+          caption: ep ? `Ep ${ep.number}` : 'Episode',
+          onPress: () =>
+            router.push({
+              pathname: '/player',
+              params: { dramaId: d.id, episodeNumber: String(ep?.number ?? 1) },
+            }),
+        };
+      })
+      .filter(Boolean) as GridItem[];
 
-  const renderContinueItems = (
+  const gridFromContinue = (
     items: { episodeId: string; dramaId: string; episodeNumber: number; progress: number; ts: string }[],
     dramasByIdMap: Record<string, Drama>,
-  ) => (
-    <View style={{ paddingHorizontal: GRID_PADDING }}>
-      {items.map((it) => {
+  ): GridItem[] =>
+    items
+      .map((it): GridItem | null => {
         const d = dramasByIdMap[it.dramaId];
         if (!d) return null;
-        return (
-          <Pressable
-            key={it.episodeId}
-            onPress={() =>
-              router.push({
-                pathname: '/player',
-                params: { dramaId: d.id, episodeNumber: String(it.episodeNumber) },
-              })
-            }
-            style={styles.historyRow}
-          >
-            <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyBold" numberOfLines={1}>{d.title}</Text>
-              <Text variant="small" muted>Ep {it.episodeNumber} · {new Date(it.ts).toLocaleDateString()}</Text>
-              <Text variant="small" muted style={{ marginTop: 2 }}>{Math.round(it.progress * 100)}% watched</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+        return {
+          key: it.episodeId,
+          drama: d,
+          caption: `Ep ${it.episodeNumber} · ${Math.round(it.progress * 100)}%`,
+          onPress: () =>
+            router.push({
+              pathname: '/player',
+              params: { dramaId: d.id, episodeNumber: String(it.episodeNumber) },
+            }),
+        };
+      })
+      .filter(Boolean) as GridItem[];
 
-  const renderRows = (rows: viewing.WatchHistoryRow[], completedBadge: boolean) => (
-    <View style={{ paddingHorizontal: GRID_PADDING }}>
-      {rows.map((h) => {
+  const gridFromHistory = (rows: viewing.WatchHistoryRow[]): GridItem[] =>
+    rows
+      .map((h): GridItem | null => {
         const d = dramasById[h.drama_id];
         if (!d) return null;
         const progress = h.duration_seconds > 0 ? h.progress_seconds / h.duration_seconds : 0;
-        return (
-          <Pressable
-            key={h.episode_id}
-            onPress={() => router.push({ pathname: '/player', params: { dramaId: d.id, episodeNumber: String(h.episode_number) } })}
-            style={styles.historyRow}
-          >
-            <Image source={{ uri: d.posterUrl }} style={styles.historyThumb} />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyBold" numberOfLines={1}>{d.title}</Text>
-              <Text variant="small" muted>Ep {h.episode_number} · {new Date(h.last_watched_at).toLocaleDateString()}</Text>
-              {completedBadge ? (
-                <Text variant="small" style={{ color: h.completed ? colors.success : colors.textMuted, marginTop: 2 }}>
-                  {h.completed ? 'Completed' : `${Math.round(progress * 100)}% watched`}
-                </Text>
-              ) : (
-                <Text variant="small" muted style={{ marginTop: 2 }}>{Math.round(progress * 100)}% watched</Text>
-              )}
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+        return {
+          key: h.episode_id,
+          drama: d,
+          caption: h.completed ? `Ep ${h.episode_number} · Completed` : `Ep ${h.episode_number} · ${Math.round(progress * 100)}%`,
+          captionColor: h.completed ? colors.success : undefined,
+          onPress: () =>
+            router.push({
+              pathname: '/player',
+              params: { dramaId: d.id, episodeNumber: String(h.episode_number) },
+            }),
+        };
+      })
+      .filter(Boolean) as GridItem[];
 
   const body = (() => {
     if (loading) {
@@ -277,20 +255,24 @@ export default function MyListScreen() {
     switch (tab) {
       case 'Series':
         return seriesDramas.length
-          ? renderGrid(seriesDramas)
+          ? renderCardGrid(gridFromDramas(seriesDramas))
           : renderEmpty('Tap the bookmark on any trailer or drama to add it here.', 'bookmark-outline');
       case 'Saved':
         return savedRows.length
-          ? renderSavedEpisodes(savedRows, dramasById, episodeById)
+          ? renderCardGrid(gridFromSaved(savedRows, dramasById, episodeById))
           : renderEmpty('Tap the bookmark on any episode to save it here.', 'bookmark-outline');
       case 'Continue':
         return continueItems.length
-          ? renderContinueItems(continueItems, dramasById)
+          ? renderCardGrid(gridFromContinue(continueItems, dramasById))
           : renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
       case 'History':
-        return historyRows.length ? renderRows(historyRows, true) : renderEmpty('Your watch history will appear here.', 'time-outline');
+        return historyRows.length
+          ? renderCardGrid(gridFromHistory(historyRows))
+          : renderEmpty('Your watch history will appear here.', 'time-outline');
       case 'Purchased':
-        return purchasedDramas.length ? renderGrid(purchasedDramas) : renderEmpty('Episodes you unlock with coins will be here.', 'key-outline');
+        return purchasedDramas.length
+          ? renderCardGrid(gridFromDramas(purchasedDramas))
+          : renderEmpty('Episodes you unlock with coins will be here.', 'key-outline');
     }
   })();
 
