@@ -38,6 +38,7 @@
       "output": "static"
     },
     "plugins": [
+      "./plugins/withFilmXLiveActivity",
       "expo-router",
       "expo-font",
       "expo-apple-authentication",

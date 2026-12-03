@@ -83,7 +83,9 @@ const styles = StyleSheet.create({
   },
   left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  // Reserve a fixed display box so a wide/tall logo doesn't shove the top bar
-  // layout around. 128 × 32 matches the recommended CMS upload (512 × 128 @0.25).
-  logoImg: { width: 128, height: 32 },
+  // Match the uploaded logo asset's intrinsic 128 × 28 dimensions exactly so
+  // `resizeMode: contain` has nothing to letterbox — the logo fills the box
+  // pixel-for-pixel at 1x without the ~2 px of empty space top/bottom that
+  // the earlier 128 × 32 box introduced.
+  logoImg: { width: 128, height: 28 },
 });

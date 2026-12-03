@@ -331,7 +331,11 @@ function PlayerScreenInner() {
           drama: {
             id: drama.id,
             title: drama.title,
-            posterUrl: drama.portraitUrl || drama.posterUrl,
+            // Prefer the 3:4 cover (backdropUrl maps to Payload's coverUrl),
+            // falling back to the 9:16 poster when no cover is uploaded.
+            // Widget crops to a square tile — the cover's horizontal framing
+            // reads better in the small poster thumb than a portrait poster.
+            posterUrl: drama.backdropUrl || drama.portraitUrl || drama.posterUrl,
           },
           tags: drama.genres.slice(0, 2),
           ctaText: drama.tagline || 'Stream Hit Drama Now!',

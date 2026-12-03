@@ -72,9 +72,11 @@ private struct LockScreenView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // Poster with exclusive badge overlay
+            // Cover artwork with exclusive badge overlay. 3:4 (aspect 0.75)
+            // so the uploaded cover renders in its natural shape rather than
+            // being center-cropped into a square.
             ZStack(alignment: .topLeading) {
-                PosterThumb(url: state.posterUrl, size: 110)
+                PosterThumb(url: state.posterUrl, size: 110, aspect: 0.75)
                     .cornerRadius(10)
 
                 if let badge = state.exclusiveBadge, !badge.isEmpty {
@@ -163,6 +165,11 @@ private struct WatchButton: View {
 private struct PosterThumb: View {
     let url: String
     let size: CGFloat
+    // 1.0 = square (Dynamic Island mini icons — the system forces round
+    // shapes there and non-square thumbs look odd). 0.75 = 3:4 portrait,
+    // used on the lock screen so an uploaded cover image renders in its
+    // natural shape instead of being center-cropped into a square.
+    var aspect: CGFloat = 1.0
 
     var body: some View {
         // Widget Extensions have no network access. The main app pre-caches
@@ -180,7 +187,7 @@ private struct PosterThumb: View {
                 }
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size * aspect, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.08))
     }
 
