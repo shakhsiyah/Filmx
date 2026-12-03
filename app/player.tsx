@@ -313,6 +313,20 @@ function PlayerScreenInner() {
     let cancelled = false;
     (async () => {
       try {
+        if (__DEV__) {
+          // One-shot diagnostic — reports which of the three gates (native
+          // module / OS permission / in-app setting) is blocking the Live
+          // Activity from appearing. Drop this once the activity reliably
+          // renders.
+          const mgr = await import('@/services/liveActivity/LiveActivityManager');
+          const [supported, enabled] = await Promise.all([mgr.isSupported(), mgr.isEnabled()]);
+          console.log('[live-activity] gates', {
+            supported,
+            enabled,
+            drama: drama.title,
+            poster: drama.portraitUrl || drama.posterUrl,
+          });
+        }
         const h = await LiveActivityPlaybackSync.start({
           drama: {
             id: drama.id,
