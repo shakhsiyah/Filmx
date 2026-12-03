@@ -98,6 +98,19 @@ public class ExpoLiveActivityModule: Module {
         // failed download just means the placeholder.
         await Self.cachePoster(url: p.posterUrl)
 
+        // Only ever show one card. Activities outlive the app process, so one
+        // started by an earlier launch (app killed, or stopped from Xcode) is
+        // still on the lock screen; end those, and any other one still running,
+        // before starting the new one.
+        for existing in Activity<FilmXPlaybackAttributes>.activities {
+            if #available(iOS 16.2, *) {
+                await existing.end(nil, dismissalPolicy: .immediate)
+            } else {
+                await existing.end(dismissalPolicy: .immediate)
+            }
+        }
+        self.activity = nil
+
         let attrs = FilmXPlaybackAttributes(dramaId: p.dramaId, dramaTitle: p.dramaTitle)
         let state = FilmXPlaybackAttributes.ContentState(
             posterUrl: p.posterUrl,

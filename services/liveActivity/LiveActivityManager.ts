@@ -26,6 +26,17 @@ const state: State = {
   content: null,
 };
 
+// Start / end calls run one at a time, in order. Starting waits for the poster
+// download, so two quick calls (the player effect can run twice) could both see
+// "nothing started yet" and each create an activity, and an end arriving while
+// a start is still in flight would find nothing to end and leave it running.
+let queue: Promise<unknown> = Promise.resolve();
+const serialized = <T>(fn: () => Promise<T>): Promise<T> => {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+};
+
 const supportsPlatform = (): boolean => Platform.OS === 'ios' || Platform.OS === 'android';
 
 /** iOS 16.1+ with ActivityKit. */
@@ -49,7 +60,10 @@ export const isEnabled = async (): Promise<boolean> => {
   }
 };
 
-export const startActivity = async (content: LiveActivityContent): Promise<void> => {
+export const startActivity = (content: LiveActivityContent): Promise<void> =>
+  serialized(() => startActivityNow(content));
+
+const startActivityNow = async (content: LiveActivityContent): Promise<void> => {
   const supported = await isSupported();
   const setting = getLiveActivitySetting();
   const permission = supported ? await bridge.hasPermission() : false;
@@ -85,7 +99,9 @@ export const updateActivity = async (patch: LiveActivityUpdate): Promise<void> =
   }
 };
 
-export const endActivity = async (): Promise<void> => {
+export const endActivity = (): Promise<void> => serialized(endActivityNow);
+
+const endActivityNow = async (): Promise<void> => {
   if (!state.content) return;
   try {
     await bridge.end();
