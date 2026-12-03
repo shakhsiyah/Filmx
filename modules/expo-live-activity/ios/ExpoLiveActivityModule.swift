@@ -66,8 +66,8 @@ public class ExpoLiveActivityModule: Module {
             ActivityAuthorizationInfo().areActivitiesEnabled
         }
 
-        AsyncFunction("startActivity") { (payloadJson: String) -> Void in
-            try self.start(payloadJson: payloadJson)
+        AsyncFunction("startActivity") { (payloadJson: String) async throws -> Void in
+            try await self.start(payloadJson: payloadJson)
         }
 
         AsyncFunction("updateActivity") { (payloadJson: String) -> Void in
@@ -87,17 +87,16 @@ public class ExpoLiveActivityModule: Module {
 
     // MARK: - Actions
 
-    private func start(payloadJson: String) throws {
+    private func start(payloadJson: String) async throws {
         guard let data = payloadJson.data(using: .utf8) else { return }
         let p = try JSONDecoder().decode(Payload.self, from: data)
 
-        // Kick off the poster download before (or in parallel with) starting the
-        // activity. Widget Extensions have no network access, so we have to pre-
-        // seed the shared container here. First-launch will show the placeholder
-        // for a moment while this completes; subsequent starts are a cache hit.
-        Task.detached { [posterUrl = p.posterUrl] in
-            await Self.cachePoster(url: posterUrl)
-        }
+        // Widget Extensions have no network access, so the poster must be in the
+        // shared container before the activity renders. Wait for it here: the
+        // activity is never re-rendered on its own, so starting first would
+        // leave the placeholder showing. Cache hits return immediately, and a
+        // failed download just means the placeholder.
+        await Self.cachePoster(url: p.posterUrl)
 
         let attrs = FilmXPlaybackAttributes(dramaId: p.dramaId, dramaTitle: p.dramaTitle)
         let state = FilmXPlaybackAttributes.ContentState(
@@ -145,6 +144,28 @@ public class ExpoLiveActivityModule: Module {
 
     // MARK: - Poster cache
 
+    /// Side of the square thumbnail the widget reads, in pixels. The largest
+    /// presentation is a 110pt square (lock screen), so 330px covers @3x.
+    /// Full-size posters (e.g. 900x1600) are too large for a Live Activity to
+    /// render: iOS shows an empty grey box instead of the image.
+    private static let thumbnailSide: CGFloat = 330
+
+    /// Center-crops to a square and scales down to `thumbnailSide`.
+    private static func makeThumbnail(from data: Data) -> Data? {
+        guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        let side = thumbnailSide
+        let scale = max(side / image.size.width, side / image.size.height)
+        let drawSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let origin = CGPoint(x: (side - drawSize.width) / 2, y: (side - drawSize.height) / 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let thumb = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            image.draw(in: CGRect(origin: origin, size: drawSize))
+        }
+        return thumb.jpegData(compressionQuality: 0.8)
+    }
+
     private static func cachePoster(url: String) async {
         guard !url.isEmpty else { return }
         guard let remote = URL(string: url) else { return }
@@ -159,7 +180,8 @@ public class ExpoLiveActivityModule: Module {
                 withIntermediateDirectories: true
             )
             let (data, _) = try await URLSession.shared.data(from: remote)
-            try data.write(to: fileURL, options: .atomic)
+            guard let thumbnail = makeThumbnail(from: data) else { return }
+            try thumbnail.write(to: fileURL, options: .atomic)
         } catch {
             // Silent failure — widget will render the placeholder tile.
         }

@@ -99,7 +99,10 @@ public enum SharedPosterCache {
         let bytes = Data(url.utf8)
         let digest = SHA256.hash(data: bytes)
         let hex = digest.map { String(format: "%02x", $0) }.joined()
-        return "poster_\(hex).jpg"
+        // "_v2": files are now small thumbnails. Earlier builds cached the
+        // full-size poster under "poster_<hash>.jpg", which is too large for
+        // a Live Activity to render; the new name skips those old files.
+        return "poster_v2_\(hex).jpg"
     }
 
     public static func fileURL(for url: String) -> URL? {
