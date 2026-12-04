@@ -502,6 +502,14 @@ async function invokeSendNotification(body: {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      // Supabase's edge gateway enforces JWT verification on every incoming
+      // request *before* the function body runs, unless `verify_jwt = false`
+      // is set in config.toml. Without the Authorization header below, the
+      // gateway returns 401 "UNAUTHORIZED_NO_AUTH_HEADER" and the function
+      // never executes — silently burning every cron tick. Service role
+      // key is appropriate here: this is a server-to-server call where we
+      // need permission to send on any user's behalf.
+      'Authorization': `Bearer ${SERVICE_ROLE}`,
       'x-internal-secret': INTERNAL_SECRET ?? '',
     },
     body: JSON.stringify({

@@ -60,15 +60,31 @@ export async function logNotificationTemplatesOnStartup(): Promise<void> {
     console.log('╚════════════════════════════════════════════════════════════════════╝');
 
     // --- Scheduled ---
-    console.log('\n── SCHEDULED ──────────────────────────────────────────────────────');
-    const sorted = [...scheduled].sort(scheduleCompare);
-    for (const t of sorted) {
+    // Sorted by the NEXT fire time so what will fire soonest is at the top —
+    // makes it obvious which template to watch when testing. The leading
+    // "➜ NEXT" marker tags the first one explicitly for scan-ability.
+    console.log('\n── SCHEDULED (sorted by next fire) ────────────────────────────────');
+    const withNext = scheduled.map((t) => ({ t, next: nextFireAt(t, now) }));
+    withNext.sort((a, b) => {
+      // Templates we can't compute a next time for (malformed schedule) sink
+      // to the bottom; otherwise ascending by next fire timestamp.
+      if (!a.next && !b.next) return a.t.key.localeCompare(b.t.key);
+      if (!a.next) return 1;
+      if (!b.next) return -1;
+      return a.next.getTime() - b.next.getTime();
+    });
+    for (let i = 0; i < withNext.length; i++) {
+      const { t, next } = withNext[i];
       const schedule = describeSchedule(t);
-      const due = isDueNow(t, hourUtc, dowUtc);
-      const marker = due ? '⚡ DUE NOW' : '  ';
+      const marker = i === 0 && next ? '➜ NEXT  ' : '        ';
       const cond = compactConditions(t.trigger?.conditions);
       const last = t.lastFiredAt ? `last: ${shortTs(t.lastFiredAt)} (${t.lastDispatchCount ?? 0})` : 'last: never';
-      console.log(`  ${marker} ${t.key.padEnd(26)} ${schedule.padEnd(22)} ${cond.padEnd(28)} ${last}`);
+      const whenCol = next
+        ? `→ ${shortFireAt(next)} (in ${formatDuration(next.getTime() - now.getTime())})`
+        : '→ ?';
+      console.log(
+        `  ${marker} ${t.key.padEnd(26)} ${schedule.padEnd(22)} ${whenCol.padEnd(30)} ${cond.padEnd(28)} ${last}`,
+      );
     }
 
     // --- Event ---
@@ -105,14 +121,67 @@ function describeSchedule(t: Template): string {
   return c ?? '?';
 }
 
-function isDueNow(t: Template, hourUtc: number, dowUtc: number): boolean {
+/**
+ * Compute the next UTC timestamp at which `t` would be dispatched by the
+ * cron worker (ignoring conditions — a template that's "due" but has
+ * `inactive≥2d` set won't actually send; this is only the timing side).
+ * Returns null for templates with a malformed / incomplete schedule.
+ */
+function nextFireAt(t: Template, now: Date): Date | null {
   const c = t.trigger?.cadence;
   const h = t.trigger?.hourUtc;
   const dow = t.trigger?.dayOfWeek;
-  if (c === 'hourly') return true;
-  if (c === 'daily') return h === hourUtc;
-  if (c === 'weekly') return h === hourUtc && String(dow) === String(dowUtc);
-  return false;
+
+  if (c === 'hourly') {
+    // Top of the next hour.
+    const next = new Date(now);
+    next.setUTCMinutes(0, 0, 0);
+    next.setUTCHours(now.getUTCHours() + 1);
+    return next;
+  }
+
+  if (c === 'daily' && typeof h === 'number') {
+    const next = new Date(now);
+    next.setUTCHours(h, 0, 0, 0);
+    if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+    return next;
+  }
+
+  if (c === 'weekly' && typeof h === 'number' && dow != null) {
+    const target = Number(dow); // 0..6, Sun..Sat
+    if (!Number.isFinite(target)) return null;
+    const next = new Date(now);
+    next.setUTCHours(h, 0, 0, 0);
+    let daysAhead = (target - now.getUTCDay() + 7) % 7;
+    // Same-day-of-week but time already passed → roll to next week.
+    if (daysAhead === 0 && next.getTime() <= now.getTime()) daysAhead = 7;
+    next.setUTCDate(next.getUTCDate() + daysAhead);
+    return next;
+  }
+
+  return null;
+}
+
+/** "in 8h 51m" / "in 45m" / "in 2d 3h" — compact, human-scannable. */
+function formatDuration(ms: number): string {
+  if (ms <= 0) return 'now';
+  const totalMinutes = Math.round(ms / 60000);
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours < 24) return mins ? `${hours}h ${mins}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours ? `${days}d ${remHours}h` : `${days}d`;
+}
+
+/** "12/04 09:00 UTC" — matches `shortTs` style but includes UTC marker. */
+function shortFireAt(d: Date): string {
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${mm}/${dd} ${hh}:${mi}Z`;
 }
 
 function compactConditions(conditions?: Record<string, unknown>): string {
@@ -144,17 +213,3 @@ function shortTs(iso: string): string {
   }
 }
 
-// Sort scheduled templates in the order they actually fire through the day.
-function scheduleCompare(a: Template, b: Template): number {
-  const rank = (t: Template) => {
-    const c = t.trigger?.cadence;
-    if (c === 'hourly') return [0, 0, 0] as const;
-    if (c === 'daily') return [1, t.trigger?.hourUtc ?? 0, 0] as const;
-    if (c === 'weekly') return [2, Number(t.trigger?.dayOfWeek ?? 0), t.trigger?.hourUtc ?? 0] as const;
-    return [3, 0, 0] as const;
-  };
-  const ra = rank(a);
-  const rb = rank(b);
-  for (let i = 0; i < 3; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
-  return a.key.localeCompare(b.key);
-}
