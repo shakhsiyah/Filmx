@@ -11,6 +11,7 @@ import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { theme } from '@/theme';
 import { Drama } from '@/data/types';
+import { prepareForPlayback } from '@/services/playerWarmup';
 
 type Props = {
   drama: Drama;
@@ -80,7 +81,13 @@ function HeroBannerInner({ drama }: Props) {
     },
   }), [colors]);
   const openDetails = () => router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
-  const play = () => router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: '1' } });
+  const play = () => {
+    // Fire the drama + episodes + signed-URL prefetch BEFORE navigating so
+    // the player's own on-mount effects find everything cached — cuts the
+    // tap-to-first-frame latency by ~200-500ms.
+    prepareForPlayback(drama.id);
+    router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: '1' } });
+  };
 
   return (
     <View style={[styles.wrap, { height: theme.layout.heroHeight }]}>

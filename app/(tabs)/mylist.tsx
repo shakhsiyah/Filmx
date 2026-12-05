@@ -13,6 +13,7 @@ import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import { useAppStore } from '@/store/useAppStore';
 import { getSession } from '@/services/auth';
+import { prepareForPlayback } from '@/services/playerWarmup';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_PADDING = 16;
@@ -198,11 +199,13 @@ export default function MyListScreen() {
           key: r.episode_id,
           drama: d,
           caption: ep ? `Ep ${ep.number}` : 'Episode',
-          onPress: () =>
+          onPress: () => {
+            prepareForPlayback(d.id, r.episode_id);
             router.push({
               pathname: '/player',
               params: { dramaId: d.id, episodeNumber: String(ep?.number ?? 1) },
-            }),
+            });
+          },
         };
       })
       .filter(Boolean) as GridItem[];
@@ -219,11 +222,13 @@ export default function MyListScreen() {
           key: it.episodeId,
           drama: d,
           caption: `Ep ${it.episodeNumber} · ${Math.round(it.progress * 100)}%`,
-          onPress: () =>
+          onPress: () => {
+            prepareForPlayback(d.id, it.episodeId);
             router.push({
               pathname: '/player',
               params: { dramaId: d.id, episodeNumber: String(it.episodeNumber) },
-            }),
+            });
+          },
         };
       })
       .filter(Boolean) as GridItem[];
@@ -239,11 +244,13 @@ export default function MyListScreen() {
           drama: d,
           caption: h.completed ? `Ep ${h.episode_number} · Completed` : `Ep ${h.episode_number} · ${Math.round(progress * 100)}%`,
           captionColor: h.completed ? colors.success : undefined,
-          onPress: () =>
+          onPress: () => {
+            prepareForPlayback(d.id, h.episode_id);
             router.push({
               pathname: '/player',
               params: { dramaId: d.id, episodeNumber: String(h.episode_number) },
-            }),
+            });
+          },
         };
       })
       .filter(Boolean) as GridItem[];

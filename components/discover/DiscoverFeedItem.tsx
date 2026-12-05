@@ -12,6 +12,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { spacing, radius } from '@/theme/spacing';
 import { Drama } from '@/data/types';
 import { useAppStore } from '@/store/useAppStore';
+import { prepareForPlayback } from '@/services/playerWarmup';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -162,6 +163,7 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
   };
 
   const play = () => {
+    prepareForPlayback(drama.id);
     router.push({
       pathname: '/player',
       params: { dramaId: drama.id, episodeNumber: '1' },

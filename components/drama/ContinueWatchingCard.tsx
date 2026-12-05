@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/Text';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
+import { prepareForPlayback } from '@/services/playerWarmup';
 
 type Props = {
   drama: Drama;
@@ -68,7 +69,10 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: 
   }), [colors]);
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: String(episode.number) } })}
+      onPress={() => {
+        prepareForPlayback(drama.id, episode.id);
+        router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: String(episode.number) } });
+      }}
       style={({ pressed }) => [{ width }, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.imageWrap, { width, height: h }]}>

@@ -12,6 +12,8 @@ import { registerForPushNotifications, onNotificationTapped, unregisterPushNotif
 import { logNotificationTemplatesOnStartup } from '@/services/notificationDebug';
 import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMock } from '@/lib/env';
+import Video from 'react-native-video';
+import { useWarmupStore } from '@/services/playerWarmup';
 
 // --- Debug: surface uncaught errors + unhandled promise rejections -----------
 // Remove once the crash is diagnosed.
@@ -215,9 +217,35 @@ function ThemedRoot() {
     SystemUI.setBackgroundColorAsync(themed.bg).catch(() => {});
   }, [themed.bg]);
 
+  // Global decoder warm-up. See services/playerWarmup.ts — prepareForPlayback
+  // publishes a signed URL to this slot before router.push('/player'). The
+  // hidden <Video> below mounts an AVPlayer/ExoPlayer for that URL, which
+  // boots the decoder + fills the HLS disk cache. When the player screen
+  // mounts moments later with the same URL, its own Video serves from the
+  // cache instead of re-fetching → shaves ~300-500ms off tap-to-first-frame.
+  // Rendered at root so every nav path (home / hero / discover / mylist /
+  // notifications / drama-detail) gets the same benefit.
+  const warmupUrl = useWarmupStore((s) => s.url);
+
   return (
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: themed.bg }}>
         <StatusBar style={resolvedMode === 'light' ? 'dark' : 'light'} />
+        {warmupUrl ? (
+          <Video
+            source={{
+              uri: warmupUrl,
+              type: /\/hls-playlist(\?|$)|\.m3u8(\?|$)/.test(warmupUrl) ? 'm3u8' : undefined,
+            }}
+            paused
+            muted
+            repeat={false}
+            playInBackground={false}
+            playWhenInactive={false}
+            ignoreSilentSwitch="ignore"
+            style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+            pointerEvents="none"
+          />
+        ) : null}
         <Stack
           screenOptions={{
             headerShown: false,

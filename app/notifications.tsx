@@ -12,6 +12,7 @@ import type { Notification } from '@/data/types';
 import * as notificationsService from '@/services/notifications';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
+import { prepareForPlayback } from '@/services/playerWarmup';
 
 // Display labels for every notification type the DB can return. Keys MUST
 // match the `kind` check constraint on public.notifications (see migration
@@ -102,6 +103,7 @@ export default function NotificationsScreen() {
       case 'continue_watching': {
         if (!target) return;
         const [dramaId, episodeId] = target.split('/');
+        prepareForPlayback(dramaId, episodeId);
         router.push({
           pathname: '/player',
           params: episodeId ? { dramaId, episodeId } : { dramaId },

@@ -54,10 +54,18 @@ const WATCH_HEARTBEAT_MS = 10_000;
 // to limit memory on low-end phones, and start playback after 1s of buffered
 // video instead of ExoPlayer's default 2.5s so episodes begin sooner.
 // Module-level constant so the object identity is stable across renders.
+// bufferForPlaybackMs was 1_000 — dropped to 250 so the first frame draws
+// ~750ms sooner. Combined with prepareForPlayback (URL + content prefetch)
+// and the drama-detail warm-up <Video> (decoder/CDN warm), this is the
+// final meaningful lever before full shared-Video architecture.
+// Trade-off: on cold slow networks we may show frame 1, then briefly
+// re-buffer. For the common warm-CDN case (which is almost all of them
+// thanks to the warm-up), it just starts playing sooner. Rebuffer
+// threshold is kept at 2s so once we're playing, we tolerate dips.
 const BUFFER_CONFIG = {
   minBufferMs: 5_000,
   maxBufferMs: 15_000,
-  bufferForPlaybackMs: 1_000,
+  bufferForPlaybackMs: 250,
   bufferForPlaybackAfterRebufferMs: 2_000,
 };
 

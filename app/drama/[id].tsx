@@ -18,6 +18,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
+import { prepareForPlayback } from '@/services/playerWarmup';
 import { useAppStore } from '@/store/useAppStore';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
 
@@ -123,11 +124,13 @@ export default function DramaDetailsScreen() {
     });
   }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload, episodes]);
   const handlePlayEpisode = useCallback((n: number) => {
+    const target = episodes.find((e) => e.number === n);
+    prepareForPlayback(dramaIdForDownload, target?.id);
     router.push({
       pathname: '/player',
       params: { dramaId: dramaIdForDownload, episodeNumber: String(n) },
     });
-  }, [dramaIdForDownload]);
+  }, [dramaIdForDownload, episodes]);
   const unlockedSet = useMemo(() => new Set(unlockedEpisodes), [unlockedEpisodes]);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
@@ -202,6 +205,10 @@ export default function DramaDetailsScreen() {
           `@filmx/player_${d.id}_v1`,
           JSON.stringify({ drama: d, episodes: eps }),
         ).catch(() => {});
+        // Fire the global decoder warm-up so the hidden <Video> at the root
+        // layout starts buffering episode 1. User doesn't even need to tap
+        // Play yet — by the time they do, the first segments are cached.
+        prepareForPlayback(d.id);
         setSimilar(all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10));
       } catch (e) {
         if (!cancelled && !seeded) setError(e instanceof Error ? e.message : String(e));
@@ -231,11 +238,15 @@ export default function DramaDetailsScreen() {
     );
   }
 
-  const play = (episodeNumber?: number) =>
+  const play = (episodeNumber?: number) => {
+    const n = episodeNumber ?? 1;
+    const target = episodes.find((e) => e.number === n);
+    prepareForPlayback(drama.id, target?.id);
     router.push({
       pathname: '/player',
-      params: { dramaId: drama.id, episodeNumber: String(episodeNumber ?? 1) },
+      params: { dramaId: drama.id, episodeNumber: String(n) },
     });
+  };
 
   const share = () =>
     Share.share({ title: drama.title, message: `Watching "${drama.title}" on Origin Max. ${drama.tagline ?? ''}` });
