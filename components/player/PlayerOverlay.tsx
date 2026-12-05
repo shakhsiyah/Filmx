@@ -13,6 +13,8 @@ import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
 import { router } from 'expo-router';
+import { useDownloadsStore } from '@/store/useDownloadsStore';
+import { DownloadProgressRing } from '@/components/drama/DownloadProgressRing';
 
 type Props = {
   drama: Drama;
@@ -24,12 +26,16 @@ type Props = {
   progress: number;
   paused: boolean;
   viewCount: number;
-  isLiked: boolean;
   isSaved: boolean;
+  /** Download state for the current episode. Drives the Download rail
+   *  button's icon (cloud-download-outline → checkmark-circle → spinner-ish
+   *  pending) and its onPress behaviour. Matches the shape used on the
+   *  drama-detail EpisodeRow so the UX reads the same on both surfaces. */
+  downloadState?: 'idle' | 'downloading' | 'done';
   onRequestUnlock: () => void;
   onTogglePlay: () => void;
   onEpisodesPress: () => void;
-  onToggleLike: () => void;
+  onToggleDownload: () => void;
   onToggleSave: () => void;
   /** Shown when the user hasn't paid coins or VIP for this episode's
    *  ad-free status. Tap → RemoveAdsModal in the parent. Hidden for VIP
@@ -69,12 +75,12 @@ export function PlayerOverlay({
   progress,
   paused,
   viewCount,
-  isLiked,
   isSaved,
+  downloadState,
   onRequestUnlock,
   onTogglePlay,
   onEpisodesPress,
-  onToggleLike,
+  onToggleDownload,
   onToggleSave,
   onSeekStart,
   onSeekEnd,
@@ -229,7 +235,17 @@ export function PlayerOverlay({
               <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
             </View>
           ) : null}
-          <RailButton colors={colors} styles={styles} icon={isLiked ? 'heart' : 'heart-outline'} label="Like" active={isLiked} onPress={onToggleLike} />
+          {/* Download — mirrors the EpisodeRow icon on the drama-detail
+              screen. While downloading, swap the icon for a circular
+              progress ring (same component drama-detail uses) so the
+              user sees concrete percent rather than a dead cloud glyph. */}
+          <DownloadRailButton
+            colors={colors}
+            styles={styles}
+            episodeId={episode.id}
+            downloadState={downloadState}
+            onPress={onToggleDownload}
+          />
           <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
           <RailButton colors={colors} styles={styles} icon="share-social-outline" label="Share" />
           <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
@@ -284,6 +300,61 @@ function RailButton({
         <Ionicons name={icon} size={22} color={active ? colors.brand : colors.onMedia} />
       </View>
       <Text variant="small" style={{ fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Specialised rail item for the Download action. Subscribes to the downloads
+ * store internally for the per-episode progress ratio, so the frequent progress
+ * ticks only re-render THIS button — not the whole PlayerOverlay or its
+ * parent FlatList row. Icon states:
+ *   - idle          → cloud-download-outline
+ *   - downloading   → DownloadProgressRing with live percent (same component
+ *                     as drama-detail EpisodeRow)
+ *   - done          → checkmark-circle in brand pink
+ */
+function DownloadRailButton({
+  colors,
+  styles,
+  episodeId,
+  downloadState,
+  onPress,
+}: {
+  colors: AppColors;
+  styles: { railBtn: any; railIcon: any };
+  episodeId: string;
+  downloadState?: 'idle' | 'downloading' | 'done';
+  onPress?: () => void;
+}) {
+  const progress = useDownloadsStore((s) => s.progress[episodeId]);
+  const isDownloading = downloadState === 'downloading';
+  const isDone = downloadState === 'done';
+  return (
+    <Pressable onPress={onPress} style={styles.railBtn}>
+      {/* Green tint for the completed state, matching the drama-detail
+          EpisodeRow which uses colors.success for the checkmark. The
+          in-flight ring stays brand pink — same as drama-detail. */}
+      <View style={[styles.railIcon, isDone && { backgroundColor: 'rgba(34,197,94,0.25)' }]}>
+        {isDownloading ? (
+          <DownloadProgressRing
+            ratio={typeof progress === 'number' ? progress : 0}
+            size={22}
+            stroke={2.5}
+            color={colors.brand}
+            trackColor="rgba(255,255,255,0.25)"
+          />
+        ) : (
+          <Ionicons
+            name={isDone ? 'checkmark-circle' : 'cloud-download-outline'}
+            size={22}
+            color={isDone ? colors.success : colors.onMedia}
+          />
+        )}
+      </View>
+      <Text variant="small" style={{ fontWeight: '700' }}>
+        {isDone ? 'Downloaded' : isDownloading ? `${Math.round((progress ?? 0) * 100)}%` : 'Download'}
+      </Text>
     </Pressable>
   );
 }

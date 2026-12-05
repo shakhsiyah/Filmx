@@ -40,6 +40,7 @@ import * as rewardedAds from '@/services/rewardedAds';
 import { getMonetizationSettings, useMonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
+import { useDownloadsStore } from '@/store/useDownloadsStore';
 import { LiveActivityPlaybackSync } from '@/services/liveActivity';
 import * as interstitialAds from '@/services/interstitialAds';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -408,6 +409,13 @@ function PlayerScreenInner() {
     return true;
   }, [vipActive, unlockedEpisodes]);
   const likedEpisodes = useAppStore((s) => s.likedEpisodes);
+  // Downloads live in their own Zustand store so progress ticks only trigger
+  // re-renders in the rail button that reads from it, not the whole player.
+  const downloadStates = useDownloadsStore((s) => s.states);
+  const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
+  const startDownload = useDownloadsStore((s) => s.start);
+  const removeDownload = useDownloadsStore((s) => s.remove);
+  useEffect(() => { hydrateDownloads(); }, [hydrateDownloads]);
   const savedEpisodes = useAppStore((s) => s.savedEpisodes);
   const toggleLikeEpisode = useAppStore((s) => s.toggleLikeEpisode);
   const toggleSaveEpisode = useAppStore((s) => s.toggleSaveEpisode);
@@ -1250,7 +1258,7 @@ function PlayerScreenInner() {
         ref={listRef as any}
         data={episodes as any}
         keyExtractor={(e) => e.id}
-        extraData={[likedEpisodes, savedEpisodes, activeIndex, progress, paused, viewCount, isScrubbing]}
+        extraData={[downloadStates, savedEpisodes, activeIndex, progress, paused, viewCount, isScrubbing]}
         pagingEnabled
         // While the user is dragging the scrub bar, kill the pager's own scroll
         // response — otherwise the native vertical ScrollView tracks the finger
@@ -1299,12 +1307,27 @@ function PlayerScreenInner() {
             progress={progress}
             paused={paused}
             viewCount={index === activeIndex ? viewCount : 0}
-            isLiked={likedEpisodes.includes(item.id)}
             isSaved={savedEpisodes.includes(item.id)}
+            downloadState={downloadStates[item.id] ?? 'idle'}
             onRequestUnlock={() => requestUnlock(index)}
             onTogglePlay={() => setPaused((p) => !p)}
             onEpisodesPress={() => setEpisodesOpen(true)}
-            onToggleLike={() => toggleLikeEpisode(item.id)}
+            onToggleDownload={() => {
+              const state = useDownloadsStore.getState().states[item.id];
+              if (state === 'downloading') return; // no cancel mid-flight; matches drama-detail UX
+              if (state === 'done') { removeDownload(item.id); return; }
+              // Pass the full episode list so smart-downloads can chain the
+              // next undownloaded episode after this one finishes — same
+              // behaviour as tapping the download icon on drama detail.
+              startDownload({
+                episode: item,
+                dramaId: item.dramaId,
+                dramaTitle: drama.title,
+                // `episodes` is non-null past the isPlayerLoading early-return
+                // above but TS can't narrow across the FlatList renderItem closure.
+                siblings: episodes ?? undefined,
+              });
+            }}
             onToggleSave={() => toggleSaveEpisode(item.id, item.dramaId)}
             controlsVisible={controlsVisible}
             onShowControls={showControls}
