@@ -45,6 +45,14 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
       importance: Notifications.AndroidImportance.DEFAULT,
       lightColor: '#E50914',
     });
+    // One-shot cleanup: the previous build of this channel was created with
+    // `sound: 'default'`, which Android cached permanently in its channel
+    // registry. The expo-notifications native side logs a "Custom sound
+    // 'default' not found" warning at every startup for devices where that
+    // old definition is still present. Deleting the channel lets the
+    // setNotificationChannelAsync call below recreate it with the corrected
+    // (omitted) sound. Idempotent — delete of a missing channel is a no-op.
+    await Notifications.deleteNotificationChannelAsync('time-sensitive');
     // Dedicated channel for urgent pushes. The Edge Function sets
     // channelId: 'time-sensitive' on messages where the notification-template's
     // interruptionLevel is 'time-sensitive' or 'critical'. Without this channel
@@ -55,7 +63,10 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
       description: 'Urgent alerts — new episodes, VIP expiry, security events.',
       importance: Notifications.AndroidImportance.HIGH,
       bypassDnd: true,
-      sound: 'default',
+      // `sound` omitted intentionally. 'default' makes expo-notifications look
+      // for a custom WAV file literally named 'default.wav' in the plugin's
+      // sounds array, which produces the "Custom sound 'default' not found"
+      // warning. Omitting it uses the OS's own default notification tone.
       enableVibrate: true,
       lightColor: '#E50914',
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,

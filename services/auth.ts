@@ -4,11 +4,10 @@ import {
   GoogleSignin,
   statusCodes as googleStatusCodes,
 } from '@react-native-google-signin/google-signin';
-import {
-  LoginManager as FBLoginManager,
-  AuthenticationToken as FBAuthenticationToken,
-  Settings as FBSettings,
-} from 'react-native-fbsdk-next';
+// NOTE: react-native-fbsdk-next is NOT imported statically. The library's
+// top-level FBAccessToken accesses NativeModules.FBAccessToken at import
+// time, which on Android throws "SDK not initialised" BEFORE first render.
+// The require() is deferred inside signInWithFacebook() (iOS only).
 import { supabase, getSupabase } from '@/lib/supabase';
 import { shouldUseMock, env } from '@/lib/env';
 
@@ -297,6 +296,15 @@ export const signInWithFacebook = async (): Promise<AuthSession> => {
   if (Platform.OS !== 'ios') {
     throw new Error('Facebook Sign-In is currently only wired up for iOS.');
   }
+
+  // Lazy-require fbsdk-next ONLY when iOS actually invokes sign-in. A
+  // top-level import would crash Android at startup (see the import-block
+  // comment at the top of the file).
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const {
+    LoginManager: FBLoginManager,
+    AuthenticationToken: FBAuthenticationToken,
+  } = require('react-native-fbsdk-next');
 
   const nonce = makeNonce();
   const result = await FBLoginManager.logInWithPermissions(
