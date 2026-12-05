@@ -18,7 +18,7 @@ import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import Video, { VideoRef, OnProgressData, OnLoadData, ViewType } from 'react-native-video';
+import Video, { VideoRef, OnProgressData, OnLoadData, ViewType, TextTrackType, SelectedTrackType, SelectedVideoTrackType } from 'react-native-video';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { CoinPill } from '@/components/drama/CoinPill';
@@ -415,8 +415,18 @@ function PlayerScreenInner() {
   const [viewCount, setViewCount] = useState(0);
   const viewIncrementedRef = useRef(false);
 
-  const [quality, setQuality] = useState<'Auto' | '1080p' | '720p' | '480p'>('Auto');
-  const [subtitle, setSubtitle] = useState<string>('English');
+  // Quality is the height string the user picked ('Auto' / '720p' / '1080p').
+  // `availableQualityHeights` is populated by probing the active episode's HLS
+  // master playlist (see effect below) — the chip list is `[Auto, ...heights]`.
+  // Non-HLS sources and single-variant HLS yield an empty array → only "Auto"
+  // shows. No hardcoded 1080p/720p/480p anywhere.
+  const [quality, setQuality] = useState<string>('Auto');
+  const [availableQualityHeights, setAvailableQualityHeights] = useState<number[]>([]);
+  // Subtitle state holds the ISO language code the user selected ('en', 'es',
+  // ...) or null for Off. Starts at null so a drama with no subtitles doesn't
+  // flash a non-existent "English" track selection — the Playback Settings
+  // sheet below filters the chip list to tracks the episode actually ships.
+  const [subtitleCode, setSubtitleCode] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -721,6 +731,66 @@ function PlayerScreenInner() {
   const topBarAnimStyle = useAnimatedStyle(() => ({
     opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
   }));
+
+  // Probe the active episode's HLS master playlist to discover available
+  // renditions. Populates the quality chip list in Playback Settings with
+  // ONLY the heights the manifest declares, so single-variant / non-HLS
+  // streams show just "Auto". When your encoder ships multi-rendition
+  // masters, extra chips light up automatically — no code change needed.
+  // Placed ABOVE the isPlayerLoading early-return so the hook order is
+  // stable across renders (Rules of Hooks).
+  useEffect(() => {
+    const ep = episodes?.[activeIndex];
+    if (!ep) return;
+    const url =
+      offlineUrls[ep.id] ||
+      (typeof ep.videoUrl === 'string' ? ep.videoUrl : '') ||
+      signedUrls[ep.id] ||
+      '';
+    const isHls = /\/hls-playlist(\?|$)/.test(url) || /\.m3u8(\?|$)/.test(url);
+    if (!url || !isHls) {
+      setAvailableQualityHeights([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const text = await res.text();
+        const heights = new Set<number>();
+        for (const match of text.matchAll(/#EXT-X-STREAM-INF:[^\n]*RESOLUTION=\d+x(\d+)/gi)) {
+          const h = parseInt(match[1], 10);
+          if (Number.isFinite(h) && h > 0) heights.add(h);
+        }
+        if (cancelled) return;
+        const sorted = Array.from(heights).sort((a, b) => b - a);
+        if (__DEV__) {
+          console.log('[player] HLS probe', {
+            ep: ep.id,
+            url: url.slice(0, 80),
+            isMaster: /#EXT-X-STREAM-INF/i.test(text),
+            variants: sorted,
+            // First 400 chars of the manifest so you can eyeball its contents
+            manifestPreview: text.slice(0, 400),
+          });
+        }
+        setAvailableQualityHeights(sorted);
+      } catch {
+        if (!cancelled) setAvailableQualityHeights([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeIndex, episodes, signedUrls, offlineUrls]);
+
+  // When the user swipes to an episode whose manifest doesn't have the
+  // currently-selected height, silently reset to Auto so the chip row
+  // never highlights a non-existent option.
+  useEffect(() => {
+    if (quality === 'Auto') return;
+    const current = parseInt(quality, 10);
+    if (!availableQualityHeights.includes(current)) setQuality('Auto');
+  }, [availableQualityHeights, quality]);
 
   if (isPlayerLoading) {
     return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
@@ -1040,6 +1110,32 @@ function PlayerScreenInner() {
                 paused={!isActive || paused}
                 repeat={false}
                 controls={false}
+                // Sideloaded WebVTT / SRT subtitle tracks from the CMS. Each
+                // track's `language` must match the `selectedTextTrack` value
+                // below for the picker to activate it. Only populated for
+                // episodes whose CMS record has one or more Subtitles rows.
+                textTracks={(ep.subtitles ?? []).map((s) => ({
+                  type: /\.srt(\?|$)/i.test(s.url) ? TextTrackType.SUBRIP : TextTrackType.VTT,
+                  language: s.code as any,
+                  title: s.label,
+                  uri: s.url,
+                }))}
+                // Off → DISABLED; otherwise match by ISO language code against
+                // the textTracks above. Fallback is silent-no-subs when the
+                // picked language doesn't exist on the current episode.
+                selectedTextTrack={
+                  subtitleCode
+                    ? { type: SelectedTrackType.LANGUAGE, value: subtitleCode }
+                    : { type: SelectedTrackType.DISABLED }
+                }
+                // Quality: AUTO = ABR; RESOLUTION forces a specific rendition
+                // height. HLS without matching rendition falls back to the
+                // closest available — safe for single-variant streams too.
+                selectedVideoTrack={
+                  quality === 'Auto'
+                    ? { type: SelectedVideoTrackType.AUTO }
+                    : { type: SelectedVideoTrackType.RESOLUTION, value: parseInt(quality, 10) }
+                }
                 muted={false}
                 playInBackground={false}
                 playWhenInactive={false}
@@ -1359,15 +1455,44 @@ function PlayerScreenInner() {
 
           <Text variant="caption" muted>QUALITY</Text>
           <View style={styles.chipsRow}>
-            {(['Auto', '1080p', '720p', '480p'] as const).map((q) => (
-              <Chip key={q} label={q} active={quality === q} onPress={() => setQuality(q)} />
-            ))}
+            {/* Always show Auto; height chips come from the active episode's
+                HLS master playlist. Single-variant stream or non-HLS source
+                → Auto is the only chip, which is the honest picture. */}
+            <Chip
+              label="Auto"
+              active={quality === 'Auto'}
+              onPress={() => setQuality('Auto')}
+            />
+            {availableQualityHeights.map((h) => {
+              const label = `${h}p`;
+              return (
+                <Chip
+                  key={h}
+                  label={label}
+                  active={quality === label}
+                  onPress={() => setQuality(label)}
+                />
+              );
+            })}
           </View>
 
           <Text variant="caption" muted style={{ marginTop: spacing.lg }}>SUBTITLES</Text>
           <View style={styles.chipsRow}>
-            {['Off', 'English', 'Spanish', 'French', 'Portuguese'].map((s) => (
-              <Chip key={s} label={s} active={subtitle === s} onPress={() => setSubtitle(s)} />
+            {/* "Off" is always present. Language chips come from the active
+                episode's CMS subtitles — nothing hardcoded. If the episode
+                has no subtitles uploaded, only "Off" renders. */}
+            <Chip
+              label="Off"
+              active={subtitleCode === null}
+              onPress={() => setSubtitleCode(null)}
+            />
+            {(activeEpisode.subtitles ?? []).map((s) => (
+              <Chip
+                key={s.code}
+                label={s.label}
+                active={subtitleCode === s.code}
+                onPress={() => setSubtitleCode(s.code)}
+              />
             ))}
           </View>
 

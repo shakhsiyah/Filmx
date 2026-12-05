@@ -89,6 +89,23 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
         }
       : undefined;
 
+  // Map CMS subtitles array → mobile SubtitleTrack[]. Each entry pairs a
+  // populated Languages relation (gives us code + display name) with a Media
+  // upload (gives us the URL). Entries missing either side are dropped so
+  // the UI chip list only shows tracks the player can actually load.
+  const subtitles: Episode['subtitles'] = Array.isArray((e as any).subtitles)
+    ? ((e as any).subtitles as any[])
+        .map((row) => {
+          const lang = row?.language;
+          const code = typeof lang === 'object' && lang ? String(lang.code ?? '') : '';
+          const label = typeof lang === 'object' && lang ? String(lang.name ?? code) : '';
+          const url = asMediaUrl(row?.file);
+          if (!code || !url) return null;
+          return { code, label: label || code, url };
+        })
+        .filter((s): s is NonNullable<typeof s> => s !== null)
+    : undefined;
+
   return {
     id: String(e.id),
     dramaId,
@@ -103,6 +120,7 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
     coinPrice: e.coinPrice,
     releasedAt: e.publishAt ?? e.createdAt,
     scrubSprite,
+    subtitles: subtitles && subtitles.length > 0 ? subtitles : undefined,
   };
 };
 

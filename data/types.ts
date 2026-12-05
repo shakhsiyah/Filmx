@@ -40,6 +40,22 @@ export type Episode = {
     rows: number;
     intervalSec: number;
   };
+  /** Subtitle tracks the player can switch between. Absent / empty means the
+   *  Playback Settings sheet only shows "Off" — no "English/Spanish/..." chips. */
+  subtitles?: SubtitleTrack[];
+};
+
+/** A single subtitle rendition on an episode. Sourced from the CMS Episodes
+ *  collection's `subtitles` array. `code` is the ISO language code used by
+ *  react-native-video's selectedTextTrack; `label` is what the UI chip shows. */
+export type SubtitleTrack = {
+  /** ISO language code, e.g. 'en', 'es', 'pt-BR'. Keyed into the player
+   *  when the user picks this track in Playback Settings. */
+  code: string;
+  /** Human-readable name for the chip, e.g. 'English', 'Español'. */
+  label: string;
+  /** Public URL of the WebVTT (or SRT) file. */
+  url: string;
 };
 
 export type CastMember = {
