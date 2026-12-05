@@ -981,7 +981,14 @@ function PlayerScreenInner() {
                     subtitle: `Ep ${ep.number} · ${ep.title.replace(`Ep ${ep.number} · `, '')}`,
                     artist: drama.title,
                     description: ep.synopsis || drama.synopsis || '',
-                    imageUri: drama.portraitUrl || drama.posterUrl || ep.thumbnailUrl || ep.posterUrl,
+                    // Prefer the 3:4 cover (R2-hosted full-res) over the 9:16
+                    // poster. Android's MediaStyle lock-screen art slot is
+                    // roughly square — a 9:16 portrait gets heavily center-
+                    // cropped AND upscaled, which reads as blurry. 3:4 fills
+                    // the slot with minimal cropping, and the R2 source is
+                    // native resolution so no interpolation. Fallbacks keep
+                    // the slot populated if a drama hasn't been covered yet.
+                    imageUri: drama.backdropUrl || drama.portraitUrl || drama.posterUrl || ep.thumbnailUrl || ep.posterUrl,
                   },
                 }}
                 style={StyleSheet.absoluteFill}
