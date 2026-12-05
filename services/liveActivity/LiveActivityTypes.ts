@@ -23,11 +23,14 @@ export type LiveActivityContent = {
   ctaText: string;
   /** Optional poster corner badge (e.g. "FilmX Exclusive"). */
   exclusiveBadge?: string;
+  /** Current episode number — rendered as "EP.1" chip beside the CTA line.
+   *  Omit when unknown to hide the chip. */
+  episodeNumber?: number;
 };
 
 /** The subset of fields that can change over the activity's lifetime. */
 export type LiveActivityUpdate = Partial<
-  Pick<LiveActivityContent, 'posterUrl' | 'tags' | 'ctaText' | 'exclusiveBadge'>
+  Pick<LiveActivityContent, 'posterUrl' | 'tags' | 'ctaText' | 'exclusiveBadge' | 'episodeNumber'>
 >;
 
 /**

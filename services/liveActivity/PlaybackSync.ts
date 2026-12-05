@@ -22,6 +22,8 @@ type Opts = {
   tags: string[];
   ctaText: string;
   exclusiveBadge?: string;
+  /** Current episode number — rendered as "EP.1" chip on the card. */
+  episodeNumber?: number;
   onCommand?: (cmd: LiveActivityCommand) => void;
 };
 
@@ -40,6 +42,7 @@ export const start = async (opts: Opts): Promise<Handle> => {
     tags: opts.tags,
     ctaText: opts.ctaText,
     exclusiveBadge: opts.exclusiveBadge,
+    episodeNumber: opts.episodeNumber,
   };
 
   await startActivity(content);
@@ -53,6 +56,7 @@ export const start = async (opts: Opts): Promise<Handle> => {
         tags: next.tags,
         ctaText: next.ctaText,
         exclusiveBadge: next.exclusiveBadge,
+        episodeNumber: next.episodeNumber,
       });
     },
     stop: () => {

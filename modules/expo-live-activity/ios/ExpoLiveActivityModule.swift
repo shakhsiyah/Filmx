@@ -23,6 +23,7 @@ private struct Payload: Codable {
     let tags: [String]
     let ctaText: String
     let exclusiveBadge: String?
+    let episodeNumber: Int?
 }
 
 @available(iOS 16.1, *)
@@ -116,7 +117,8 @@ public class ExpoLiveActivityModule: Module {
             posterUrl: p.posterUrl,
             tags: p.tags,
             ctaText: p.ctaText,
-            exclusiveBadge: p.exclusiveBadge
+            exclusiveBadge: p.exclusiveBadge,
+            episodeNumber: p.episodeNumber
         )
         if #available(iOS 16.2, *) {
             self.activity = try Activity.request(
@@ -146,7 +148,8 @@ public class ExpoLiveActivityModule: Module {
             posterUrl: p.posterUrl,
             tags: p.tags,
             ctaText: p.ctaText,
-            exclusiveBadge: p.exclusiveBadge
+            exclusiveBadge: p.exclusiveBadge,
+            episodeNumber: p.episodeNumber
         )
         if #available(iOS 16.2, *) {
             await activity.update(ActivityContent(state: next, staleDate: nil))

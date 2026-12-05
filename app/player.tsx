@@ -348,6 +348,10 @@ function PlayerScreenInner() {
           tags: drama.genres.slice(0, 2),
           ctaText: drama.tagline || 'Stream Hit Drama Now!',
           exclusiveBadge: drama.isExclusive ? 'FilmX Exclusive' : undefined,
+          // Starting episode — rendered as "EP.1" chip on the card. Updates
+          // (user swiping to Ep 2) pushed by the separate effect below so
+          // the activity isn't torn down on every swipe.
+          episodeNumber: episodes?.[activeIndex]?.number,
         });
         if (cancelled) { void h.stop(); return; }
         handle = h;
@@ -360,6 +364,17 @@ function PlayerScreenInner() {
       handle?.stop();
     };
   }, [drama]);
+
+  // Push episode-number changes into the running Live Activity without
+  // tearing it down. updateActivity is a no-op when no activity is active,
+  // so this is safe to call unconditionally.
+  useEffect(() => {
+    const ep = episodes?.[activeIndex];
+    if (!drama || !ep) return;
+    import('@/services/liveActivity/LiveActivityManager').then((mgr) => {
+      void mgr.updateActivity({ episodeNumber: ep.number });
+    });
+  }, [activeIndex, drama, episodes]);
 
   const coins = useAppStore((s) => s.user.coins);
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');

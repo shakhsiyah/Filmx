@@ -41,6 +41,9 @@ struct FilmXPlaybackLiveActivity: Widget {
                             .foregroundColor(Palette.strong)
                             .lineLimit(1)
                         HStack(spacing: 4) {
+                            if let n = context.state.episodeNumber {
+                                Chip(text: "EP.\(n)")
+                            }
                             ForEach(context.state.tags.prefix(2), id: \.self) { tag in
                                 Chip(text: tag)
                             }
@@ -101,7 +104,7 @@ private struct LockScreenView: View {
                     .foregroundColor(Palette.strong)
                     .lineLimit(2)
 
-                // Genre chip row
+                // Genre chip row — up to 2 tags. Hidden when empty.
                 if !state.tags.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(state.tags.prefix(2), id: \.self) { tag in
@@ -110,8 +113,14 @@ private struct LockScreenView: View {
                     }
                 }
 
-                // Fire-emoji CTA line
-                HStack(spacing: 4) {
+                // CTA line — leading EP.<n> chip when an episode is known,
+                // then the fire emoji + CTA text. Puts the "where I am"
+                // context next to the "what to do" nudge so the user reads
+                // them as one visual beat.
+                HStack(spacing: 6) {
+                    if let n = state.episodeNumber {
+                        Chip(text: "EP.\(n)")
+                    }
                     Text("🔥")
                         .font(.system(size: 13))
                     Text(state.ctaText)
@@ -145,13 +154,14 @@ private struct Chip: View {
 }
 
 private struct WatchButton: View {
-    // Whole card has widgetURL so the Watch button is purely visual —
-    // the OS routes the tap through to the main app.
+    // Whole card has widgetURL so the button is purely visual — the OS
+    // routes the tap through to the main app, which lands on the player
+    // at whatever episode the user left off on.
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "play.fill")
                 .font(.system(size: 12, weight: .bold))
-            Text("Watch")
+            Text("Continue Watching")
                 .font(.system(size: 14, weight: .semibold))
         }
         .foregroundColor(.white)

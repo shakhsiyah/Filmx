@@ -22,17 +22,22 @@ public struct FilmXPlaybackAttributes: ActivityAttributes {
         public var tags: [String]
         public var ctaText: String
         public var exclusiveBadge: String?
+        // Current episode number — rendered as "EP.1" chip. Optional so
+        // pre-playback promos (no active episode yet) hide the chip.
+        public var episodeNumber: Int?
 
         public init(
             posterUrl: String,
             tags: [String],
             ctaText: String,
-            exclusiveBadge: String? = nil
+            exclusiveBadge: String? = nil,
+            episodeNumber: Int? = nil
         ) {
             self.posterUrl = posterUrl
             self.tags = tags
             self.ctaText = ctaText
             self.exclusiveBadge = exclusiveBadge
+            self.episodeNumber = episodeNumber
         }
     }
 
