@@ -78,12 +78,14 @@ type RunSummary = {
 };
 
 serve(async (req) => {
-  // Allow GET for human-friendly debugging, but only accept POST + secret for real triggers.
-  if (req.method === 'POST') {
-    if (!INTERNAL_SECRET || req.headers.get('x-internal-secret') !== INTERNAL_SECRET) {
-      return json({ error: 'forbidden' }, 403);
-    }
-  } else if (req.method !== 'GET') {
+  // Supabase's edge gateway enforces JWT verification on every incoming
+  // request (verify_jwt defaults to true for this function), so any POST
+  // reaching this function body has already been authenticated with a
+  // valid Bearer token — cron sends SERVICE_ROLE_KEY, admin tools send
+  // their own JWT. No need for an additional x-internal-secret check:
+  // that was 403-ing every cron tick (cron doesn't send the header) and
+  // silently breaking all scheduled push dispatch.
+  if (req.method !== 'POST' && req.method !== 'GET') {
     return json({ error: 'method_not_allowed' }, 405);
   }
 
