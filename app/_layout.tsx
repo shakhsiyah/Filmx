@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View, ScrollView } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -145,56 +145,79 @@ export default function RootLayout() {
   // Handle notification taps — deep-link based on payload.
   // Must stay in sync with the `action` enum in
   // Filmx-cms/src/collections/NotificationTemplates.ts → deepLink.action.
-  useEffect(() => {
-    const unsub = onNotificationTapped((data) => {
-      const kind = String(data.kind ?? '');
-      const target = data.target ? String(data.target) : undefined;
+  //
+  // Cold-start timing matters: splash.tsx runs a 1300ms setTimeout that
+  // `router.replace`s to /(tabs)/home, which blows away any push.push we
+  // make earlier. So we park the tap payload in state and only navigate
+  // once the user is authenticated + has an active profile — the same
+  // signals splash waits for before handing off. That guarantees our
+  // navigation lands AFTER splash's replace.
+  const [pendingTap, setPendingTap] = useState<Record<string, unknown> | null>(null);
+  const authed = useAppStore((s) => s.authed);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
+  // Current route — needed because splash.tsx does an unconditional
+  // router.replace('/(tabs)/home') on a 1300ms timer that wipes any push we
+  // make while we're still on /splash. Waiting until pathname has moved
+  // past /splash guarantees our router.push lands on top of home instead
+  // of getting replaced out from under us.
+  const pathname = usePathname();
 
-      switch (kind) {
-        case 'drama':
-          if (target) router.push({ pathname: '/drama/[id]', params: { id: target } });
-          break;
-        case 'episode': {
-          // Target can be either "{dramaId}" (legacy) or "{dramaId}/{episodeId}".
-          if (!target) break;
-          const [dramaId, episodeId] = target.split('/');
-          router.push({
-            pathname: '/player',
-            params: episodeId ? { dramaId, episodeId } : { dramaId },
-          });
-          break;
-        }
-        case 'continue_watching':
-          // Same destination as `episode`, but conceptually "resume where you left off".
-          // The player picks up from watchProgressMap automatically for the dramaId.
-          if (target) router.push({ pathname: '/player', params: { dramaId: target } });
-          break;
-        case 'home':
-          router.push('/');
-          break;
-        case 'rewards':
-          router.push('/(tabs)/rewards');
-          break;
-        case 'coins':
-          router.push('/coin-store');
-          break;
-        case 'vip':
-          router.push('/vip');
-          break;
-        case 'profile':
-          router.push('/(tabs)/profile');
-          break;
-        case 'url':
-          if (target) router.push(target as any);
-          break;
-        case 'none':
-        default:
-          // No navigation — notification was informational only.
-          break;
-      }
-    });
+  useEffect(() => {
+    const unsub = onNotificationTapped((data) => setPendingTap(data));
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!pendingTap) return;
+    // Wait for the same gates splash waits for AND the actual handoff.
+    if (!authed || !activeProfileId) return;
+    if (!pathname || pathname.startsWith('/splash') || pathname === '/') return;
+
+    const data = pendingTap;
+    setPendingTap(null);
+    const kind = String(data.kind ?? '');
+    const target = data.target ? String(data.target) : undefined;
+
+    switch (kind) {
+      case 'drama':
+        if (target) router.push({ pathname: '/drama/[id]', params: { id: target } });
+        break;
+      case 'episode': {
+        if (!target) break;
+        const [dramaId, episodeId] = target.split('/');
+        router.push({
+          pathname: '/player',
+          params: episodeId ? { dramaId, episodeId } : { dramaId },
+        });
+        break;
+      }
+      case 'continue_watching':
+        if (target) router.push({ pathname: '/player', params: { dramaId: target } });
+        break;
+      case 'home':
+        router.push('/');
+        break;
+      case 'rewards':
+        router.push('/(tabs)/rewards');
+        break;
+      case 'coins':
+        router.push('/coin-store');
+        break;
+      case 'vip':
+        router.push('/vip');
+        break;
+      case 'profile':
+        router.push('/(tabs)/profile');
+        break;
+      case 'url':
+        if (target) router.push(target as any);
+        break;
+      case 'none':
+      default:
+        // No navigation — notification was informational only.
+        break;
+    }
+  }, [pendingTap, authed, activeProfileId, pathname]);
 
   return (
     <SafeAreaProvider>

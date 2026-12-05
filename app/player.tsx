@@ -267,7 +267,22 @@ function PlayerScreenInner() {
         if (Object.keys(next).length > 0) setOfflineUrls(next);
       }).catch(() => {});
       if (!setIndex) return;
-      const idx = Math.max(0, eps.findIndex((e) => e.number === Number(episodeNumber ?? '1')));
+      // Resolve the starting episode. Priority:
+      //   1. explicit `episodeNumber` route param (deep-links that specify it)
+      //   2. the user's most-recent in-progress episode for this drama (from
+      //      watchProgressMap) — this is what "Continue watching" pushes need,
+      //      since their target template is `{drama_id}` only
+      //   3. episode 1 as the universal fallback (brand-new drama, no history)
+      let startNumber = episodeNumber ? Number(episodeNumber) : NaN;
+      if (!Number.isFinite(startNumber)) {
+        const progress = useAppStore.getState().watchProgressMap;
+        const candidates = Object.values(progress)
+          .filter((p) => p.dramaId === d.id && !p.completed && p.progress > 0)
+          .sort((a, b) => b.ts.localeCompare(a.ts));
+        if (candidates[0]) startNumber = candidates[0].episodeNumber;
+      }
+      if (!Number.isFinite(startNumber)) startNumber = 1;
+      const idx = Math.max(0, eps.findIndex((e) => e.number === startNumber));
       setActiveIndex(idx);
       const warmEnd = Math.min(eps.length, idx + 5);
       for (let i = idx; i < warmEnd; i++) streaming.prefetchEpisodeUrl(eps[i].id);

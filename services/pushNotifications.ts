@@ -113,15 +113,39 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
   return token;
 };
 
+// Guards against the cold-start response firing both via getLastNotificationResponseAsync
+// AND addNotificationResponseReceivedListener on the same relaunch. Different SDK /
+// platform combos have delivered one, the other, or both — dedupe by the notification
+// request's identifier so the callback never routes twice for the same tap.
+const seenResponses = new Set<string>();
+
 export const onNotificationTapped = (
   callback: (data: { kind?: string; target?: string } & Record<string, unknown>) => void,
 ): (() => void) => {
   const Notifications = getNotifications();
   if (!Notifications) return () => {};
-  const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
-    const data = (resp.notification.request.content.data ?? {}) as any;
-    callback(data);
-  });
+
+  const deliver = (resp: any) => {
+    const reqId = resp?.notification?.request?.identifier;
+    if (reqId && seenResponses.has(reqId)) return;
+    if (reqId) seenResponses.add(reqId);
+    const data = (resp?.notification?.request?.content?.data ?? {}) as any;
+    // Short defer so Expo Router's initial navigation has finished rendering
+    // the first screen before we push on top of it — without this, on cold
+    // start the push gets fired while the Stack is still mounting and the
+    // destination screen flashes then gets popped by the splash→tabs nav.
+    setTimeout(() => callback(data), 300);
+  };
+
+  // --- Cold-start path: the notification that launched the app. The live
+  // listener below does NOT fire for this case (it only sees taps that
+  // happen while the app process is already running).
+  Notifications.getLastNotificationResponseAsync()
+    .then((resp) => { if (resp) deliver(resp); })
+    .catch(() => {});
+
+  // --- Warm path: foreground / background taps while the app is alive.
+  const sub = Notifications.addNotificationResponseReceivedListener((resp) => deliver(resp));
   return () => sub.remove();
 };
 

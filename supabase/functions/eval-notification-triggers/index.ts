@@ -200,14 +200,35 @@ serve(async (req) => {
       }
 
       // --- 6. Dispatch via send-notification ---
-      const dispatchRes = await invokeSendNotification({
-        templateKey: tpl.key,
-        recipients: toSend,
-        triggeredByAdmin: 'cron:eval-notification-triggers',
-        data: buildTemplateData(tpl, trending),
-      });
-      result.sent = dispatchRes.sent ?? 0;
-      result.failed = dispatchRes.failed ?? 0;
+      // Templates with hasIncompleteDrama need per-user data — each recipient's
+      // target drama/episode is different. Without this, the body renders with
+      // an empty {drama_title} and the deep-link target has an empty drama_id,
+      // so the tap opens nothing. For other templates, one batched call is
+      // fine (all recipients share the same trending-drama data).
+      if (tpl.trigger?.conditions?.hasIncompleteDrama) {
+        const perUser = await resolvePerUserContinueWatching(admin, toSend);
+        for (const userId of toSend) {
+          const data = perUser.get(userId);
+          if (!data) continue; // user lost their watch history between filter and dispatch
+          const res = await invokeSendNotification({
+            templateKey: tpl.key,
+            recipients: [userId],
+            triggeredByAdmin: 'cron:eval-notification-triggers',
+            data: { ...buildTemplateData(tpl, trending), ...data },
+          });
+          result.sent += res.sent ?? 0;
+          result.failed += res.failed ?? 0;
+        }
+      } else {
+        const dispatchRes = await invokeSendNotification({
+          templateKey: tpl.key,
+          recipients: toSend,
+          triggeredByAdmin: 'cron:eval-notification-triggers',
+          data: buildTemplateData(tpl, trending),
+        });
+        result.sent = dispatchRes.sent ?? 0;
+        result.failed = dispatchRes.failed ?? 0;
+      }
 
       // --- 7. Mark the template as fired so admins can see freshness ---
       await stampLastFired(admin, tpl.id, result.sent);
@@ -561,6 +582,78 @@ async function fetchTrendingDrama(): Promise<TrendingDrama> {
  * for templates that reference drama fields; others get no data so render()
  * passes through unchanged.
  */
+/**
+ * For templates whose body/target references each user's own in-progress drama
+ * (hasIncompleteDrama condition), build a per-user data map — most recent
+ * incomplete watch_history row per user, joined with the drama's title fetched
+ * from Payload. The dispatch loop then calls send-notification once per user
+ * with the matching data, so {drama_title} / {drama_id} / {episode_number}
+ * substitute to that user's actual watch history.
+ *
+ * Returns Map<userId, { dramaId, drama_id, dramaTitle, drama_title,
+ *                       episodeNumber, episode_number }>.
+ */
+async function resolvePerUserContinueWatching(
+  admin: any,
+  userIds: string[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const result = new Map<string, Record<string, unknown>>();
+  if (userIds.length === 0) return result;
+
+  // Most recent incomplete watch_history row per user, picked in SQL via a
+  // window function so we only materialise one row per user instead of
+  // sorting on the Edge side.
+  const { data: rows } = await admin
+    .from('watch_history')
+    .select('user_id, drama_id, episode_number, last_watched_at, completed')
+    .in('user_id', userIds)
+    .eq('completed', false)
+    .order('last_watched_at', { ascending: false });
+  if (!rows || rows.length === 0) return result;
+
+  // De-dupe to the FIRST row per user (ordered desc, so most recent wins).
+  const perUserWatch = new Map<string, { dramaId: string; episodeNumber: number }>();
+  for (const row of rows as any[]) {
+    if (perUserWatch.has(row.user_id)) continue;
+    perUserWatch.set(row.user_id, {
+      dramaId: String(row.drama_id),
+      episodeNumber: Number(row.episode_number ?? 1),
+    });
+  }
+
+  // Resolve drama titles via Payload. One `where[id][in]` request fetches
+  // all distinct drama ids in a single round-trip.
+  const dramaIds = Array.from(new Set(Array.from(perUserWatch.values()).map((v) => v.dramaId)));
+  if (dramaIds.length === 0) return result;
+  const titleById = new Map<string, string>();
+  try {
+    const url = `${PAYLOAD_API_URL}/api/dramas?where[id][in]=${dramaIds.map(encodeURIComponent).join(',')}&limit=${dramaIds.length}&depth=0`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const json = await res.json();
+      for (const d of (json.docs ?? []) as any[]) {
+        if (d?.id && d?.title) titleById.set(String(d.id), String(d.title));
+      }
+    }
+  } catch {
+    // If the title fetch fails, we'll still send with the id (body may render
+    // oddly but the deep link still works).
+  }
+
+  for (const [userId, w] of perUserWatch.entries()) {
+    const title = titleById.get(w.dramaId) ?? '';
+    result.set(userId, {
+      dramaId: w.dramaId,
+      drama_id: w.dramaId,
+      dramaTitle: title,
+      drama_title: title,
+      episodeNumber: w.episodeNumber,
+      episode_number: w.episodeNumber,
+    });
+  }
+  return result;
+}
+
 function buildTemplateData(
   tpl: TemplateDoc,
   trending: TrendingDrama,

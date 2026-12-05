@@ -21,7 +21,7 @@ export type LiveActivityContent = {
   tags: string[];
   /** Short CTA line next to the fire emoji (e.g. "Stream Hit Drama Now!"). */
   ctaText: string;
-  /** Optional poster corner badge (e.g. "FilmX Exclusive"). */
+  /** Optional poster corner badge (e.g. "Origin Max Exclusive"). */
   exclusiveBadge?: string;
   /** Current episode number — rendered as "EP.1" chip beside the CTA line.
    *  Omit when unknown to hide the chip. */
