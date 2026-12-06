@@ -146,6 +146,15 @@ serve(async (req) => {
   // change (would require dispatching one call per user); this is the
   // minimum to stop raw placeholders ever reaching the notification shade.
   const trending = await fetchTrendingDrama();
+  // Pull the first-day coin reward from the Payload MonetizationSettings
+  // global so push copy like "Your {{coins}} daily coins are ready" stays
+  // in sync with the actual reward curve ops configured. One fetch per run,
+  // reused across every template dispatched in this tick.
+  const dailyCheckInCoins = await fetchDailyCheckInCoins();
+  // Count dramas released in the last 14 days so comeback_bonus and other
+  // {{newDramaCount}} placeholders render a real number instead of the
+  // hardcoded default. One fetch per run, shared across all recipients.
+  const newDramaCount = await fetchNewDramaCount();
 
   for (const tpl of due) {
     const result = {
@@ -200,21 +209,39 @@ serve(async (req) => {
       }
 
       // --- 6. Dispatch via send-notification ---
-      // Templates with hasIncompleteDrama need per-user data — each recipient's
-      // target drama/episode is different. Without this, the body renders with
-      // an empty {drama_title} and the deep-link target has an empty drama_id,
-      // so the tap opens nothing. For other templates, one batched call is
-      // fine (all recipients share the same trending-drama data).
-      if (tpl.trigger?.conditions?.hasIncompleteDrama) {
-        const perUser = await resolvePerUserContinueWatching(admin, toSend);
+      // Templates whose body/target references per-user state need a dispatch
+      // loop — each recipient's drama/episode/streak differs. Two per-user
+      // inputs are supported today:
+      //   - hasIncompleteDrama → {drama_title}, {drama_id}, {episode_number}
+      //   - streakMinDays      → {streakDays}, {streak_days}
+      // A template can set either or both; we merge the resolved maps so a
+      // single loop handles every combination. Everything else stays on the
+      // batched path (one send-notification call for all recipients).
+      const wantsIncompleteDrama = Boolean(tpl.trigger?.conditions?.hasIncompleteDrama);
+      const streakMin = tpl.trigger?.conditions?.streakMinDays;
+      const wantsStreakDays = typeof streakMin === 'number' && streakMin > 0;
+      if (wantsIncompleteDrama || wantsStreakDays) {
+        const continueWatching = wantsIncompleteDrama
+          ? await resolvePerUserContinueWatching(admin, toSend)
+          : null;
+        const streakByUser = wantsStreakDays
+          ? await resolvePerUserStreakDays(admin, toSend)
+          : null;
         for (const userId of toSend) {
-          const data = perUser.get(userId);
-          if (!data) continue; // user lost their watch history between filter and dispatch
+          const cwData = continueWatching?.get(userId);
+          const streakData = streakByUser?.get(userId);
+          // Skip if required per-user data is missing between filter + dispatch.
+          if (wantsIncompleteDrama && !cwData) continue;
+          if (wantsStreakDays && !streakData) continue;
           const res = await invokeSendNotification({
             templateKey: tpl.key,
             recipients: [userId],
             triggeredByAdmin: 'cron:eval-notification-triggers',
-            data: { ...buildTemplateData(tpl, trending), ...data },
+            data: {
+              ...buildTemplateData(tpl, trending, dailyCheckInCoins, newDramaCount),
+              ...(cwData ?? {}),
+              ...(streakData ?? {}),
+            },
           });
           result.sent += res.sent ?? 0;
           result.failed += res.failed ?? 0;
@@ -224,7 +251,7 @@ serve(async (req) => {
           templateKey: tpl.key,
           recipients: toSend,
           triggeredByAdmin: 'cron:eval-notification-triggers',
-          data: buildTemplateData(tpl, trending),
+          data: buildTemplateData(tpl, trending, dailyCheckInCoins, newDramaCount),
         });
         result.sent = dispatchRes.sent ?? 0;
         result.failed = dispatchRes.failed ?? 0;
@@ -578,6 +605,57 @@ async function fetchTrendingDrama(): Promise<TrendingDrama> {
 }
 
 /**
+ * Pull the current Day-1 daily check-in reward from the Payload
+ * MonetizationSettings global so the `{{coins}}` placeholder in
+ * daily_checkin_reminder (and similar) reflects whatever ops set in the
+ * admin UI — no deploy needed when they tune the curve.
+ *
+ * Why Day 1 and not the running max: these pushes nudge a lapsed user to
+ * COME check in. Without per-user streak lookup we'd be lying if we showed
+ * "80 coins" (Day 7) when the user has broken their streak and is back at
+ * Day 1. Day 1 is both the common case and the honest number.
+ *
+ * Silent fallback to 10 if the global fetch fails — matches the field's
+ * default value in Filmx-cms/.../MonetizationSettings.ts.
+ */
+async function fetchDailyCheckInCoins(): Promise<number> {
+  try {
+    const res = await fetch(
+      `${PAYLOAD_API_URL}/api/globals/monetization-settings?depth=0`,
+    );
+    if (!res.ok) return 10;
+    const json = await res.json();
+    const n = Number(json?.dailyCheckInReward1);
+    return Number.isFinite(n) && n > 0 ? n : 10;
+  } catch {
+    return 10;
+  }
+}
+
+/**
+ * How many dramas have been released in the last 14 days. Powers the
+ * {{newDramaCount}} placeholder used by comeback_bonus-style copy
+ * ("5 new dramas since you were last here").
+ *
+ * Uses Payload's totalDocs instead of pulling the rows — limit=1 is enough to
+ * get the count. Falls back to 5 on any failure or if the window is empty so
+ * the push never ships "0 new dramas".
+ */
+async function fetchNewDramaCount(): Promise<number> {
+  try {
+    const cutoff = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    const url = `${PAYLOAD_API_URL}/api/dramas?where[status][equals]=published&where[releaseDate][greater_than]=${encodeURIComponent(cutoff)}&limit=1&depth=0`;
+    const res = await fetch(url);
+    if (!res.ok) return 5;
+    const json = await res.json();
+    const n = Number(json?.totalDocs);
+    return Number.isFinite(n) && n > 0 ? n : 5;
+  } catch {
+    return 5;
+  }
+}
+
+/**
  * Build the placeholder data payload for a scheduled template. Only populated
  * for templates that reference drama fields; others get no data so render()
  * passes through unchanged.
@@ -654,11 +732,65 @@ async function resolvePerUserContinueWatching(
   return result;
 }
 
+/**
+ * For templates whose copy references the recipient's actual check-in streak
+ * (streakMinDays condition — currently `streak_at_risk`), look up each user's
+ * `daily_check_ins.streak` in one query and return a per-user data map. The
+ * dispatch loop then sends each push with the real number substituted into
+ * {{streakDays}} / {{streak_days}} instead of the base default of 1.
+ */
+async function resolvePerUserStreakDays(
+  admin: any,
+  userIds: string[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const result = new Map<string, Record<string, unknown>>();
+  if (userIds.length === 0) return result;
+  const { data } = await admin
+    .from('daily_check_ins')
+    .select('user_id, streak')
+    .in('user_id', userIds);
+  for (const row of (data ?? []) as any[]) {
+    const streak = Number(row.streak);
+    if (!Number.isFinite(streak) || streak <= 0) continue;
+    result.set(row.user_id, { streakDays: streak, streak_days: streak });
+  }
+  return result;
+}
+
 function buildTemplateData(
   tpl: TemplateDoc,
   trending: TrendingDrama,
+  dailyCheckInCoins: number,
+  newDramaCount: number,
 ): Record<string, unknown> | undefined {
-  if (!trending) return undefined;
+  // Defaults for every scheduled template. Must ALWAYS return an object so
+  // `render()` doesn't bail at its `if (!data) return template` guard and
+  // ship raw `{{coins}}` / `{{streakDays}}` placeholders to the device.
+  //
+  // These are sensible platform-wide values that work for every recipient;
+  // per-user personalization (actual streak day, actual reward) would need
+  // a per-user dispatch loop like continue_watching has — not worth it yet
+  // for the numeric nudges below. `coins` is the current Day-1 reward from
+  // MonetizationSettings, live-updated by ops without redeploying.
+  const base: Record<string, unknown> = {
+    coins: dailyCheckInCoins,
+    count: 1,
+    streakDays: 1,
+    streak_days: 1,
+    newDramaCount,
+    new_drama_count: newDramaCount,
+    bonusPct: 20,
+    bonus_pct: 20,
+    hours: 24,
+    days: 7,
+    episodeCount: 1,
+    episode_count: 1,
+    totalEpisodes: 60,
+    total_episodes: 60,
+    appName: 'Origin Max',
+    app_name: 'Origin Max',
+  };
+
   const KEYS_WITH_DRAMA = new Set([
     'drama_trending',
     'drama_recommended',
@@ -666,8 +798,9 @@ function buildTemplateData(
     'continue_watching',
     'one_more_episode',
   ]);
-  if (!KEYS_WITH_DRAMA.has(tpl.key)) return undefined;
+  if (!trending || !KEYS_WITH_DRAMA.has(tpl.key)) return base;
   return {
+    ...base,
     dramaTitle: trending.title,
     drama_title: trending.title, // snake alias — render() tolerates both
     dramaId: trending.id,
