@@ -49,7 +49,11 @@ export type PayloadGenre = {
 export type PayloadCastMember = {
   id: string;
   name: string;
+  // R2-direct URL — populated by the CastMembers.headshotUploader admin UI.
+  headshotUrl?: string;
+  // Legacy media relation, kept as fallback for rows predating the R2 flow.
   headshot?: PayloadMedia | string;
+  thumbnail?: PayloadMedia | string;
   bio?: string;
   country?: string;
 };
@@ -80,7 +84,7 @@ export type PayloadDrama = {
   languageOriginal: PayloadLanguage | string;
   availableLanguages?: (PayloadLanguage | string)[];
   cast?: Array<{
-    member: PayloadCastMember | string;
+    member: PayloadCastMember | string | number;
     role: string;
     billing: 'lead' | 'supporting' | 'guest';
   }>;
@@ -99,7 +103,10 @@ export type PayloadEpisode = {
   number: number;
   title: string;
   synopsis?: string;
-  thumbnail: PayloadMedia | string;
+  // New R2 text URL field (replaces the old `thumbnail` Media relation).
+  // `thumbnail` is kept as optional so legacy pre-migration rows still parse.
+  thumbnailUrl?: string;
+  thumbnail?: PayloadMedia | string;
   videoUrl?: string;
   durationSeconds: number;
   access: 'free' | 'coins' | 'vip';

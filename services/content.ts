@@ -58,12 +58,36 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   trailerUrl: (d.trailerUrl?.trim() || asMediaUrl(d.trailer)) || undefined,
   cast: (d.cast ?? [])
     .map((c) => {
-      if (typeof c.member === 'string') return null;
+      // Payload returns the raw ID (string OR number) when it couldn't populate
+      // the relation — e.g. the referenced collection blocks anonymous reads.
+      // Anything non-object means we have no data to show.
+      if (c.member === null || typeof c.member !== 'object') return null;
+      // Field-name fallbacks: the CMS collection the user populates (e.g.
+      // `applicants`) may name its fields differently than `cast-members`
+      // (name/headshot/bio). Accept the common alternates so the UI isn't
+      // blank just because of a naming skew.
+      const m = c.member as any;
+      const name = m.name ?? m.fullName ?? m.title ?? '';
+      const bio = m.bio ?? m.biography ?? m.about ?? undefined;
+      const country = m.country ?? m.nationality ?? undefined;
+      // Prefer the R2-direct text URL (current CMS); fall back to legacy
+      // media relations (headshot/photo/image/avatar) for older rows.
+      const headshotSrc = m.headshot ?? m.photo ?? m.image ?? m.avatar;
+      const thumbnailSrc = m.thumbnail ?? m.thumbnailImage ?? m.photoThumbnail;
+      const headshotDirect = typeof m.headshotUrl === 'string' && m.headshotUrl.trim() ? m.headshotUrl.trim() : undefined;
+      const headshotFull = headshotDirect ?? asMediaUrl(headshotSrc);
+      const headshotThumb = asMediaUrl(headshotSrc, 'thumbnail');
+      const thumbDedicated = asMediaUrl(thumbnailSrc) ?? asMediaUrl(thumbnailSrc, 'thumbnail');
+      const thumbnailUrl = thumbDedicated ?? headshotThumb ?? headshotFull;
       return {
-        id: String(c.member.id),
-        name: c.member.name,
+        id: String(m.id ?? ''),
+        name,
         role: c.role,
-        avatarUrl: asMediaUrl(c.member.headshot, 'thumbnail') ?? '',
+        avatarUrl: thumbnailUrl ?? '',
+        thumbnailUrl,
+        headshotUrl: headshotFull ?? thumbnailUrl,
+        bio,
+        country,
       };
     })
     .filter((x): x is NonNullable<typeof x> => !!x),
@@ -113,9 +137,16 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
     title: e.title,
     synopsis: e.synopsis ?? '',
     durationSec: e.durationSeconds,
-    thumbnailUrl: asMediaUrl(e.thumbnail, 'card') ?? '',
+    // Episodes now store thumbnails as a direct R2 text URL (e.thumbnailUrl),
+    // not a Media relation. Fall back to the old e.thumbnail Media relation for
+    // any pre-migration rows that still have it populated.
+    thumbnailUrl: (e.thumbnailUrl as string | undefined) ?? asMediaUrl(e.thumbnail, 'card') ?? '',
     videoUrl: e.videoUrl ?? '',
-    posterUrl: asMediaUrl(e.thumbnail, 'poster') ?? asMediaUrl(e.thumbnail) ?? '',
+    posterUrl:
+      (e.thumbnailUrl as string | undefined) ??
+      asMediaUrl(e.thumbnail, 'poster') ??
+      asMediaUrl(e.thumbnail) ??
+      '',
     access: e.access === 'free' ? 'free' : e.access === 'vip' ? 'vip' : 'coin',
     coinPrice: e.coinPrice,
     releasedAt: e.publishAt ?? e.createdAt,

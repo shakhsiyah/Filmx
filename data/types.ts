@@ -63,6 +63,10 @@ export type CastMember = {
   name: string;
   role: string;
   avatarUrl: string;
+  thumbnailUrl?: string;
+  headshotUrl?: string;
+  bio?: string;
+  country?: string;
 };
 
 export type Drama = {

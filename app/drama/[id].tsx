@@ -74,13 +74,14 @@ export default function DramaDetailsScreen() {
     tabsRow: { flexDirection: 'row', paddingHorizontal: spacing.lg, marginBottom: spacing.lg, gap: spacing.xs },
     castRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: spacing.md,
       paddingVertical: spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: colors.divider,
     },
-    castAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface },
+    castAvatar: { width: 72, height: 72, borderRadius: radius.sm, backgroundColor: colors.surface },
+    castBio: { marginTop: spacing.xs },
     detailRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -360,15 +361,28 @@ export default function DramaDetailsScreen() {
 
         {episodeTab === 'cast' ? (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-            {drama.cast.map((c) => (
-              <View key={c.id} style={styles.castRow}>
-                <Image source={{ uri: c.avatarUrl }} style={styles.castAvatar} />
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyBold">{c.name}</Text>
-                  <Text variant="small" muted>as {c.role}</Text>
+            {drama.cast.map((c, i) => {
+              const imageUri = c.headshotUrl || c.thumbnailUrl || c.avatarUrl;
+              const subtitle = [c.role ? `as ${c.role}` : null, c.country]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <View key={`${c.id || 'cast'}-${i}`} style={styles.castRow}>
+                  {imageUri ? (
+                    <Image source={{ uri: imageUri }} style={styles.castAvatar} />
+                  ) : (
+                    <View style={styles.castAvatar} />
+                  )}
+                  <View style={{ flex: 1 }}>
+                    {c.name ? <Text variant="bodyBold">{c.name}</Text> : null}
+                    {subtitle ? <Text variant="small" muted>{subtitle}</Text> : null}
+                    {c.bio ? (
+                      <Text variant="small" muted style={styles.castBio}>{c.bio}</Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : null}
 

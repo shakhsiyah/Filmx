@@ -151,7 +151,7 @@ export default function SearchScreen() {
       d.title.toLowerCase().includes(q) ||
       (d.synopsis ?? '').toLowerCase().includes(q) ||
       d.genres.some((g) => g.toLowerCase().includes(q)) ||
-      (d.cast ?? []).some((c) => c.name.toLowerCase().includes(q)),
+      (d.cast ?? []).some((c) => (c?.name ?? '').toLowerCase().includes(q)),
     );
   }, [query, allDramas]);
 
