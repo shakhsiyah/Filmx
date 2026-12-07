@@ -36,6 +36,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   synopsis: d.synopsis,
   genres: (d.genres ?? []).map(toGenre).filter((g): g is Genre => !!g),
   language: toLanguage(d.languageOriginal),
+  countryOfOrigin: d.countryOfOrigin?.trim() || undefined,
   releasedAt: d.releaseDate,
   episodeCount: 0, // populated later by a secondary query if needed
   totalDurationMin: 0,

@@ -83,6 +83,7 @@ export type PayloadDrama = {
   genres: (PayloadGenre | string)[];
   languageOriginal: PayloadLanguage | string;
   availableLanguages?: (PayloadLanguage | string)[];
+  countryOfOrigin?: string;
   cast?: Array<{
     member: PayloadCastMember | string | number;
     role: string;
