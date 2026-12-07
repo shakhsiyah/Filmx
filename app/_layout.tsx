@@ -183,11 +183,33 @@ export default function RootLayout() {
         if (target) router.push({ pathname: '/drama/[id]', params: { id: target } });
         break;
       case 'episode': {
-        if (!target) break;
-        const [dramaId, episodeId] = target.split('/');
+        // The CMS dispatcher includes `dramaId` and `episodeId` as top-level
+        // data fields on every episode.published event (see Filmx-cms
+        // Episodes.ts → dispatchOnEpisodePublish). Prefer those over parsing
+        // `target`, which some older templates ship as just `{{episodeId}}`
+        // and break the dramaId/episodeId split.
+        let dramaId = data.dramaId ? String(data.dramaId) : undefined;
+        let episodeId = data.episodeId ? String(data.episodeId) : undefined;
+        if ((!dramaId || !episodeId) && target) {
+          const parts = target.split('/').filter(Boolean);
+          if (parts.length >= 2) {
+            dramaId = dramaId ?? parts[0];
+            episodeId = episodeId ?? parts[1];
+          } else if (parts.length === 1) {
+            // Bare target — could be either. Prefer treating it as episodeId
+            // since the player can resolve the drama from the episode.
+            episodeId = episodeId ?? parts[0];
+          }
+        }
+        if (!dramaId && !episodeId) break;
         router.push({
           pathname: '/player',
-          params: episodeId ? { dramaId, episodeId } : { dramaId },
+          params:
+            dramaId && episodeId
+              ? { dramaId, episodeId }
+              : dramaId
+                ? { dramaId }
+                : { episodeId: episodeId! },
         });
         break;
       }

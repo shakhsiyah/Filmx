@@ -98,7 +98,64 @@ export default function PlayerScreen() {
 function PlayerScreenInner() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { dramaId, episodeNumber } = useLocalSearchParams<{ dramaId: string; episodeNumber?: string }>();
+  const rawParams = useLocalSearchParams<{
+    dramaId?: string;
+    episodeNumber?: string;
+    episodeId?: string;
+  }>();
+  const { episodeNumber } = rawParams;
+  // Deep links may arrive with only an episodeId (bare notification target).
+  // We resolve it to the drama+episode locally and then fall through to the
+  // standard dramaId-driven load path below.
+  const [resolvedDramaId, setResolvedDramaId] = useState<string | undefined>(
+    rawParams.dramaId,
+  );
+  const [resolvedEpisodeNumber, setResolvedEpisodeNumber] = useState<
+    string | undefined
+  >(rawParams.episodeNumber);
+  useEffect(() => {
+    // Always fetch the episode when `episodeId` is in params AND we don't
+    // already have an `episodeNumber`. This covers two deep-link shapes:
+    //   1. `{ dramaId, episodeId }` — we know the drama but not the ep number,
+    //      so without fetching we'd fall back to episode 1 instead of the
+    //      episode the user tapped.
+    //   2. `{ episodeId }` — we don't know the drama either; same fetch
+    //      resolves both.
+    // Fast path (nothing to resolve): both dramaId and episodeNumber already
+    // in the route, no episodeId — standard in-app nav.
+    if (rawParams.dramaId && (rawParams.episodeNumber || !rawParams.episodeId)) {
+      setResolvedDramaId(rawParams.dramaId);
+      return;
+    }
+    const epId = rawParams.episodeId;
+    if (!epId) {
+      if (rawParams.dramaId) setResolvedDramaId(rawParams.dramaId);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const base = (process.env.EXPO_PUBLIC_PAYLOAD_URL ?? '').replace(/\/$/, '');
+        if (!base) return;
+        const res = await fetch(`${base}/api/episodes/${encodeURIComponent(epId)}?depth=0`);
+        if (!res.ok) return;
+        const ep = await res.json();
+        if (cancelled) return;
+        const dramaIdFromEp =
+          typeof ep.drama === 'object' ? String(ep.drama?.id ?? '') : String(ep.drama ?? '');
+        setResolvedDramaId(rawParams.dramaId ?? (dramaIdFromEp || undefined));
+        if (ep.number != null) setResolvedEpisodeNumber(String(ep.number));
+      } catch {
+        // Silent — the player's error state handles missing data below. Make
+        // sure dramaId at least gets through so the drama can still load.
+        if (rawParams.dramaId) setResolvedDramaId(rawParams.dramaId);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rawParams.dramaId, rawParams.episodeId, rawParams.episodeNumber]);
+  const dramaId = resolvedDramaId;
   const styles = useMemo(() => StyleSheet.create({
     topBar: {
       position: 'absolute',
@@ -274,7 +331,10 @@ function PlayerScreenInner() {
       //      watchProgressMap) — this is what "Continue watching" pushes need,
       //      since their target template is `{drama_id}` only
       //   3. episode 1 as the universal fallback (brand-new drama, no history)
-      let startNumber = episodeNumber ? Number(episodeNumber) : NaN;
+      // Prefer the number passed in route params; fall back to the one we
+      // resolved from the bare episodeId deep-link path.
+      const effectiveEpisodeNumber = episodeNumber ?? resolvedEpisodeNumber;
+      let startNumber = effectiveEpisodeNumber ? Number(effectiveEpisodeNumber) : NaN;
       if (!Number.isFinite(startNumber)) {
         const progress = useAppStore.getState().watchProgressMap;
         const candidates = Object.values(progress)
@@ -325,7 +385,7 @@ function PlayerScreenInner() {
       }
     })();
     return () => { cancelled = true; };
-  }, [dramaId, episodeNumber]);
+  }, [dramaId, episodeNumber, resolvedEpisodeNumber]);
 
   // Live Activity: show a DramaBox-style promo card on the lock screen /
   // Dynamic Island while the user is on the player. Tapping the card deep-
