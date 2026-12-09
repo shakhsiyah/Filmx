@@ -1,0 +1,2888 @@
+From 7f0d00223b84af0fc17b1ea3e0b563d3e4fa3a87 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 23:24:53 +0000
+Subject: [PATCH] Add tablet / iPad layouts for iOS and Android
+
+Phones are unchanged: each screen now picks a tablet layout when the
+device's shortest side is >= 600dp and otherwise renders the original
+phone screen.
+
+- Tabs: left sidebar in landscape, floating top tab pill in portrait
+- Home, Discover, My List, Drama details, Settings: tablet layouts
+- Player: original player hosted in a 9:16 column with side panels
+- Rewards, Profile: phone layout centred on tablets
+- Android tablets may rotate (MainActivity); iPad already could
+- plugins/withTabletRotation.js keeps rotation after expo prebuild
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WdMk9jn31JsHoqvgDncimY
+---
+ .../java/com/originmax1/app/MainActivity.kt   |   8 +
+ app.json                                      |   1 +
+ app/(tabs)/_layout.tsx                        |  32 ++
+ app/(tabs)/discover.tsx                       |  13 +-
+ app/(tabs)/home.tsx                           |  12 +-
+ app/(tabs)/mylist.tsx                         |  12 +-
+ app/(tabs)/profile.tsx                        |  12 +-
+ app/(tabs)/rewards.tsx                        |  12 +-
+ app/drama/[id].tsx                            |  14 +-
+ app/player.tsx                                |  40 +-
+ app/settings.tsx                              |  12 +-
+ components/tablet/TabletDiscover.tsx          | 171 +++++++++
+ components/tablet/TabletDramaDetails.tsx      | 343 +++++++++++++++++
+ components/tablet/TabletHome.tsx              | 219 +++++++++++
+ components/tablet/TabletMyList.tsx            | 301 +++++++++++++++
+ components/tablet/TabletNav.tsx               | 195 ++++++++++
+ components/tablet/TabletParts.tsx             | 361 ++++++++++++++++++
+ components/tablet/TabletPlayerShell.tsx       | 293 ++++++++++++++
+ components/tablet/TabletSettings.tsx          | 256 +++++++++++++
+ components/tablet/playerBridge.tsx            |  44 +++
+ components/tablet/tokens.ts                   |  23 ++
+ docs/tablet-layout.md                         |  50 +++
+ lib/useDeviceLayout.ts                        |  26 ++
+ plugins/withTabletRotation.js                 |  69 ++++
+ 24 files changed, 2510 insertions(+), 9 deletions(-)
+ create mode 100644 components/tablet/TabletDiscover.tsx
+ create mode 100644 components/tablet/TabletDramaDetails.tsx
+ create mode 100644 components/tablet/TabletHome.tsx
+ create mode 100644 components/tablet/TabletMyList.tsx
+ create mode 100644 components/tablet/TabletNav.tsx
+ create mode 100644 components/tablet/TabletParts.tsx
+ create mode 100644 components/tablet/TabletPlayerShell.tsx
+ create mode 100644 components/tablet/TabletSettings.tsx
+ create mode 100644 components/tablet/playerBridge.tsx
+ create mode 100644 components/tablet/tokens.ts
+ create mode 100644 docs/tablet-layout.md
+ create mode 100644 lib/useDeviceLayout.ts
+ create mode 100644 plugins/withTabletRotation.js
+
+diff --git a/android/app/src/main/java/com/originmax1/app/MainActivity.kt b/android/app/src/main/java/com/originmax1/app/MainActivity.kt
+index 0a1a0d8..04c4310 100644
+--- a/android/app/src/main/java/com/originmax1/app/MainActivity.kt
++++ b/android/app/src/main/java/com/originmax1/app/MainActivity.kt
+@@ -1,6 +1,7 @@
+ package com.originmax1.app
+ import expo.modules.splashscreen.SplashScreenManager
+ 
++import android.content.pm.ActivityInfo
+ import android.os.Build
+ import android.os.Bundle
+ 
+@@ -20,6 +21,13 @@ class MainActivity : ReactActivity() {
+     // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af
+     SplashScreenManager.registerOnActivity(this)
+     // @generated end expo-splashscreen
++    // @generated begin filmx-tablet-rotation
++    // Phones stay locked to portrait (AndroidManifest). Tablets — shortest
++    // side 600dp or more — may rotate so the tablet layouts can use landscape.
++    if (resources.configuration.smallestScreenWidthDp >= 600) {
++      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
++    }
++    // @generated end filmx-tablet-rotation
+     super.onCreate(null)
+   }
+ 
+diff --git a/app.json b/app.json
+index 6077418..77ad5ab 100644
+--- a/app.json
++++ b/app.json
+@@ -39,6 +39,7 @@
+     },
+     "plugins": [
+       "./plugins/withFilmXLiveActivity",
++      "./plugins/withTabletRotation",
+       "expo-router",
+       "expo-font",
+       "expo-apple-authentication",
+diff --git a/app/(tabs)/_layout.tsx b/app/(tabs)/_layout.tsx
+index ddf5dda..847bc6e 100644
+--- a/app/(tabs)/_layout.tsx
++++ b/app/(tabs)/_layout.tsx
+@@ -5,6 +5,8 @@ import { BlurView } from 'expo-blur';
+ import { Ionicons } from '@expo/vector-icons';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import { useTheme } from '@/theme/ThemeContext';
++import { useDeviceLayout } from '@/lib/useDeviceLayout';
++import { TabletSidebar, TabletTopBar } from '@/components/tablet/TabletNav';
+ 
+ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
+   home: { active: 'home', inactive: 'home-outline' },
+@@ -15,6 +17,36 @@ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inacti
+ };
+ 
+ export default function TabLayout() {
++  const { isTablet } = useDeviceLayout();
++  return isTablet ? <TabletTabLayout /> : <PhoneTabLayout />;
++}
++
++/**
++ * Tablet / iPad: the bottom tab bar is replaced by a left sidebar in landscape
++ * and a floating top tab pill in portrait. The same five routes are mounted,
++ * so deep links and router.navigate('/(tabs)/…') behave exactly as on phone.
++ */
++function TabletTabLayout() {
++  const { colors } = useTheme();
++  const { isLandscape } = useDeviceLayout();
++  return (
++    <View style={{ flex: 1, flexDirection: isLandscape ? 'row' : 'column', backgroundColor: colors.bg }}>
++      {isLandscape ? <TabletSidebar /> : <TabletTopBar />}
++      <View style={{ flex: 1 }}>
++        <Tabs tabBar={() => null} screenOptions={{ headerShown: false }}>
++          <Tabs.Screen name="home" options={{ title: 'Home' }} />
++          <Tabs.Screen name="discover" options={{ title: 'Discover' }} />
++          <Tabs.Screen name="rewards" options={{ title: 'Rewards' }} />
++          <Tabs.Screen name="mylist" options={{ title: 'My List' }} />
++          <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
++        </Tabs>
++      </View>
++    </View>
++  );
++}
++
++/** Phone: the original bottom tab bar, unchanged. */
++function PhoneTabLayout() {
+   const { colors, resolvedMode } = useTheme();
+   const insets = useSafeAreaInsets();
+   // iOS uses a fixed 24pt bottom pad for the home-indicator curve; on
+diff --git a/app/(tabs)/discover.tsx b/app/(tabs)/discover.tsx
+index 119b9ff..8528425 100644
+--- a/app/(tabs)/discover.tsx
++++ b/app/(tabs)/discover.tsx
+@@ -11,6 +11,8 @@ import { spacing } from '@/theme/spacing';
+ import * as content from '@/services/content';
+ import { Drama } from '@/data/types';
+ import { shouldUseMockContent } from '@/lib/env';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletDiscover } from '@/components/tablet/TabletDiscover';
+ 
+ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+ const CACHE_KEY = '@filmx/discover_feed_v1';
+@@ -27,7 +29,7 @@ const CACHE_KEY = '@filmx/discover_feed_v1';
+  * each item gates its <Video> on isActive/isNeighbour so at most three
+  * players are alive at once.
+  */
+-export default function DiscoverScreen() {
++function DiscoverScreen() {
+   const { colors } = useTheme();
+   const [feed, setFeed] = useState<Drama[]>([]);
+   const [loading, setLoading] = useState(true);
+@@ -209,3 +211,12 @@ export default function DiscoverScreen() {
+     </View>
+   );
+ }
++
++/**
++ * Tablets (iPad + Android tablets) get their own layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function DiscoverScreenRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletDiscover /> : <DiscoverScreen />;
++}
+diff --git a/app/(tabs)/home.tsx b/app/(tabs)/home.tsx
+index d908218..b1b6dd7 100644
+--- a/app/(tabs)/home.tsx
++++ b/app/(tabs)/home.tsx
+@@ -24,10 +24,12 @@ import * as viewing from '@/services/viewing';
+ import { supabase } from '@/lib/supabase';
+ import { useAppStore } from '@/store/useAppStore';
+ import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletHome } from '@/components/tablet/TabletHome';
+ 
+ type ContinueItem = { drama: Drama; episode: Episode; progress: number };
+ 
+-export default function HomeScreen() {
++function HomeScreen() {
+   const { colors } = useTheme();
+   const insets = useSafeAreaInsets();
+   const [dramas, setDramas] = useState<Drama[]>([]);
+@@ -313,3 +315,11 @@ export default function HomeScreen() {
+   );
+ }
+ 
++/**
++ * Tablets (iPad + Android tablets) get their own layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function HomeScreenRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletHome /> : <HomeScreen />;
++}
+diff --git a/app/(tabs)/mylist.tsx b/app/(tabs)/mylist.tsx
+index f4d75a7..2115748 100644
+--- a/app/(tabs)/mylist.tsx
++++ b/app/(tabs)/mylist.tsx
+@@ -14,6 +14,8 @@ import * as viewing from '@/services/viewing';
+ import { useAppStore } from '@/store/useAppStore';
+ import { getSession } from '@/services/auth';
+ import { prepareForPlayback } from '@/services/playerWarmup';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletMyList } from '@/components/tablet/TabletMyList';
+ 
+ const { width: SCREEN_WIDTH } = Dimensions.get('window');
+ const GRID_PADDING = 16;
+@@ -29,7 +31,7 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS -
+ const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
+ type TabKey = typeof TABS[number];
+ 
+-export default function MyListScreen() {
++function MyListScreen() {
+   const { colors } = useTheme();
+   const [tab, setTab] = useState<TabKey>('Series');
+   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+@@ -310,3 +312,11 @@ export default function MyListScreen() {
+   );
+ }
+ 
++/**
++ * Tablets (iPad + Android tablets) get their own layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function MyListScreenRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletMyList /> : <MyListScreen />;
++}
+diff --git a/app/(tabs)/profile.tsx b/app/(tabs)/profile.tsx
+index dd8471a..7166c0c 100644
+--- a/app/(tabs)/profile.tsx
++++ b/app/(tabs)/profile.tsx
+@@ -17,6 +17,8 @@ import * as purchases from '@/services/purchases';
+ import * as account from '@/services/account';
+ import { getSession } from '@/services/auth';
+ import { shouldUseMock } from '@/lib/env';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletCentered } from '@/components/tablet/TabletParts';
+ 
+ type RowProps = {
+   icon: keyof typeof Ionicons.glyphMap;
+@@ -49,7 +51,7 @@ function SettingsRow({
+   );
+ }
+ 
+-export default function ProfileScreen() {
++function ProfileScreen() {
+   const { colors } = useTheme();
+   const branding = useBranding();
+   const user = useAppStore((s) => s.user);
+@@ -452,3 +454,11 @@ export default function ProfileScreen() {
+   );
+ }
+ 
++/**
++ * Tablets (iPad + Android tablets) get their own layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function ProfileScreenRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletCentered><ProfileScreen /></TabletCentered> : <ProfileScreen />;
++}
+diff --git a/app/(tabs)/rewards.tsx b/app/(tabs)/rewards.tsx
+index c704cd5..e7b6bd9 100644
+--- a/app/(tabs)/rewards.tsx
++++ b/app/(tabs)/rewards.tsx
+@@ -21,8 +21,10 @@ import { getMonetizationSettings, type MonetizationSettings } from '@/services/m
+ import { getSession } from '@/services/auth';
+ import { shouldUseMock } from '@/lib/env';
+ import { useAppStore } from '@/store/useAppStore';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletCentered } from '@/components/tablet/TabletParts';
+ 
+-export default function RewardsScreen() {
++function RewardsScreen() {
+   const { colors } = useTheme();
+   const addCoins = useAppStore((s) => s.addCoins);
+   const coins = useAppStore((s) => s.user.coins);
+@@ -636,3 +638,11 @@ const historyIconFor = (source: RewardHistoryEntry['source']): any => {
+   }
+ };
+ 
++/**
++ * Tablets (iPad + Android tablets) get their own layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function RewardsScreenRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletCentered><RewardsScreen /></TabletCentered> : <RewardsScreen />;
++}
+diff --git a/app/drama/[id].tsx b/app/drama/[id].tsx
+index 0731b10..26335da 100644
+--- a/app/drama/[id].tsx
++++ b/app/drama/[id].tsx
+@@ -21,10 +21,12 @@ import * as content from '@/services/content';
+ import { prepareForPlayback } from '@/services/playerWarmup';
+ import { useAppStore } from '@/store/useAppStore';
+ import { useDownloadsStore } from '@/store/useDownloadsStore';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletDramaDetails } from '@/components/tablet/TabletDramaDetails';
+ 
+ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+ 
+-export default function DramaDetailsScreen() {
++function DramaDetailsScreen() {
+   const { colors } = useTheme();
+   const { id } = useLocalSearchParams<{ id: string }>();
+   const insets = useSafeAreaInsets();
+@@ -422,3 +424,13 @@ function DetailRow({ label, value, styles }: { label: string; value: string; sty
+     </View>
+   );
+ }
++
++/**
++ * Tablets (iPad + Android tablets) get a split-view layout; phones get the
++ * original screen above, unchanged.
++ */
++export default function DramaDetailsRoute() {
++  const isTablet = useIsTablet();
++  const { id } = useLocalSearchParams<{ id: string }>();
++  return isTablet ? <TabletDramaDetails id={id} /> : <DramaDetailsScreen />;
++}
+diff --git a/app/player.tsx b/app/player.tsx
+index c0c4a51..653a298 100644
+--- a/app/player.tsx
++++ b/app/player.tsx
+@@ -28,6 +28,9 @@ import { PaywallModal } from '@/components/player/PaywallModal';
+ import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
+ import { RemoveAdsModal } from '@/components/player/RemoveAdsModal';
+ import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
++import { usePlayerViewport, usePlayerBridge } from '@/components/tablet/playerBridge';
++import { TabletPlayerShell } from '@/components/tablet/TabletPlayerShell';
++import { useIsTablet } from '@/lib/useDeviceLayout';
+ import { radius, spacing } from '@/theme/spacing';
+ import type { Drama, Episode } from '@/data/types';
+ import AsyncStorage from '@react-native-async-storage/async-storage';
+@@ -45,7 +48,9 @@ import { LiveActivityPlaybackSync } from '@/services/liveActivity';
+ import * as interstitialAds from '@/services/interstitialAds';
+ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+ 
+-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
++// Screen size now comes from usePlayerViewport() inside the component: on
++// phones it returns the same full-window size this constant used to hold; on
++// tablets the player is hosted in a 9:16 box (see TabletPlayerShell).
+ 
+ // How often to flush watch progress to Supabase.
+ const WATCH_HEARTBEAT_MS = 10_000;
+@@ -87,7 +92,7 @@ const safeSeek = (ref: VideoRef | null | undefined, seconds: number) => {
+ // or dark overlays, so we need the "onMedia" white-on-dark palette
+ // throughout. ForceDarkTheme overrides useTheme for all descendants
+ // (including <Text>, CoinPill, etc.) that read their own theme context.
+-export default function PlayerScreen() {
++function PlayerScreen() {
+   return (
+     <ForceDarkTheme>
+       <PlayerScreenInner />
+@@ -98,6 +103,7 @@ export default function PlayerScreen() {
+ function PlayerScreenInner() {
+   const { colors } = useTheme();
+   const insets = useSafeAreaInsets();
++  const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = usePlayerViewport();
+   const rawParams = useLocalSearchParams<{
+     dramaId?: string;
+     episodeNumber?: string;
+@@ -860,6 +866,28 @@ function PlayerScreenInner() {
+     if (!availableQualityHeights.includes(current)) setQuality('Auto');
+   }, [availableQualityHeights, quality]);
+ 
++  // Tablet only: report state to the side panels and accept episode jumps
++  // from them. usePlayerBridge() is null on phones, so these do nothing there.
++  const playerBridge = usePlayerBridge();
++  useEffect(() => {
++    if (!playerBridge || !drama || !episodes || episodes.length === 0) return;
++    playerBridge.report({
++      drama,
++      episodes,
++      activeIndex,
++      unlocked: episodes.map((ep) =>
++        ep.access === 'free' ? true : ep.access === 'vip' ? vipActive : unlockedEpisodes.includes(ep.id),
++      ),
++    });
++  }, [playerBridge, drama, episodes, activeIndex, vipActive, unlockedEpisodes]);
++  useEffect(() => {
++    if (!playerBridge) return;
++    return playerBridge.registerJump((i) => {
++      listRef.current?.scrollToIndex({ index: i, animated: true });
++      setActiveIndex(i);
++    });
++  }, [playerBridge]);
++
+   if (isPlayerLoading) {
+     return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
+   }
+@@ -1631,3 +1659,11 @@ function PlayerScreenInner() {
+   );
+ }
+ 
++/**
++ * Tablets host the same player in a 9:16 column with side panels; phones get
++ * the original full-screen player, unchanged.
++ */
++export default function PlayerRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletPlayerShell player={<PlayerScreen />} /> : <PlayerScreen />;
++}
+diff --git a/app/settings.tsx b/app/settings.tsx
+index 88ac351..d1bb401 100644
+--- a/app/settings.tsx
++++ b/app/settings.tsx
+@@ -11,6 +11,8 @@ import { radius, spacing } from '@/theme/spacing';
+ import { useAppStore } from '@/store/useAppStore';
+ import * as account from '@/services/account';
+ import { useBranding } from '@/services/branding';
++import { useIsTablet } from '@/lib/useDeviceLayout';
++import { TabletSettings } from '@/components/tablet/TabletSettings';
+ 
+ function appVersion(): string | null {
+   try {
+@@ -53,7 +55,7 @@ function Section({ title, children, styles }: { title: string; children: React.R
+   );
+ }
+ 
+-export default function SettingsScreen() {
++function SettingsScreen() {
+   const { colors, resolvedMode } = useTheme();
+   const branding = useBranding();
+   // Match the top bar's logo-selection rule so the About card shows the
+@@ -267,3 +269,11 @@ export default function SettingsScreen() {
+   );
+ }
+ 
++/**
++ * Tablets get a split-view Settings; phones get the original screen above,
++ * unchanged.
++ */
++export default function SettingsRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletSettings /> : <SettingsScreen />;
++}
+diff --git a/components/tablet/TabletDiscover.tsx b/components/tablet/TabletDiscover.tsx
+new file mode 100644
+index 0000000..e9061b1
+--- /dev/null
++++ b/components/tablet/TabletDiscover.tsx
+@@ -0,0 +1,171 @@
++import React, { useEffect, useMemo, useState } from 'react';
++import { View, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
++import { Ionicons } from '@expo/vector-icons';
++import { StatusBar } from 'expo-status-bar';
++import { Text } from '@/components/ui/Text';
++import { Chip } from '@/components/ui/Chip';
++import { useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import { GENRES } from '@/data';
++import type { Drama, Genre } from '@/data/types';
++import * as content from '@/services/content';
++import { tablet, gridItemWidth } from './tokens';
++import { useTabletFrame, useTabletDramas, SectionTitle, PosterGrid } from './TabletParts';
++
++const FILTERS = ['Trending', 'Popular', 'New', 'Completed'] as const;
++type Filter = typeof FILTERS[number];
++const SORTS = ['Most popular', 'Newest', 'Top rated'] as const;
++type Sort = typeof SORTS[number];
++
++/**
++ * Tablet Discover: a browse screen (search, filters, genre tiles, poster
++ * grid). The phone keeps its full-screen vertical trailer feed.
++ */
++export function TabletDiscover() {
++  const { colors } = useTheme();
++  const { isLandscape, topInset, contentWidth } = useTabletFrame();
++  const { dramas } = useTabletDramas();
++  const [query, setQuery] = useState('');
++  const [searchResults, setSearchResults] = useState<Drama[] | null>(null);
++  const [filter, setFilter] = useState<Filter>('Trending');
++  const [genre, setGenre] = useState<Genre | null>(null);
++  const [sort, setSort] = useState<Sort>('Most popular');
++
++  // Debounced server search; an empty box goes back to browsing.
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) { setSearchResults(null); return; }
++    let cancelled = false;
++    const t = setTimeout(() => {
++      content.searchDramas(q)
++        .then((r) => { if (!cancelled) setSearchResults(r); })
++        .catch(() => { if (!cancelled) setSearchResults([]); });
++    }, 300);
++    return () => { cancelled = true; clearTimeout(t); };
++  }, [query]);
++
++  const results = useMemo(() => {
++    let list = searchResults ?? dramas;
++    if (!searchResults) {
++      if (filter === 'Trending') list = list.filter((d) => d.trending).length > 0 ? list.filter((d) => d.trending) : list;
++      if (filter === 'New') list = list.filter((d) => d.isNew).length > 0 ? list.filter((d) => d.isNew) : list;
++      if (filter === 'Completed') list = list.filter((d) => d.isCompleted);
++    }
++    if (genre) list = list.filter((d) => d.genres.includes(genre));
++    const sorted = [...list];
++    if (sort === 'Most popular') sorted.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
++    if (sort === 'Newest') sorted.sort((a, b) => b.releasedAt.localeCompare(a.releasedAt));
++    if (sort === 'Top rated') sorted.sort((a, b) => b.rating - a.rating);
++    return sorted;
++  }, [dramas, searchResults, filter, genre, sort]);
++
++  const columns = isLandscape ? tablet.browseColumns.landscape : tablet.browseColumns.portrait;
++  const tileW = gridItemWidth(contentWidth, columns, spacing.md);
++  const nextSort = () => setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length]);
++
++  return (
++    <View style={{ flex: 1, backgroundColor: colors.bg }}>
++      <StatusBar style="light" />
++      <ScrollView
++        keyboardShouldPersistTaps="handled"
++        showsVerticalScrollIndicator={false}
++        contentContainerStyle={{ paddingTop: topInset + spacing.xl, paddingHorizontal: tablet.pagePadding, paddingBottom: spacing.massive }}
++      >
++        <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
++          <Ionicons name="search" size={20} color={colors.textMuted} />
++          <TextInput
++            value={query}
++            onChangeText={setQuery}
++            placeholder="Search dramas, actors, genres"
++            placeholderTextColor={colors.textMuted}
++            returnKeyType="search"
++            accessibilityLabel="Search"
++            style={{ flex: 1, color: colors.text, fontSize: 16 }}
++          />
++          {query ? (
++            <Pressable accessibilityLabel="Clear search" hitSlop={8} onPress={() => setQuery('')}>
++              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
++            </Pressable>
++          ) : (
++            <Text variant="caption" muted>{`${results.length} results`}</Text>
++          )}
++        </View>
++
++        <View style={styles.filterRow}>
++          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
++            {FILTERS.map((f) => (
++              <Chip key={f} label={f} active={!searchResults && filter === f} onPress={() => { setQuery(''); setFilter(f); }} />
++            ))}
++          </ScrollView>
++          <Pressable
++            accessibilityRole="button"
++            onPress={nextSort}
++            style={[styles.sort, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}
++          >
++            <Text variant="caption" style={{ fontWeight: '600' }}>{`Sort: ${sort}`}</Text>
++            <Ionicons name="swap-vertical" size={14} color={colors.textMuted} />
++          </Pressable>
++        </View>
++
++        <View style={{ marginBottom: spacing.xxl }}>
++          <SectionTitle title="Browse by genre" />
++          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
++            {GENRES.slice(0, columns * 2).map((g) => {
++              const on = genre === g;
++              return (
++                <Pressable
++                  key={g}
++                  accessibilityRole="button"
++                  accessibilityState={{ selected: on }}
++                  onPress={() => setGenre(on ? null : g)}
++                  style={[
++                    styles.genreTile,
++                    {
++                      width: tileW,
++                      backgroundColor: on ? 'rgba(245,182,58,0.14)' : colors.surface,
++                      borderColor: on ? colors.brand : colors.border,
++                      borderWidth: on ? 2 : 1,
++                    },
++                  ]}
++                >
++                  <Text variant="bodyBold" style={{ color: on ? colors.brand : colors.text }}>{g}</Text>
++                </Pressable>
++              );
++            })}
++          </View>
++        </View>
++
++        <SectionTitle title={searchResults ? `Results for “${query.trim()}”` : genre ?? filter} />
++        {results.length === 0 ? (
++          <Text variant="body" muted style={{ paddingVertical: spacing.huge, textAlign: 'center' }}>Nothing matches yet. Try another genre or search.</Text>
++        ) : (
++          <PosterGrid dramas={results} columns={columns} width={contentWidth} />
++        )}
++      </ScrollView>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  search: {
++    height: 52,
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    paddingHorizontal: spacing.xl,
++    borderRadius: radius.lg,
++    borderWidth: 1,
++    marginBottom: spacing.xl,
++  },
++  filterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl },
++  sort: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: 6,
++    height: 36,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.md,
++    borderWidth: 1,
++  },
++  genreTile: { height: 80, borderRadius: radius.lg, padding: spacing.md, justifyContent: 'flex-end' },
++});
+diff --git a/components/tablet/TabletDramaDetails.tsx b/components/tablet/TabletDramaDetails.tsx
+new file mode 100644
+index 0000000..e09fd4d
+--- /dev/null
++++ b/components/tablet/TabletDramaDetails.tsx
+@@ -0,0 +1,343 @@
++import React, { useEffect, useMemo, useState } from 'react';
++import { View, ScrollView, Pressable, StyleSheet, Share } from 'react-native';
++import AsyncStorage from '@react-native-async-storage/async-storage';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { router } from 'expo-router';
++import { Image } from 'expo-image';
++import { LinearGradient } from 'expo-linear-gradient';
++import { Ionicons } from '@expo/vector-icons';
++import { Text } from '@/components/ui/Text';
++import { Badge } from '@/components/ui/Badge';
++import { Button } from '@/components/ui/Button';
++import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import type { Drama, Episode } from '@/data/types';
++import * as content from '@/services/content';
++import { prepareForPlayback } from '@/services/playerWarmup';
++import { useAppStore } from '@/store/useAppStore';
++import { useDeviceLayout } from '@/lib/useDeviceLayout';
++import { gridItemWidth } from './tokens';
++import { PosterGrid, playDrama } from './TabletParts';
++
++const RANGE = 30;
++type Tab = 'episodes' | 'cast' | 'details';
++
++/** Same cache-then-refresh loading as the phone details screen. */
++function useDramaDetails(id: string | undefined) {
++  const [drama, setDrama] = useState<Drama | null>(null);
++  const [episodes, setEpisodes] = useState<Episode[]>([]);
++  const [similar, setSimilar] = useState<Drama[]>([]);
++  const [loading, setLoading] = useState(true);
++  const [error, setError] = useState<string | null>(null);
++
++  useEffect(() => {
++    if (!id) return;
++    let cancelled = false;
++    let seeded = false;
++    (async () => {
++      try {
++        const raw = await AsyncStorage.getItem(`@filmx/player_${id}_v1`);
++        if (raw && !cancelled) {
++          const parsed = JSON.parse(raw) as { drama: Drama; episodes: Episode[] };
++          if (parsed?.drama) {
++            setDrama(parsed.drama);
++            setEpisodes(parsed.episodes ?? []);
++            setLoading(false);
++            seeded = true;
++          }
++        }
++      } catch {}
++      try {
++        const raw = await AsyncStorage.getItem('@filmx/home_dramas_v1');
++        if (raw && !cancelled) {
++          const all = JSON.parse(raw) as Drama[];
++          const d = all.find((x) => x.id === id);
++          if (d) {
++            if (!seeded) { setDrama(d); setLoading(false); seeded = true; }
++            setSimilar(all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10));
++          }
++        }
++      } catch {}
++      try {
++        const d = await content.getDrama(id);
++        if (cancelled) return;
++        if (!d) { if (!seeded) setError('Drama not found'); return; }
++        setDrama(d);
++        const [eps, all] = await Promise.all([content.listEpisodes(d.id), content.listDramas({ limit: 50 })]);
++        if (cancelled) return;
++        setEpisodes(eps);
++        AsyncStorage.setItem(`@filmx/player_${d.id}_v1`, JSON.stringify({ drama: d, episodes: eps })).catch(() => {});
++        prepareForPlayback(d.id);
++        setSimilar(all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10));
++      } catch (e) {
++        if (!cancelled && !seeded) setError(e instanceof Error ? e.message : String(e));
++      } finally {
++        if (!cancelled) setLoading(false);
++      }
++    })();
++    return () => { cancelled = true; };
++  }, [id]);
++
++  return { drama, episodes, similar, loading, error };
++}
++
++/**
++ * Tablet drama details: artwork, title and actions on the left; episodes,
++ * cast and details on the right. Portrait stacks the two halves.
++ */
++export function TabletDramaDetails({ id }: { id: string | undefined }) {
++  const { colors } = useTheme();
++  const insets = useSafeAreaInsets();
++  const { width, isLandscape } = useDeviceLayout();
++  const { drama, episodes, similar, loading, error } = useDramaDetails(id);
++  const [tab, setTab] = useState<Tab>('episodes');
++  const [range, setRange] = useState(0);
++
++  const favorites = useAppStore((s) => s.favorites);
++  const watchlist = useAppStore((s) => s.watchlist);
++  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
++  const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
++  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
++  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
++  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
++
++  const unlockedSet = useMemo(() => new Set(unlockedEpisodes), [unlockedEpisodes]);
++  const lastWatched = useMemo(() => {
++    if (!drama) return undefined;
++    return Object.values(watchProgressMap)
++      .filter((v) => v.dramaId === drama.id)
++      .sort((a, b) => b.ts.localeCompare(a.ts))[0];
++  }, [drama, watchProgressMap]);
++
++  if (loading && !drama) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
++  if (!drama || error) {
++    return (
++      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
++        <Text variant="h3">{error ?? 'Drama not found'}</Text>
++        <Button title="Go back" variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.md }} />
++      </View>
++    );
++  }
++
++  const inFavorites = favorites.includes(drama.id);
++  const inWatchlist = watchlist.includes(drama.id);
++  const share = () => Share.share({ title: drama.title, message: `Watching "${drama.title}" on Origin Max. ${drama.tagline ?? ''}` });
++  const resumeNumber = lastWatched && !lastWatched.completed ? lastWatched.episodeNumber : 1;
++  const play = (n: number) => playDrama(drama.id, n, episodes.find((e) => e.number === n)?.id);
++
++  const leftWidth = isLandscape ? Math.min(560, Math.round(width * 0.44)) : width;
++  const rightWidth = (isLandscape ? width - leftWidth : width) - spacing.xxxl * 2 - insets.right;
++  const ranges = Math.max(1, Math.ceil(episodes.length / RANGE));
++  const shown = episodes.slice(range * RANGE, range * RANGE + RANGE);
++  const epCols = rightWidth > 560 ? 10 : 6;
++  const epW = gridItemWidth(rightWidth, epCols, 10);
++
++  const left = (
++    <ForceDarkTheme>
++      <View style={{ width: leftWidth, height: isLandscape ? '100%' : 560, backgroundColor: '#000' }}>
++        <Image source={{ uri: drama.portraitUrl || drama.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
++        <LinearGradient
++          colors={['rgba(0,0,0,0.3)', 'transparent', 'rgba(0,0,0,0.85)', '#000']}
++          locations={[0, 0.25, 0.62, 1]}
++          style={StyleSheet.absoluteFill}
++        />
++        <Pressable
++          accessibilityLabel="Back"
++          onPress={() => router.back()}
++          style={[styles.back, { top: insets.top + spacing.md, left: insets.left + spacing.xl }]}
++        >
++          <Ionicons name="chevron-back" size={22} color="#fff" />
++        </Pressable>
++        <View style={{ position: 'absolute', left: insets.left + spacing.xxxl, right: spacing.xxxl, bottom: Math.max(insets.bottom, spacing.xxxl) }}>
++          <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md }}>
++            {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
++            {drama.isNew ? <Badge tone="default" label="New" /> : null}
++            {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
++            {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
++          </View>
++          <Text variant="h1" style={{ fontSize: 38, lineHeight: 44, color: '#fff' }}>{drama.title}</Text>
++          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
++            <Text variant="caption" style={{ color: '#F5C542', fontWeight: '700' }}>{`★ ${drama.rating.toFixed(1)}`}</Text>
++            <Text variant="caption" style={{ color: '#D1D1D6' }}>{`${episodes.length || drama.episodeCount} episodes`}</Text>
++            <Text variant="caption" style={{ color: '#D1D1D6' }}>{String(new Date(drama.releasedAt).getFullYear())}</Text>
++            <Text variant="caption" style={{ color: '#D1D1D6' }}>{drama.language}</Text>
++          </View>
++          {drama.tagline || drama.synopsis ? (
++            <Text variant="body" numberOfLines={4} style={{ color: '#D1D1D6', marginTop: spacing.md }}>{drama.tagline || drama.synopsis}</Text>
++          ) : null}
++          <Button
++            title={resumeNumber > 1 ? `Resume Episode ${resumeNumber}` : 'Play Episode 1'}
++            icon="play"
++            size="lg"
++            onPress={() => play(resumeNumber)}
++            style={{ marginTop: spacing.xl }}
++          />
++          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
++            <Action icon={inWatchlist ? 'checkmark-circle' : 'add'} label={inWatchlist ? 'In List' : 'My List'} onPress={() => toggleWatchlist(drama.id)} />
++            <Action icon={inFavorites ? 'heart' : 'heart-outline'} label="Favorite" active={inFavorites} onPress={() => toggleFavorite(drama.id)} />
++            <Action icon="share-social-outline" label="Share" onPress={share} />
++          </View>
++        </View>
++      </View>
++    </ForceDarkTheme>
++  );
++
++  const right = (
++    <View style={{ padding: spacing.xxxl, paddingTop: (isLandscape ? insets.top : 0) + spacing.xxl, paddingBottom: spacing.massive }}>
++      <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
++        {(['episodes', 'cast', 'details'] as Tab[]).map((t) => (
++          <Pressable
++            key={t}
++            accessibilityRole="tab"
++            accessibilityState={{ selected: tab === t }}
++            onPress={() => setTab(t)}
++            style={{ paddingBottom: spacing.md, borderBottomWidth: 2, borderBottomColor: tab === t ? colors.brand : 'transparent' }}
++          >
++            <Text variant="title" style={{ color: tab === t ? colors.text : colors.textMuted }}>
++              {t === 'episodes' ? 'Episodes' : t === 'cast' ? 'Cast' : 'Details'}
++            </Text>
++          </Pressable>
++        ))}
++      </View>
++
++      {tab === 'episodes' ? (
++        <>
++          {ranges > 1 ? (
++            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, marginBottom: spacing.lg }}>
++              {Array.from({ length: ranges }).map((_, i) => {
++                const on = i === range;
++                const end = Math.min(episodes.length, (i + 1) * RANGE);
++                return (
++                  <Pressable
++                    key={i}
++                    onPress={() => setRange(i)}
++                    style={[styles.rangeChip, { backgroundColor: on ? colors.brand : colors.surface, borderColor: on ? colors.brand : colors.borderStrong }]}
++                  >
++                    <Text variant="caption" style={{ fontWeight: '700', color: on ? colors.textInverse : colors.text }}>{`${i * RANGE + 1}–${end}`}</Text>
++                  </Pressable>
++                );
++              })}
++            </ScrollView>
++          ) : null}
++          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
++            {shown.map((ep) => {
++              const unlocked = ep.access === 'free' || unlockedSet.has(ep.id) || (ep.access === 'vip' && vipActive);
++              const current = ep.number === resumeNumber && resumeNumber > 1;
++              const tag = ep.access === 'free' ? 'FREE' : unlocked ? '✓' : ep.access === 'vip' ? 'VIP' : `${ep.coinPrice ?? 15}c`;
++              const tagColor = ep.access === 'free' || unlocked ? colors.success : ep.access === 'vip' ? colors.gold : colors.coin;
++              return (
++                <Pressable
++                  key={ep.id}
++                  accessibilityLabel={`Episode ${ep.number}${unlocked ? '' : ', locked'}`}
++                  onPress={() => play(ep.number)}
++                  style={[
++                    styles.epCell,
++                    {
++                      width: epW,
++                      backgroundColor: current ? colors.brand : colors.surface,
++                      borderColor: ep.access === 'vip' && !unlocked ? 'rgba(245,197,66,0.45)' : colors.border,
++                    },
++                  ]}
++                >
++                  <Text variant="title" style={{ color: current ? colors.textInverse : colors.text }}>{ep.number}</Text>
++                  <Text style={{ position: 'absolute', top: 3, right: 5, fontSize: 9, fontWeight: '800', color: current ? colors.textInverse : tagColor }}>{tag}</Text>
++                </Pressable>
++              );
++            })}
++          </View>
++        </>
++      ) : null}
++
++      {tab === 'cast' ? (
++        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xl }}>
++          {drama.cast.length === 0 ? <Text variant="body" muted>No cast listed yet.</Text> : null}
++          {drama.cast.map((c) => (
++            <View key={c.id} style={{ width: 96, alignItems: 'center' }}>
++              <Image
++                source={{ uri: c.headshotUrl || c.avatarUrl || c.thumbnailUrl }}
++                style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surfaceAlt }}
++                contentFit="cover"
++              />
++              <Text variant="caption" numberOfLines={1} style={{ fontWeight: '600', marginTop: spacing.sm }}>{c.name}</Text>
++              <Text variant="small" muted numberOfLines={1}>{c.role}</Text>
++            </View>
++          ))}
++        </View>
++      ) : null}
++
++      {tab === 'details' ? (
++        <View>
++          <Text variant="body">{drama.synopsis}</Text>
++          {[
++            ['Genres', drama.genres.join(', ')],
++            ['Language', drama.language],
++            ['Episodes', String(episodes.length || drama.episodeCount)],
++            ['Released', new Date(drama.releasedAt).toLocaleDateString()],
++            ...(drama.countryOfOrigin ? [['Country', drama.countryOfOrigin]] : []),
++          ].map(([k, v]) => (
++            <View key={k} style={[styles.detailRow, { borderBottomColor: colors.divider }]}>
++              <Text variant="body" muted>{k}</Text>
++              <Text variant="bodyBold">{v}</Text>
++            </View>
++          ))}
++        </View>
++      ) : null}
++
++      {similar.length > 0 ? (
++        <View style={{ marginTop: spacing.xxxl }}>
++          <Text variant="h3" style={{ marginBottom: spacing.md }}>More Like This</Text>
++          <PosterGrid dramas={similar.slice(0, rightWidth > 560 ? 5 : 4)} columns={rightWidth > 560 ? 5 : 4} width={rightWidth} />
++        </View>
++      ) : null}
++    </View>
++  );
++
++  if (isLandscape) {
++    return (
++      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
++        {left}
++        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>{right}</ScrollView>
++      </View>
++    );
++  }
++  return (
++    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} showsVerticalScrollIndicator={false}>
++      {left}
++      {right}
++    </ScrollView>
++  );
++}
++
++function Action({ icon, label, onPress, active }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; active?: boolean }) {
++  return (
++    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
++      <Ionicons name={icon} size={20} color={active ? '#F5B63A' : '#fff'} />
++      <Text variant="small" style={{ marginTop: 4, color: active ? '#F5B63A' : '#fff' }}>{label}</Text>
++    </Pressable>
++  );
++}
++
++const styles = StyleSheet.create({
++  back: {
++    position: 'absolute',
++    width: 44,
++    height: 44,
++    borderRadius: 22,
++    backgroundColor: 'rgba(0,0,0,0.55)',
++    alignItems: 'center',
++    justifyContent: 'center',
++    zIndex: 2,
++  },
++  action: {
++    flex: 1,
++    height: 60,
++    borderRadius: radius.lg,
++    backgroundColor: 'rgba(255,255,255,0.1)',
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  tabs: { flexDirection: 'row', gap: spacing.xxl, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: spacing.xl },
++  rangeChip: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
++  epCell: { height: 56, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
++  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md, borderBottomWidth: 1 },
++});
+diff --git a/components/tablet/TabletHome.tsx b/components/tablet/TabletHome.tsx
+new file mode 100644
+index 0000000..4c6f303
+--- /dev/null
++++ b/components/tablet/TabletHome.tsx
+@@ -0,0 +1,219 @@
++import React, { useMemo } from 'react';
++import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
++import { router } from 'expo-router';
++import { StatusBar } from 'expo-status-bar';
++import { Ionicons } from '@expo/vector-icons';
++import { Text } from '@/components/ui/Text';
++import { Button } from '@/components/ui/Button';
++import { Chip } from '@/components/ui/Chip';
++import { useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import { GENRES } from '@/data';
++import type { Genre } from '@/data/types';
++import { useAppStore } from '@/store/useAppStore';
++import { tablet } from './tokens';
++import {
++  useTabletFrame,
++  useTabletDramas,
++  useContinueItems,
++  TabletHero,
++  SectionTitle,
++  PosterRow,
++  TopTenRow,
++  ContinueRow,
++} from './TabletParts';
++
++const CONTINUE_PANEL_W = 300;
++
++/**
++ * Tablet Home. Landscape: hero beside a Continue Watching panel, 7 posters
++ * per row. Portrait: full-width hero, Continue Watching as wide cards,
++ * 5 posters per row.
++ */
++export function TabletHome() {
++  const { colors } = useTheme();
++  const { isLandscape, topInset, contentWidth } = useTabletFrame();
++  const { dramas, loading, error, reload } = useTabletDramas();
++  const continueItems = useContinueItems(dramas);
++  const user = useAppStore((s) => s.user);
++
++  const sections = useMemo(() => {
++    const featured = dramas.filter((d) => d.trending);
++    const genreOf = (g: Genre) => dramas.filter((d) => d.genres.includes(g)).slice(0, 14);
++    return {
++      hero: featured.length > 0 ? featured : dramas.slice(0, 1),
++      trending: featured.length > 0 ? featured : dramas.slice(0, 14),
++      topTen: dramas.slice(0, Math.min(10, dramas.length)),
++      newReleases: [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 14),
++      popular: dramas.slice(0, 14),
++      exclusives: dramas.filter((d) => d.isExclusive),
++      romance: genreOf('Romance'),
++      werewolf: genreOf('Werewolf'),
++    };
++  }, [dramas]);
++
++  const columns = isLandscape ? tablet.homeColumns.landscape : tablet.homeColumns.portrait;
++
++  if (loading && dramas.length === 0) {
++    return <View style={{ flex: 1, backgroundColor: colors.bg }}><StatusBar style="light" /></View>;
++  }
++  if (dramas.length === 0) {
++    return (
++      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
++        <Text variant="h3" align="center">No dramas to show</Text>
++        {error ? <Text variant="body" muted align="center" style={{ marginTop: spacing.md }}>{error}</Text> : null}
++        <Button title="Retry" variant="outline" onPress={reload} style={{ marginTop: spacing.lg }} />
++      </View>
++    );
++  }
++
++  const heroWidthLandscape = contentWidth - CONTINUE_PANEL_W - spacing.xl;
++  const heroHeight = isLandscape ? 300 : Math.round(contentWidth * 0.52);
++
++  return (
++    <View style={{ flex: 1, backgroundColor: colors.bg }}>
++      <StatusBar style="light" />
++      <ScrollView
++        showsVerticalScrollIndicator={false}
++        contentContainerStyle={{ paddingTop: topInset + spacing.xl, paddingHorizontal: tablet.pagePadding, paddingBottom: spacing.massive }}
++      >
++        {isLandscape ? (
++          <View style={styles.headerRow}>
++            <Pressable
++              accessibilityRole="search"
++              onPress={() => router.push('/search')}
++              style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}
++            >
++              <Ionicons name="search" size={18} color={colors.textMuted} />
++              <Text variant="body" muted>Search dramas, actors, genres</Text>
++            </Pressable>
++            <View style={{ flex: 1 }} />
++            <Pressable
++              accessibilityLabel="Notifications"
++              onPress={() => router.push('/notifications')}
++              style={[styles.circleBtn, { backgroundColor: colors.surface }]}
++            >
++              <Ionicons name="notifications-outline" size={20} color={colors.text} />
++            </Pressable>
++            <Pressable
++              accessibilityLabel="Profile"
++              onPress={() => router.navigate('/(tabs)/profile' as any)}
++              style={[styles.circleBtn, { backgroundColor: colors.surfaceHover, borderWidth: 2, borderColor: colors.brand }]}
++            >
++              <Text variant="bodyBold">{(user.name || 'U').slice(0, 1).toUpperCase()}</Text>
++            </Pressable>
++          </View>
++        ) : null}
++
++        {isLandscape ? (
++          <View style={{ flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.xl }}>
++            <View style={{ width: heroWidthLandscape }}>
++              <TabletHero dramas={sections.hero} height={heroHeight} />
++            </View>
++            <View style={[styles.continuePanel, { backgroundColor: colors.surface, height: heroHeight }]}>
++              <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
++              {continueItems.length === 0 ? (
++                <Text variant="caption" muted>Episodes you start will show up here.</Text>
++              ) : (
++                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
++                  {continueItems.map((c) => <ContinueRow key={c.episodeId} item={c} />)}
++                </ScrollView>
++              )}
++            </View>
++          </View>
++        ) : (
++          <View style={{ marginBottom: spacing.xl }}>
++            <TabletHero dramas={sections.hero} height={heroHeight} />
++          </View>
++        )}
++
++        <ScrollView
++          horizontal
++          showsHorizontalScrollIndicator={false}
++          style={{ marginHorizontal: -tablet.pagePadding, marginBottom: spacing.xl }}
++          contentContainerStyle={{ paddingHorizontal: tablet.pagePadding }}
++        >
++          {['All', ...GENRES.slice(0, 8)].map((g, i) => (
++            <Chip
++              key={g}
++              label={g}
++              active={i === 0}
++              onPress={() => (i === 0 ? null : router.push({ pathname: '/search', params: { q: g } }))}
++            />
++          ))}
++        </ScrollView>
++
++        {!isLandscape && continueItems.length > 0 ? (
++          <View style={styles.section}>
++            <SectionTitle title="Continue Watching" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
++            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
++              {continueItems.slice(0, 4).map((c) => (
++                <View key={c.episodeId} style={{ width: (contentWidth - spacing.lg) / 2 }}>
++                  <ContinueRow item={c} />
++                </View>
++              ))}
++            </View>
++          </View>
++        ) : null}
++
++        <View style={styles.section}>
++          <SectionTitle title="Trending Now" onSeeAll={() => router.navigate('/(tabs)/discover' as any)} />
++          <PosterRow dramas={sections.trending} columns={columns} width={contentWidth} />
++        </View>
++
++        <View style={styles.section}>
++          <SectionTitle title="Top 10 Today" subtitle="Updated hourly" />
++          <TopTenRow dramas={sections.topTen} columns={columns} width={contentWidth} />
++        </View>
++
++        <View style={styles.section}>
++          <SectionTitle title="New Releases" />
++          <PosterRow dramas={sections.newReleases} columns={columns} width={contentWidth} />
++        </View>
++
++        <View style={styles.section}>
++          <SectionTitle title="Popular Short Dramas" />
++          <PosterRow dramas={sections.popular} columns={columns} width={contentWidth} />
++        </View>
++
++        {sections.exclusives.length > 0 ? (
++          <View style={styles.section}>
++            <SectionTitle title="Origin Max Originals" subtitle="Exclusive only on Origin Max" />
++            <PosterRow dramas={sections.exclusives} columns={columns - 1} width={contentWidth} />
++          </View>
++        ) : null}
++
++        {sections.romance.length > 0 ? (
++          <View style={styles.section}>
++            <SectionTitle title="Romance" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />
++            <PosterRow dramas={sections.romance} columns={columns} width={contentWidth} />
++          </View>
++        ) : null}
++
++        {sections.werewolf.length > 0 ? (
++          <View style={styles.section}>
++            <SectionTitle title="Werewolf" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
++            <PosterRow dramas={sections.werewolf} columns={columns} width={contentWidth} />
++          </View>
++        ) : null}
++      </ScrollView>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.xl },
++  search: {
++    width: 380,
++    height: 44,
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: 10,
++    paddingHorizontal: spacing.lg,
++    borderRadius: radius.pill,
++    borderWidth: 1,
++  },
++  circleBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
++  continuePanel: { flex: 1, borderRadius: radius.xl, padding: spacing.lg },
++  section: { marginBottom: spacing.xxl },
++});
+diff --git a/components/tablet/TabletMyList.tsx b/components/tablet/TabletMyList.tsx
+new file mode 100644
+index 0000000..d4bf1f6
+--- /dev/null
++++ b/components/tablet/TabletMyList.tsx
+@@ -0,0 +1,301 @@
++import React, { useCallback, useEffect, useMemo, useState } from 'react';
++import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
++import { router, useFocusEffect } from 'expo-router';
++import { Image } from 'expo-image';
++import { LinearGradient } from 'expo-linear-gradient';
++import { Ionicons } from '@expo/vector-icons';
++import { Text } from '@/components/ui/Text';
++import { useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import type { Drama } from '@/data/types';
++import * as content from '@/services/content';
++import * as viewing from '@/services/viewing';
++import { useAppStore } from '@/store/useAppStore';
++import { tablet } from './tokens';
++import { useTabletFrame, openDrama, playDrama } from './TabletParts';
++
++const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
++type TabKey = typeof TABS[number];
++
++type Item = {
++  key: string;
++  drama: Drama;
++  caption: string;
++  progress?: number;
++  episodeNumber?: number;
++  episodeId?: string;
++};
++
++const EMPTY: Record<TabKey, string> = {
++  Series: 'Tap the bookmark on any trailer or drama to add it here.',
++  Saved: 'Tap the bookmark on any episode to save it here.',
++  Continue: 'Start watching and we will track your progress.',
++  History: 'Your watch history will appear here.',
++  Purchased: 'Episodes you unlock with coins will be here.',
++};
++
++/**
++ * Tablet My List: the list on the left, the selected drama on the right.
++ * Same five tabs and the same data sources as the phone screen.
++ */
++export function TabletMyList() {
++  const { colors } = useTheme();
++  const { topInset } = useTabletFrame();
++  const [tab, setTab] = useState<TabKey>('Series');
++  const [selectedKey, setSelectedKey] = useState<string | null>(null);
++
++  const watchlist = useAppStore((s) => s.watchlist);
++  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
++  const activeProfileId = useAppStore((s) => s.activeProfileId);
++  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
++  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
++
++  const [loading, setLoading] = useState(true);
++  const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
++  const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
++  const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
++  const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
++
++  useFocusEffect(
++    useCallback(() => {
++      let cancelled = false;
++      (async () => {
++        setLoading(true);
++        try {
++          const [allDramas, hist, saved] = await Promise.all([
++            content.listDramas({ limit: 200 }),
++            activeProfileId ? viewing.listWatchHistory(activeProfileId, 50) : Promise.resolve([]),
++            activeProfileId ? viewing.listSavedEpisodes(activeProfileId) : Promise.resolve([]),
++          ]);
++          if (cancelled) return;
++          setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
++          setHistoryRows(hist);
++          setSavedRows(saved);
++          const ids = Array.from(new Set(saved.map((r) => r.drama_id)));
++          if (ids.length > 0) {
++            const lists = await Promise.all(ids.map((id) => content.listEpisodes(id).catch(() => [])));
++            if (cancelled) return;
++            const map: Record<string, { number: number; title: string }> = {};
++            for (const list of lists) for (const ep of list) map[ep.id] = { number: ep.number, title: ep.title };
++            setEpisodeById(map);
++          } else {
++            setEpisodeById({});
++          }
++        } catch (e) {
++          if (__DEV__) console.warn('Tablet MyList load failed', e);
++        } finally {
++          if (!cancelled) setLoading(false);
++        }
++      })();
++      return () => { cancelled = true; };
++    }, [activeProfileId]),
++  );
++
++  const items = useMemo<Item[]>(() => {
++    switch (tab) {
++      case 'Series':
++        return watchlist
++          .map((id) => dramasById[id])
++          .filter(Boolean)
++          .map((d) => ({ key: d.id, drama: d, caption: `${d.episodeCount} episodes` }));
++      case 'Saved':
++        return savedRows
++          .map((r): Item | null => {
++            const d = dramasById[r.drama_id];
++            if (!d) return null;
++            const ep = episodeById[r.episode_id];
++            return { key: r.episode_id, drama: d, caption: ep ? `Ep ${ep.number} · ${ep.title}` : 'Episode', episodeNumber: ep?.number, episodeId: r.episode_id };
++          })
++          .filter(Boolean) as Item[];
++      case 'Continue':
++        return Object.entries(watchProgressMap)
++          .filter(([, v]) => !v.completed && v.progress > 0)
++          .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
++          .map(([episodeId, v]): Item | null => {
++            const d = dramasById[v.dramaId];
++            if (!d) return null;
++            return {
++              key: episodeId,
++              drama: d,
++              caption: `Ep ${v.episodeNumber} of ${d.episodeCount} · ${Math.round(v.progress * 100)}%`,
++              progress: v.progress,
++              episodeNumber: v.episodeNumber,
++              episodeId,
++            };
++          })
++          .filter(Boolean) as Item[];
++      case 'History':
++        return historyRows
++          .map((h): Item | null => {
++            const d = dramasById[h.drama_id];
++            if (!d) return null;
++            const progress = h.duration_seconds > 0 ? h.progress_seconds / h.duration_seconds : 0;
++            return {
++              key: h.episode_id,
++              drama: d,
++              caption: h.completed ? `Ep ${h.episode_number} · Completed` : `Ep ${h.episode_number} · ${Math.round(progress * 100)}%`,
++              progress: h.completed ? undefined : progress,
++              episodeNumber: h.episode_number,
++              episodeId: h.episode_id,
++            };
++          })
++          .filter(Boolean) as Item[];
++      case 'Purchased': {
++        const ids = new Set<string>();
++        for (const epId of unlockedEpisodes) {
++          const [maybeDramaId] = epId.split('-ep-');
++          if (maybeDramaId && dramasById[maybeDramaId]) ids.add(maybeDramaId);
++        }
++        return Array.from(ids).map((id) => ({ key: id, drama: dramasById[id], caption: 'Unlocked episodes' }));
++      }
++    }
++  }, [tab, watchlist, dramasById, savedRows, episodeById, watchProgressMap, historyRows, unlockedEpisodes]);
++
++  // Keep a valid selection: default to the first row of the current tab.
++  useEffect(() => {
++    if (!items.some((i) => i.key === selectedKey)) setSelectedKey(items[0]?.key ?? null);
++  }, [items, selectedKey]);
++
++  const selected = items.find((i) => i.key === selectedKey) ?? null;
++
++  return (
++    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
++      {/* List pane */}
++      <View style={[styles.listPane, { borderRightColor: colors.border, paddingTop: topInset + spacing.xl }]}>
++        <Text variant="h1" style={{ marginBottom: spacing.lg }}>My List</Text>
++        <View style={[styles.segment, { backgroundColor: colors.surface }]}>
++          {TABS.map((t) => {
++            const on = tab === t;
++            return (
++              <Pressable
++                key={t}
++                accessibilityRole="tab"
++                accessibilityState={{ selected: on }}
++                onPress={() => setTab(t)}
++                style={[styles.segmentBtn, { backgroundColor: on ? colors.brand : 'transparent' }]}
++              >
++                <Text variant="caption" style={{ fontWeight: '700', color: on ? colors.textInverse : colors.textMuted }}>{t}</Text>
++              </Pressable>
++            );
++          })}
++        </View>
++
++        {loading ? (
++          <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.huge }} />
++        ) : items.length === 0 ? (
++          <Text variant="body" muted align="center" style={{ marginTop: spacing.huge, paddingHorizontal: spacing.lg }}>{EMPTY[tab]}</Text>
++        ) : (
++          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 4, paddingBottom: spacing.massive }}>
++            {items.map((it) => {
++              const on = it.key === selectedKey;
++              return (
++                <Pressable
++                  key={it.key}
++                  onPress={() => setSelectedKey(it.key)}
++                  style={[
++                    styles.row,
++                    { backgroundColor: on ? colors.surfaceAlt : 'transparent', borderColor: on ? 'rgba(245,182,58,0.45)' : 'transparent' },
++                  ]}
++                >
++                  <View style={[styles.thumb, { backgroundColor: colors.surface }]}>
++                    <Image source={{ uri: it.drama.backdropUrl || it.drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
++                    {it.progress !== undefined ? (
++                      <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.round(it.progress * 100)}%`, backgroundColor: colors.brand }} />
++                    ) : null}
++                  </View>
++                  <View style={{ flex: 1, minWidth: 0 }}>
++                    <Text variant="bodyBold" numberOfLines={1}>{it.drama.title}</Text>
++                    <Text variant="small" muted numberOfLines={1} style={{ marginTop: 4 }}>{it.caption}</Text>
++                  </View>
++                </Pressable>
++              );
++            })}
++          </ScrollView>
++        )}
++      </View>
++
++      {/* Detail pane */}
++      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.xxl, paddingTop: topInset + spacing.xl }}>
++        {selected ? (
++          <SelectedDetail
++            item={selected}
++            inWatchlist={watchlist.includes(selected.drama.id)}
++            onToggleWatchlist={() => toggleWatchlist(selected.drama.id)}
++          />
++        ) : (
++          <View style={{ alignItems: 'center', marginTop: spacing.massive }}>
++            <Ionicons name="heart-outline" size={40} color={colors.textMuted} />
++            <Text variant="h3" style={{ marginTop: spacing.md }}>Nothing selected</Text>
++          </View>
++        )}
++      </ScrollView>
++    </View>
++  );
++}
++
++function SelectedDetail({ item, inWatchlist, onToggleWatchlist }: { item: Item; inWatchlist: boolean; onToggleWatchlist: () => void }) {
++  const { colors } = useTheme();
++  const d = item.drama;
++  const resume = item.episodeNumber !== undefined;
++  return (
++    <View style={{ gap: spacing.lg }}>
++      <View style={{ aspectRatio: 16 / 9, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surface }}>
++        <Image source={{ uri: d.backdropUrl || d.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
++        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
++        <View style={{ position: 'absolute', left: spacing.xl, right: spacing.xl, bottom: spacing.lg }}>
++          {resume ? <Text variant="overline" style={{ color: colors.brand }}>Continue watching</Text> : null}
++          <Text variant="h2" numberOfLines={2} style={{ color: colors.onMedia, marginTop: 4 }}>{d.title}</Text>
++        </View>
++      </View>
++
++      {item.progress !== undefined ? (
++        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
++          <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border }}>
++            <View style={{ height: 4, borderRadius: 2, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
++          </View>
++          <Text variant="caption" muted>{item.caption}</Text>
++        </View>
++      ) : (
++        <Text variant="caption" muted>{`${d.genres.slice(0, 3).join(' · ')}  ·  ${d.episodeCount} episodes`}</Text>
++      )}
++
++      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
++        <Pressable
++          accessibilityRole="button"
++          onPress={() => playDrama(d.id, item.episodeNumber ?? 1, item.episodeId)}
++          style={[styles.primary, { backgroundColor: colors.brand }]}
++        >
++          <Ionicons name="play" size={16} color={colors.textInverse} />
++          <Text variant="bodyBold" style={{ color: colors.textInverse }}>{resume ? `Resume Ep ${item.episodeNumber}` : 'Play'}</Text>
++        </Pressable>
++        <Pressable accessibilityRole="button" onPress={() => openDrama(d.id)} style={[styles.primary, { backgroundColor: colors.surfaceAlt }]}>
++          <Text variant="bodyBold">View details</Text>
++        </Pressable>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel={inWatchlist ? 'Remove from My List' : 'Add to My List'}
++          onPress={onToggleWatchlist}
++          style={[styles.square, { backgroundColor: colors.surfaceAlt }]}
++        >
++          <Ionicons name={inWatchlist ? 'bookmark' : 'bookmark-outline'} size={20} color={inWatchlist ? colors.brand : colors.text} />
++        </Pressable>
++      </View>
++
++      {d.synopsis ? <Text variant="body" muted>{d.synopsis}</Text> : null}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  listPane: {
++    width: tablet.listPaneWidth,
++    paddingHorizontal: spacing.xl,
++    borderRightWidth: StyleSheet.hairlineWidth,
++  },
++  segment: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 4, borderRadius: radius.lg, marginBottom: spacing.lg },
++  segmentBtn: { height: 34, paddingHorizontal: 14, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
++  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 10, borderRadius: radius.lg, borderWidth: 1 },
++  thumb: { width: 104, height: 62, borderRadius: radius.md, overflow: 'hidden' },
++  primary: { flex: 1, height: 48, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
++  square: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
++});
+diff --git a/components/tablet/TabletNav.tsx b/components/tablet/TabletNav.tsx
+new file mode 100644
+index 0000000..a0ef079
+--- /dev/null
++++ b/components/tablet/TabletNav.tsx
+@@ -0,0 +1,195 @@
++import React, { useMemo } from 'react';
++import { View, Pressable, StyleSheet } from 'react-native';
++import { router, usePathname } from 'expo-router';
++import { Ionicons } from '@expo/vector-icons';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { Text } from '@/components/ui/Text';
++import { TopBar } from '@/components/drama/TopBar';
++import { CoinPill } from '@/components/drama/CoinPill';
++import { useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import { useAppStore } from '@/store/useAppStore';
++import { tablet } from './tokens';
++
++/** Same five destinations and icons as the phone bottom tab bar. */
++export const TABLET_TABS = [
++  { name: 'home', title: 'Home', active: 'home', inactive: 'home-outline' },
++  { name: 'discover', title: 'Discover', active: 'compass', inactive: 'compass-outline' },
++  { name: 'rewards', title: 'Rewards', active: 'gift', inactive: 'gift-outline' },
++  { name: 'mylist', title: 'My List', active: 'heart', inactive: 'heart-outline' },
++  { name: 'profile', title: 'Profile', active: 'person-circle', inactive: 'person-circle-outline' },
++] as const satisfies ReadonlyArray<{
++  name: string;
++  title: string;
++  active: keyof typeof Ionicons.glyphMap;
++  inactive: keyof typeof Ionicons.glyphMap;
++}>;
++
++function useActiveTab(): string {
++  const pathname = usePathname();
++  const hit = TABLET_TABS.find((t) => pathname === `/${t.name}` || pathname.startsWith(`/${t.name}/`));
++  return hit?.name ?? 'home';
++}
++
++const goTab = (name: string) => router.navigate(`/(tabs)/${name}` as any);
++
++/** Landscape: a left sidebar that replaces the phone's bottom tab bar. */
++export function TabletSidebar() {
++  const { colors } = useTheme();
++  const insets = useSafeAreaInsets();
++  const active = useActiveTab();
++  const coins = useAppStore((s) => s.user.coins);
++  const vip = useAppStore((s) => s.user.vipStatus === 'active');
++
++  const styles = useMemo(() => StyleSheet.create({
++    wrap: {
++      width: tablet.sidebarWidth + insets.left,
++      paddingLeft: insets.left + spacing.lg,
++      paddingRight: spacing.lg,
++      paddingTop: insets.top + spacing.xl,
++      paddingBottom: Math.max(insets.bottom, spacing.xl),
++      backgroundColor: colors.bgElevated,
++      borderRightWidth: StyleSheet.hairlineWidth,
++      borderRightColor: colors.border,
++    },
++    logo: { marginLeft: -spacing.lg + spacing.xs, marginBottom: spacing.xl },
++    item: {
++      flexDirection: 'row',
++      alignItems: 'center',
++      gap: 14,
++      height: 48,
++      paddingHorizontal: 14,
++      borderRadius: radius.lg,
++      marginBottom: 6,
++    },
++    vipCard: {
++      marginTop: spacing.md,
++      padding: spacing.lg,
++      borderRadius: radius.lg,
++      backgroundColor: 'rgba(245,197,66,0.08)',
++      borderWidth: 1,
++      borderColor: 'rgba(245,197,66,0.35)',
++    },
++    vipBtn: {
++      marginTop: spacing.md,
++      height: 36,
++      borderRadius: radius.md,
++      backgroundColor: colors.gold,
++      alignItems: 'center',
++      justifyContent: 'center',
++    },
++  }), [colors, insets]);
++
++  return (
++    <View style={styles.wrap}>
++      <View style={styles.logo}>
++        <TopBar right={<View />} />
++      </View>
++
++      {TABLET_TABS.map((t) => {
++        const on = t.name === active;
++        return (
++          <Pressable
++            key={t.name}
++            accessibilityRole="tab"
++            accessibilityState={{ selected: on }}
++            onPress={() => goTab(t.name)}
++            style={({ pressed }) => [
++              styles.item,
++              { backgroundColor: on ? 'rgba(245,182,58,0.14)' : 'transparent' },
++              pressed && { opacity: 0.8 },
++            ]}
++          >
++            <Ionicons name={on ? t.active : t.inactive} size={22} color={on ? colors.brand : colors.textMuted} />
++            <Text variant="bodyBold" style={{ fontSize: 16, color: on ? colors.brand : colors.textMuted }}>
++              {t.title}
++            </Text>
++          </Pressable>
++        );
++      })}
++
++      <View style={{ flex: 1 }} />
++
++      <CoinPill coins={coins} onPress={() => router.push('/coin-store')} style={{ alignSelf: 'flex-start' }} />
++
++      {!vip ? (
++        <View style={styles.vipCard}>
++          <Text variant="overline" style={{ color: colors.gold }}>VIP</Text>
++          <Text variant="bodyBold" style={{ marginTop: spacing.xs }}>Unlock every episode, no ads</Text>
++          <Pressable accessibilityRole="button" onPress={() => router.push('/vip')} style={styles.vipBtn}>
++            <Text variant="bodyBold" style={{ color: colors.textInverse }}>Go VIP</Text>
++          </Pressable>
++        </View>
++      ) : null}
++    </View>
++  );
++}
++
++/** Portrait: logo + floating pill of tabs + coins / notifications / search. */
++export function TabletTopBar() {
++  const { colors } = useTheme();
++  const insets = useSafeAreaInsets();
++  const active = useActiveTab();
++  const coins = useAppStore((s) => s.user.coins);
++
++  const styles = useMemo(() => StyleSheet.create({
++    wrap: {
++      paddingTop: insets.top + spacing.sm,
++      paddingBottom: spacing.md,
++      paddingHorizontal: tablet.pagePadding - spacing.lg,
++      backgroundColor: colors.bg,
++    },
++    pill: {
++      alignSelf: 'center',
++      flexDirection: 'row',
++      gap: 4,
++      padding: 4,
++      marginTop: spacing.md,
++      borderRadius: radius.pill,
++      backgroundColor: colors.surfaceAlt,
++      borderWidth: StyleSheet.hairlineWidth,
++      borderColor: colors.border,
++    },
++    tab: {
++      height: 40,
++      paddingHorizontal: 20,
++      borderRadius: radius.pill,
++      alignItems: 'center',
++      justifyContent: 'center',
++    },
++  }), [colors, insets]);
++
++  return (
++    <View style={styles.wrap}>
++      <TopBar
++        right={
++          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
++            <CoinPill coins={coins} size="sm" onPress={() => router.push('/coin-store')} />
++            <Pressable accessibilityLabel="Notifications" hitSlop={8} onPress={() => router.push('/notifications')}>
++              <Ionicons name="notifications-outline" size={22} color={colors.text} />
++            </Pressable>
++            <Pressable accessibilityLabel="Search" hitSlop={8} onPress={() => router.push('/search')}>
++              <Ionicons name="search" size={22} color={colors.text} />
++            </Pressable>
++          </View>
++        }
++      />
++      <View style={styles.pill} accessibilityRole="tablist">
++        {TABLET_TABS.map((t) => {
++          const on = t.name === active;
++          return (
++            <Pressable
++              key={t.name}
++              accessibilityRole="tab"
++              accessibilityState={{ selected: on }}
++              onPress={() => goTab(t.name)}
++              style={[styles.tab, { backgroundColor: on ? colors.brand : 'transparent' }]}
++            >
++              <Text variant="bodyBold" style={{ color: on ? colors.textInverse : colors.textMuted }}>{t.title}</Text>
++            </Pressable>
++          );
++        })}
++      </View>
++    </View>
++  );
++}
+diff --git a/components/tablet/TabletParts.tsx b/components/tablet/TabletParts.tsx
+new file mode 100644
+index 0000000..21a4edb
+--- /dev/null
++++ b/components/tablet/TabletParts.tsx
+@@ -0,0 +1,361 @@
++import React, { useEffect, useMemo, useRef, useState } from 'react';
++import { View, Pressable, ScrollView, StyleSheet, ViewStyle } from 'react-native';
++import AsyncStorage from '@react-native-async-storage/async-storage';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { Image } from 'expo-image';
++import { LinearGradient } from 'expo-linear-gradient';
++import { Ionicons } from '@expo/vector-icons';
++import { router } from 'expo-router';
++import { Text } from '@/components/ui/Text';
++import { Badge } from '@/components/ui/Badge';
++import { DramaCard } from '@/components/drama/DramaCard';
++import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import type { Drama } from '@/data/types';
++import * as content from '@/services/content';
++import { prepareForPlayback } from '@/services/playerWarmup';
++import { useAppStore } from '@/store/useAppStore';
++import { shouldUseMockContent } from '@/lib/env';
++import { useDeviceLayout } from '@/lib/useDeviceLayout';
++import { tablet, gridItemWidth } from './tokens';
++
++/* ------------------------------------------------------------------ */
++/* Layout helpers                                                      */
++/* ------------------------------------------------------------------ */
++
++/**
++ * Space taken by the tablet navigation, and the top inset a tab screen must
++ * add itself. In landscape the sidebar sits beside the screen, so the screen
++ * pads for the status bar; in portrait the top tab bar already did.
++ */
++export function useTabletFrame() {
++  const insets = useSafeAreaInsets();
++  const { width, height, isLandscape } = useDeviceLayout();
++  const navWidth = isLandscape ? tablet.sidebarWidth + insets.left : 0;
++  const contentWidth = width - navWidth - insets.right - tablet.pagePadding * 2;
++  return {
++    width,
++    height,
++    isLandscape,
++    insets,
++    topInset: isLandscape ? insets.top : 0,
++    contentWidth,
++  };
++}
++
++/* ------------------------------------------------------------------ */
++/* Data                                                                */
++/* ------------------------------------------------------------------ */
++
++const HOME_CACHE_KEY = '@filmx/home_dramas_v1';
++
++/**
++ * Catalogue for tablet screens. Reads the same cache the splash screen and the
++ * phone Home write, then refreshes from the content service in the background.
++ */
++export function useTabletDramas(limit = 100) {
++  const [dramas, setDramas] = useState<Drama[]>([]);
++  const [loading, setLoading] = useState(true);
++  const [error, setError] = useState<string | null>(null);
++  const [reloadKey, setReloadKey] = useState(0);
++
++  useEffect(() => {
++    let cancelled = false;
++    (async () => {
++      if (!shouldUseMockContent()) {
++        try {
++          const raw = await AsyncStorage.getItem(HOME_CACHE_KEY);
++          if (raw && !cancelled) {
++            const cached: Drama[] = JSON.parse(raw);
++            if (Array.isArray(cached) && cached.length > 0) {
++              setDramas(cached);
++              setLoading(false);
++            }
++          }
++        } catch {}
++      }
++      try {
++        const all = await content.listDramas({ limit });
++        if (cancelled) return;
++        setDramas(all);
++        setError(null);
++        if (!shouldUseMockContent()) {
++          AsyncStorage.setItem(HOME_CACHE_KEY, JSON.stringify(all)).catch(() => {});
++        }
++      } catch (e) {
++        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
++      } finally {
++        if (!cancelled) setLoading(false);
++      }
++    })();
++    return () => { cancelled = true; };
++  }, [limit, reloadKey]);
++
++  return { dramas, loading, error, reload: () => setReloadKey((k) => k + 1) };
++}
++
++export type ContinueItem = { drama: Drama; episodeId: string; episodeNumber: number; progress: number };
++
++/** Continue Watching, derived from the same store map the phone Home uses. */
++export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
++  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
++  return useMemo(() => {
++    if (dramas.length === 0) return [];
++    const byId = Object.fromEntries(dramas.map((d) => [d.id, d]));
++    return Object.entries(watchProgressMap)
++      .filter(([, v]) => !v.completed && v.progress > 0)
++      .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
++      .map(([episodeId, v]) => {
++        const drama = byId[v.dramaId];
++        return drama ? { drama, episodeId, episodeNumber: v.episodeNumber, progress: v.progress } : null;
++      })
++      .filter(Boolean)
++      .slice(0, max) as ContinueItem[];
++  }, [dramas, watchProgressMap, max]);
++}
++
++/* ------------------------------------------------------------------ */
++/* Navigation helpers                                                  */
++/* ------------------------------------------------------------------ */
++
++export function openDrama(id: string) {
++  router.push({ pathname: '/drama/[id]', params: { id } });
++}
++
++export function playDrama(dramaId: string, episodeNumber = 1, episodeId?: string) {
++  prepareForPlayback(dramaId, episodeId);
++  router.push({ pathname: '/player', params: { dramaId, episodeNumber: String(episodeNumber) } });
++}
++
++/* ------------------------------------------------------------------ */
++/* Pieces                                                              */
++/* ------------------------------------------------------------------ */
++
++export function SectionTitle({ title, subtitle, onSeeAll }: { title: string; subtitle?: string; onSeeAll?: () => void }) {
++  const { colors } = useTheme();
++  return (
++    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.md }}>
++      <Text variant="h3">
++        {title}
++        {subtitle ? <Text variant="caption" muted>{`  ·  ${subtitle}`}</Text> : null}
++      </Text>
++      {onSeeAll ? (
++        <Pressable hitSlop={8} onPress={onSeeAll}>
++          <Text variant="caption" style={{ color: colors.brand, fontWeight: '600' }}>See all</Text>
++        </Pressable>
++      ) : null}
++    </View>
++  );
++}
++
++/**
++ * A horizontal row sized so exactly `columns` posters fit the content width;
++ * any extra posters scroll sideways.
++ */
++export function PosterRow({
++  dramas,
++  columns,
++  width,
++  variant = 'poster',
++  style,
++}: {
++  dramas: Drama[];
++  columns: number;
++  width: number;
++  variant?: 'poster' | 'wide';
++  style?: ViewStyle;
++}) {
++  const itemW = gridItemWidth(width, columns);
++  return (
++    <ScrollView
++      horizontal
++      showsHorizontalScrollIndicator={false}
++      style={[{ marginHorizontal: -tablet.pagePadding }, style]}
++      contentContainerStyle={{ paddingHorizontal: tablet.pagePadding, gap: tablet.gridGap }}
++    >
++      {dramas.map((d) => (
++        <DramaCard key={d.id} drama={d} variant={variant} width={itemW} />
++      ))}
++    </ScrollView>
++  );
++}
++
++/** A wrapping grid of posters, `columns` per row. */
++export function PosterGrid({ dramas, columns, width }: { dramas: Drama[]; columns: number; width: number }) {
++  const itemW = gridItemWidth(width, columns);
++  return (
++    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tablet.gridGap }}>
++      {dramas.map((d) => (
++        <DramaCard key={d.id} drama={d} width={itemW} />
++      ))}
++    </View>
++  );
++}
++
++/** Ranked row for Top 10, using the same amber rank badge as the phone card. */
++export function TopTenRow({ dramas, columns, width }: { dramas: Drama[]; columns: number; width: number }) {
++  const { colors } = useTheme();
++  const itemW = gridItemWidth(width, columns);
++  return (
++    <ScrollView
++      horizontal
++      showsHorizontalScrollIndicator={false}
++      style={{ marginHorizontal: -tablet.pagePadding }}
++      contentContainerStyle={{ paddingHorizontal: tablet.pagePadding, gap: tablet.gridGap }}
++    >
++      {dramas.map((d, i) => (
++        <Pressable key={d.id} onPress={() => openDrama(d.id)} style={({ pressed }) => [{ width: itemW }, pressed && { opacity: 0.85 }]}>
++          <View style={{ width: itemW, height: Math.round(itemW * 1.5), borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
++            <Image source={{ uri: d.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
++            <View style={styles.rank}>
++              <Text style={{ fontSize: 22, fontWeight: '900', color: colors.brand, lineHeight: 24 }}>{i + 1}</Text>
++            </View>
++          </View>
++          <Text variant="caption" numberOfLines={1} style={{ fontWeight: '700', marginTop: spacing.xs }}>{d.title}</Text>
++        </Pressable>
++      ))}
++    </ScrollView>
++  );
++}
++
++/** Thumbnail + title + progress row, used by the Continue panel and My List. */
++export function ContinueRow({ item, selected, onPress }: { item: ContinueItem; selected?: boolean; onPress?: () => void }) {
++  const { colors } = useTheme();
++  return (
++    <Pressable
++      onPress={onPress ?? (() => playDrama(item.drama.id, item.episodeNumber, item.episodeId))}
++      style={({ pressed }) => [
++        {
++          flexDirection: 'row',
++          alignItems: 'center',
++          gap: spacing.md,
++          padding: selected !== undefined ? spacing.sm : 0,
++          borderRadius: radius.lg,
++          borderWidth: selected ? 1 : 0,
++          borderColor: 'rgba(245,182,58,0.45)',
++          backgroundColor: selected ? colors.surfaceAlt : 'transparent',
++        },
++        pressed && { opacity: 0.85 },
++      ]}
++    >
++      <View style={{ width: 104, height: 62, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
++        <Image source={{ uri: item.drama.backdropUrl || item.drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
++        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.2)' }}>
++          <View style={{ height: 3, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
++        </View>
++      </View>
++      <View style={{ flex: 1, minWidth: 0 }}>
++        <Text variant="bodyBold" numberOfLines={1}>{item.drama.title}</Text>
++        <Text variant="small" muted style={{ marginTop: 3 }}>
++          {`Ep ${item.episodeNumber} of ${item.drama.episodeCount}`}
++        </Text>
++      </View>
++    </Pressable>
++  );
++}
++
++/**
++ * Featured hero sized for a tablet: a rounded card that cycles through the
++ * featured dramas every 6 s. Always dark, like the phone hero.
++ */
++export function TabletHero({ dramas, height }: { dramas: Drama[]; height: number }) {
++  const [index, setIndex] = useState(0);
++  const listRef = useRef(dramas);
++  useEffect(() => { listRef.current = dramas; }, [dramas]);
++  useEffect(() => { setIndex(0); }, [dramas.map((d) => d.id).join('|')]);
++  useEffect(() => {
++    if (dramas.length <= 1) return;
++    const t = setInterval(() => setIndex((i) => (i + 1) % Math.max(1, listRef.current.length)), 6000);
++    return () => clearInterval(t);
++  }, [dramas.length]);
++
++  const drama = dramas[index] ?? dramas[0];
++  if (!drama) return null;
++  return (
++    <ForceDarkTheme>
++      <HeroInner drama={drama} height={height} count={dramas.length} index={index} />
++    </ForceDarkTheme>
++  );
++}
++
++function HeroInner({ drama, height, count, index }: { drama: Drama; height: number; count: number; index: number }) {
++  const { colors } = useTheme();
++  return (
++    <View style={{ height, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surface }}>
++      <Image source={{ uri: drama.backdropUrl || drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
++      <LinearGradient
++        colors={['rgba(0,0,0,0.2)', 'transparent', 'rgba(0,0,0,0.75)', '#000']}
++        locations={[0, 0.3, 0.75, 1]}
++        style={StyleSheet.absoluteFill}
++      />
++      {count > 1 ? (
++        <View style={{ position: 'absolute', top: spacing.lg, right: spacing.xl, flexDirection: 'row', gap: 6 }}>
++          {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
++            <View key={i} style={{ height: 4, borderRadius: 2, width: i === index ? 18 : 6, backgroundColor: i === index ? colors.brand : 'rgba(255,255,255,0.4)' }} />
++          ))}
++        </View>
++      ) : null}
++      <View style={{ position: 'absolute', left: spacing.xxl, right: spacing.xxl, bottom: spacing.xxl }}>
++        <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md }}>
++          {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
++          {drama.isNew ? <Badge tone="default" label="New" /> : null}
++          {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
++        </View>
++        <Text variant="h1" numberOfLines={2} style={{ color: colors.onMedia, fontSize: 36, lineHeight: 42 }}>{drama.title}</Text>
++        <Text variant="caption" style={{ color: colors.onMediaMuted, marginTop: spacing.xs, marginBottom: spacing.lg }}>
++          {`${drama.genres.slice(0, 3).join(' · ')}  ·  ${drama.episodeCount} episodes`}
++        </Text>
++        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
++          <Pressable
++            accessibilityRole="button"
++            onPress={() => playDrama(drama.id)}
++            style={({ pressed }) => [styles.heroBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.85 }]}
++          >
++            <Ionicons name="play" size={16} color={colors.textInverse} />
++            <Text variant="bodyBold" style={{ color: colors.textInverse }}>Play</Text>
++          </Pressable>
++          <Pressable
++            accessibilityRole="button"
++            onPress={() => openDrama(drama.id)}
++            style={({ pressed }) => [styles.heroBtn, { backgroundColor: 'rgba(255,255,255,0.16)' }, pressed && { opacity: 0.85 }]}
++          >
++            <Ionicons name="information-circle-outline" size={18} color={colors.onMedia} />
++            <Text variant="bodyBold" style={{ color: colors.onMedia }}>More Info</Text>
++          </Pressable>
++        </View>
++      </View>
++    </View>
++  );
++}
++
++/** Centres a phone screen on a tablet so lines don't stretch edge to edge. */
++export function TabletCentered({ children, maxWidth = 760 }: { children: React.ReactNode; maxWidth?: number }) {
++  const { colors } = useTheme();
++  return (
++    <View style={{ flex: 1, alignItems: 'center', backgroundColor: colors.bg }}>
++      <View style={{ flex: 1, width: '100%', maxWidth }}>{children}</View>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  rank: {
++    position: 'absolute',
++    top: 6,
++    left: 6,
++    width: 40,
++    height: 40,
++    borderRadius: 20,
++    backgroundColor: 'rgba(0,0,0,0.55)',
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  heroBtn: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: 8,
++    height: 44,
++    paddingHorizontal: 22,
++    borderRadius: radius.md,
++  },
++});
+diff --git a/components/tablet/TabletPlayerShell.tsx b/components/tablet/TabletPlayerShell.tsx
+new file mode 100644
+index 0000000..3097cd5
+--- /dev/null
++++ b/components/tablet/TabletPlayerShell.tsx
+@@ -0,0 +1,293 @@
++import React, { useCallback, useMemo, useRef, useState } from 'react';
++import { View, ScrollView, Pressable, StyleSheet, Switch, Share } from 'react-native';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { router } from 'expo-router';
++import { Ionicons } from '@expo/vector-icons';
++import { Text } from '@/components/ui/Text';
++import { ForceDarkTheme, useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import { useAppStore } from '@/store/useAppStore';
++import { useDeviceLayout } from '@/lib/useDeviceLayout';
++import {
++  PlayerBridgeContext,
++  PlayerViewportContext,
++  type PlayerBridge,
++  type PlayerSessionState,
++} from './playerBridge';
++import { gridItemWidth } from './tokens';
++
++const RANGE = 30;
++const SIDE_LEFT = 330;
++const OUTER = 24;
++
++/**
++ * Tablet player. The existing vertical player (with its swipe paging, lock
++ * screen, ads and unlock flow) runs inside a 9:16 column in the middle.
++ * Landscape: episode info on the left, the episode grid and "up next" on the
++ * right. Portrait: the column sits on top, with title and episodes below.
++ */
++export function TabletPlayerShell({ player }: { player: React.ReactElement }) {
++  return (
++    <ForceDarkTheme>
++      <ShellInner player={player} />
++    </ForceDarkTheme>
++  );
++}
++
++function ShellInner({ player }: { player: React.ReactElement }) {
++  const { colors } = useTheme();
++  const insets = useSafeAreaInsets();
++  const { width, height, isLandscape } = useDeviceLayout();
++
++  // Keep the same element instance so side-panel updates never re-render the player.
++  const playerEl = useRef(player).current;
++
++  const [session, setSession] = useState<PlayerSessionState | null>(null);
++  const jumpRef = useRef<((i: number) => void) | null>(null);
++  const bridge = useMemo<PlayerBridge>(() => ({
++    report: (s) => setSession(s),
++    registerJump: (fn) => {
++      jumpRef.current = fn;
++      return () => { if (jumpRef.current === fn) jumpRef.current = null; };
++    },
++  }), []);
++  const jumpTo = useCallback((i: number) => jumpRef.current?.(i), []);
++
++  // 9:16 video column.
++  const bottomPanel = isLandscape ? 0 : 230;
++  const videoH = Math.round(height - insets.top - insets.bottom - OUTER * 2 - bottomPanel);
++  const videoW = Math.round((videoH * 9) / 16);
++  const viewport = useMemo(() => ({ width: videoW, height: videoH }), [videoW, videoH]);
++
++  const video = (
++    <View style={{ width: videoW, height: videoH, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#000' }}>
++      <PlayerViewportContext.Provider value={viewport}>
++        <PlayerBridgeContext.Provider value={bridge}>{playerEl}</PlayerBridgeContext.Provider>
++      </PlayerViewportContext.Provider>
++    </View>
++  );
++
++  if (isLandscape) {
++    const rightW = width - insets.left - insets.right - SIDE_LEFT - videoW - OUTER * 2;
++    return (
++      <View style={[styles.root, { paddingTop: insets.top + OUTER, paddingBottom: insets.bottom + OUTER, paddingLeft: insets.left, paddingRight: insets.right }]}>
++        <View style={{ width: SIDE_LEFT, paddingHorizontal: spacing.xxl }}>
++          <InfoPanel session={session} />
++        </View>
++        {video}
++        <View style={{ width: rightW, paddingHorizontal: spacing.xxl }}>
++          <EpisodesPanel session={session} jumpTo={jumpTo} columns={6} panelWidth={rightW - spacing.xxl * 2} />
++        </View>
++      </View>
++    );
++  }
++
++  return (
++    <View style={[styles.root, { flexDirection: 'column', alignItems: 'center', paddingTop: insets.top + OUTER, paddingBottom: insets.bottom }]}>
++      <View style={{ flexDirection: 'row', alignSelf: 'stretch', alignItems: 'flex-start', paddingHorizontal: spacing.xxl, gap: spacing.xl }}>
++        <CloseButton />
++        <View style={{ flex: 1 }} />
++        {video}
++        <View style={{ flex: 1 }} />
++        <View style={{ width: 44 }} />
++      </View>
++      <View style={{ alignSelf: 'stretch', height: bottomPanel, paddingHorizontal: spacing.xxl, paddingTop: spacing.lg }}>
++        <Text variant="title" numberOfLines={1} style={{ color: colors.text }}>
++          {session ? `${session.drama.title} · Episode ${session.episodes[session.activeIndex]?.number ?? ''}` : ''}
++        </Text>
++        <EpisodeStrip session={session} jumpTo={jumpTo} />
++      </View>
++    </View>
++  );
++}
++
++function CloseButton() {
++  const { colors } = useTheme();
++  return (
++    <Pressable accessibilityLabel="Close player" onPress={() => router.back()} style={[styles.close, { backgroundColor: colors.surfaceAlt }]}>
++      <Ionicons name="close" size={22} color={colors.text} />
++    </Pressable>
++  );
++}
++
++function InfoPanel({ session }: { session: PlayerSessionState | null }) {
++  const { colors } = useTheme();
++  const likedEpisodes = useAppStore((s) => s.likedEpisodes);
++  const savedEpisodes = useAppStore((s) => s.savedEpisodes);
++  const toggleLikeEpisode = useAppStore((s) => s.toggleLikeEpisode);
++  const toggleSaveEpisode = useAppStore((s) => s.toggleSaveEpisode);
++  const autoplayNext = useAppStore((s) => s.autoplayNext);
++  const setAutoplayNext = useAppStore((s) => s.setAutoplayNext);
++
++  const ep = session ? session.episodes[session.activeIndex] : undefined;
++  const liked = ep ? likedEpisodes.includes(ep.id) : false;
++  const saved = ep ? savedEpisodes.includes(ep.id) : false;
++
++  return (
++    <View style={{ flex: 1 }}>
++      <CloseButton />
++      {session && ep ? (
++        <>
++          <Text variant="overline" style={{ color: colors.brand, marginTop: spacing.xxl }}>Now playing</Text>
++          <Text variant="h2" numberOfLines={3} style={{ marginTop: spacing.xs }}>{session.drama.title}</Text>
++          <Text variant="caption" muted style={{ marginTop: spacing.xs }}>{`Episode ${ep.number} of ${session.episodes.length}`}</Text>
++          {ep.synopsis || ep.title ? (
++            <Text variant="body" muted numberOfLines={5} style={{ marginTop: spacing.lg }}>{ep.synopsis || ep.title}</Text>
++          ) : null}
++          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl }}>
++            <PanelAction icon={liked ? 'heart' : 'heart-outline'} label="Like" active={liked} onPress={() => toggleLikeEpisode(ep.id)} />
++            <PanelAction icon={saved ? 'bookmark' : 'bookmark-outline'} label="Save" active={saved} onPress={() => toggleSaveEpisode(ep.id, session.drama.id)} />
++            <PanelAction
++              icon="share-social-outline"
++              label="Share"
++              onPress={() => Share.share({ title: session.drama.title, message: `Watching "${session.drama.title}" on Origin Max.` })}
++            />
++            <PanelAction
++              icon="information-circle-outline"
++              label="Details"
++              onPress={() => router.push({ pathname: '/drama/[id]', params: { id: session.drama.id } })}
++            />
++          </View>
++        </>
++      ) : null}
++      <View style={{ flex: 1 }} />
++      <View style={[styles.settingsCard, { backgroundColor: colors.surface }]}>
++        <Text variant="body" muted style={{ flex: 1 }}>Autoplay next episode</Text>
++        <Switch value={autoplayNext} onValueChange={(v) => { void setAutoplayNext(v); }} trackColor={{ true: colors.brand }} />
++      </View>
++    </View>
++  );
++}
++
++function PanelAction({ icon, label, onPress, active }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; active?: boolean }) {
++  const { colors } = useTheme();
++  return (
++    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.action, { backgroundColor: colors.surface }]}>
++      <Ionicons name={icon} size={20} color={active ? colors.brand : colors.text} />
++      <Text variant="small" style={{ marginTop: 4, color: active ? colors.brand : colors.text }}>{label}</Text>
++    </Pressable>
++  );
++}
++
++function EpisodesPanel({ session, jumpTo, columns, panelWidth }: { session: PlayerSessionState | null; jumpTo: (i: number) => void; columns: number; panelWidth: number }) {
++  const { colors } = useTheme();
++  const [range, setRange] = useState<number | null>(null);
++  if (!session) return null;
++  const total = session.episodes.length;
++  const ranges = Math.max(1, Math.ceil(total / RANGE));
++  const current = range ?? Math.floor(session.activeIndex / RANGE);
++  const start = current * RANGE;
++  const nextIndex = session.activeIndex + 1;
++  const next = session.episodes[nextIndex];
++  const nextLocked = next ? !session.unlocked[nextIndex] : false;
++
++  return (
++    <View style={{ flex: 1 }}>
++      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg }}>
++        <Text variant="h3">Episodes</Text>
++        {ranges > 1 ? (
++          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, maxWidth: 220 }} contentContainerStyle={{ gap: 6 }}>
++            {Array.from({ length: ranges }).map((_, i) => {
++              const on = i === current;
++              return (
++                <Pressable
++                  key={i}
++                  onPress={() => setRange(i)}
++                  style={[styles.rangeChip, { backgroundColor: on ? colors.brand : colors.surface, borderColor: on ? colors.brand : colors.borderStrong }]}
++                >
++                  <Text variant="small" style={{ fontWeight: '700', color: on ? colors.textInverse : colors.text }}>
++                    {`${i * RANGE + 1}–${Math.min(total, (i + 1) * RANGE)}`}
++                  </Text>
++                </Pressable>
++              );
++            })}
++          </ScrollView>
++        ) : null}
++      </View>
++      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
++        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
++          {session.episodes.slice(start, start + RANGE).map((ep, k) => {
++            const i = start + k;
++            const active = i === session.activeIndex;
++            const watched = i < session.activeIndex;
++            const locked = !session.unlocked[i];
++            return (
++              <Pressable
++                key={ep.id}
++                accessibilityLabel={`Episode ${ep.number}${locked ? ', locked' : ''}`}
++                onPress={() => jumpTo(i)}
++                style={[
++                  styles.epCell,
++                  {
++                    width: gridItemWidth(panelWidth, columns, 8),
++                    backgroundColor: active ? colors.brand : watched ? colors.bgElevated : colors.surface,
++                    borderColor: locked && ep.access === 'vip' ? 'rgba(245,197,66,0.45)' : colors.border,
++                  },
++                ]}
++              >
++                <Text variant="bodyBold" style={{ color: active ? colors.textInverse : watched ? colors.textMuted : colors.text }}>{ep.number}</Text>
++                {locked ? (
++                  <Ionicons
++                    name={ep.access === 'vip' ? 'star' : 'lock-closed'}
++                    size={10}
++                    color={ep.access === 'vip' ? colors.gold : colors.textMuted}
++                    style={{ position: 'absolute', top: 4, right: 4 }}
++                  />
++                ) : null}
++              </Pressable>
++            );
++          })}
++        </View>
++      </ScrollView>
++
++      {next ? (
++        <Pressable
++          onPress={() => jumpTo(nextIndex)}
++          style={[styles.upNext, { backgroundColor: colors.surface, borderColor: nextLocked ? 'rgba(255,184,0,0.35)' : colors.border }]}
++        >
++          <Text variant="overline" style={{ color: nextLocked ? colors.coin : colors.brand }}>{nextLocked ? 'Up next · Locked' : 'Up next'}</Text>
++          <Text variant="title" numberOfLines={1} style={{ marginTop: 6 }}>{`Episode ${next.number}${next.title ? ` · ${next.title}` : ''}`}</Text>
++          <Text variant="caption" muted style={{ marginTop: 4 }}>
++            {nextLocked ? (next.access === 'vip' ? 'VIP episode. Tap to unlock or go VIP.' : 'Tap to unlock with coins or watch an ad.') : 'Plays automatically when this one ends.'}
++          </Text>
++        </Pressable>
++      ) : null}
++    </View>
++  );
++}
++
++function EpisodeStrip({ session, jumpTo }: { session: PlayerSessionState | null; jumpTo: (i: number) => void }) {
++  const { colors } = useTheme();
++  if (!session) return null;
++  return (
++    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.md }} contentContainerStyle={{ gap: 8 }}>
++      {session.episodes.map((ep, i) => {
++        const active = i === session.activeIndex;
++        const locked = !session.unlocked[i];
++        return (
++          <Pressable
++            key={ep.id}
++            accessibilityLabel={`Episode ${ep.number}${locked ? ', locked' : ''}`}
++            onPress={() => jumpTo(i)}
++            style={[styles.epCell, { width: 56, backgroundColor: active ? colors.brand : colors.surface, borderColor: colors.border }]}
++          >
++            <Text variant="bodyBold" style={{ color: active ? colors.textInverse : colors.text }}>{ep.number}</Text>
++            {locked ? (
++              <Ionicons name={ep.access === 'vip' ? 'star' : 'lock-closed'} size={10} color={ep.access === 'vip' ? colors.gold : colors.textMuted} style={{ position: 'absolute', top: 4, right: 4 }} />
++            ) : null}
++          </Pressable>
++        );
++      })}
++    </ScrollView>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { flex: 1, flexDirection: 'row', backgroundColor: '#000' },
++  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
++  action: { flex: 1, height: 64, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
++  settingsCard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, height: 56, borderRadius: radius.lg },
++  rangeChip: { height: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
++  epCell: { height: 46, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
++  upNext: { marginTop: spacing.lg, padding: spacing.lg, borderRadius: radius.xl, borderWidth: 1 },
++});
+diff --git a/components/tablet/TabletSettings.tsx b/components/tablet/TabletSettings.tsx
+new file mode 100644
+index 0000000..6c79127
+--- /dev/null
++++ b/components/tablet/TabletSettings.tsx
+@@ -0,0 +1,256 @@
++import React, { useMemo, useState } from 'react';
++import { View, ScrollView, Pressable, StyleSheet, Switch, Alert, Image } from 'react-native';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { router } from 'expo-router';
++import { Ionicons } from '@expo/vector-icons';
++import { Text } from '@/components/ui/Text';
++import { useTheme } from '@/theme/ThemeContext';
++import { radius, spacing } from '@/theme/spacing';
++import { useAppStore } from '@/store/useAppStore';
++import { useBranding } from '@/services/branding';
++import { tablet } from './tokens';
++
++type Section = 'account' | 'appearance' | 'playback' | 'notifications' | 'about';
++
++const SECTIONS: { key: Section; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
++  { key: 'account', label: 'Account', icon: 'person-outline' },
++  { key: 'appearance', label: 'Appearance', icon: 'color-palette-outline' },
++  { key: 'playback', label: 'Playback', icon: 'play-circle-outline' },
++  { key: 'notifications', label: 'Notifications', icon: 'notifications-outline' },
++  { key: 'about', label: 'About', icon: 'information-circle-outline' },
++];
++
++function appVersion(): string | null {
++  try {
++    // eslint-disable-next-line @typescript-eslint/no-require-imports
++    const C = require('expo-constants') as typeof import('expo-constants');
++    return ((C.default ?? C) as any)?.expoConfig?.version ?? null;
++  } catch { return null; }
++}
++
++/**
++ * Tablet Settings: sections on the left, the chosen section on the right,
++ * like the iPad Settings app. Same options and stores as the phone screen.
++ */
++export function TabletSettings() {
++  const { colors, mode, setMode } = useTheme();
++  const insets = useSafeAreaInsets();
++  const [section, setSection] = useState<Section>('playback');
++
++  const user = useAppStore((s) => s.user);
++  const logout = useAppStore((s) => s.logout);
++  const profiles = useAppStore((s) => s.profiles);
++  const activeProfileId = useAppStore((s) => s.activeProfileId);
++  const activeProfile = profiles.find((p) => p.id === activeProfileId);
++  const autoplayNext = useAppStore((s) => s.autoplayNext);
++  const setAutoplayNext = useAppStore((s) => s.setAutoplayNext);
++  const wifiOnlyDownloads = useAppStore((s) => s.wifiOnlyDownloads);
++  const setWifiOnlyDownloads = useAppStore((s) => s.setWifiOnlyDownloads);
++  const smartDownloads = useAppStore((s) => s.smartDownloads);
++  const setSmartDownloads = useAppStore((s) => s.setSmartDownloads);
++  const [notifEpisodes, setNotifEpisodes] = useState(true);
++  const [notifPromos, setNotifPromos] = useState(true);
++  const [notifRewards, setNotifRewards] = useState(true);
++
++  const branding = useBranding();
++  const version = appVersion();
++  // RN's Image can't draw SVG, so an SVG logo falls back to the letter badge.
++  const rawLogo = branding.inAppLogoDarkUrl ?? branding.inAppLogoUrl;
++  const aboutLogo = rawLogo && !/\.svg(\?|$)/i.test(rawLogo) ? rawLogo : null;
++
++  const confirmLogout = () =>
++    Alert.alert('Log out?', 'You will need to sign in again.', [
++      { text: 'Cancel', style: 'cancel' },
++      { text: 'Log out', style: 'destructive', onPress: () => { logout(); router.replace('/(auth)/login'); } },
++    ]);
++
++  const hint: Record<Section, string> = useMemo(() => ({
++    account: user.email,
++    appearance: mode === 'system' ? 'Device' : mode === 'dark' ? 'Dark' : 'Light',
++    playback: '',
++    notifications: `${[notifEpisodes, notifPromos, notifRewards].filter(Boolean).length} on`,
++    about: version ? `v${version}` : '',
++  }), [user.email, mode, notifEpisodes, notifPromos, notifRewards, version]);
++
++  const sw = (value: boolean, onChange: (v: boolean) => void) => (
++    <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand }} />
++  );
++
++  return (
++    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
++      {/* Sections */}
++      <View style={[styles.listPane, { borderRightColor: colors.border, paddingTop: insets.top + spacing.lg, paddingLeft: insets.left + spacing.xl, paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
++        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg }}>
++          <Pressable accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
++            <Ionicons name="chevron-back" size={26} color={colors.text} />
++          </Pressable>
++          <Text variant="h1">Settings</Text>
++        </View>
++
++        <Pressable
++          onPress={() => router.push('/profile-picker')}
++          style={[styles.profileCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
++        >
++          <View style={[styles.avatar, { backgroundColor: colors.surfaceHover, borderColor: colors.brand }]}>
++            <Text variant="title">{(activeProfile?.name ?? user.name ?? 'U').slice(0, 1).toUpperCase()}</Text>
++          </View>
++          <View style={{ flex: 1, minWidth: 0 }}>
++            <Text variant="title" numberOfLines={1}>{activeProfile?.name ?? user.name}</Text>
++            <Text variant="small" muted numberOfLines={1} style={{ marginTop: 2 }}>{`${user.email} · Switch profile`}</Text>
++          </View>
++        </Pressable>
++
++        <View style={{ marginTop: spacing.lg, gap: 4 }}>
++          {SECTIONS.map((s) => {
++            const on = s.key === section;
++            return (
++              <Pressable
++                key={s.key}
++                accessibilityRole="tab"
++                accessibilityState={{ selected: on }}
++                onPress={() => setSection(s.key)}
++                style={[styles.sectionRow, { backgroundColor: on ? colors.surfaceAlt : 'transparent' }]}
++              >
++                <View style={[styles.icon, { backgroundColor: on ? colors.brand : colors.surfaceAlt }]}>
++                  <Ionicons name={s.icon} size={18} color={on ? colors.textInverse : colors.text} />
++                </View>
++                <Text variant="bodyBold" style={{ flex: 1 }}>{s.label}</Text>
++                <Text variant="caption" muted numberOfLines={1} style={{ maxWidth: 140 }}>{hint[s.key]}</Text>
++              </Pressable>
++            );
++          })}
++        </View>
++
++        <View style={{ flex: 1 }} />
++        <Pressable accessibilityRole="button" onPress={confirmLogout} style={[styles.logout, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
++          <Text variant="bodyBold">Log out</Text>
++        </Pressable>
++      </View>
++
++      {/* Detail */}
++      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.xxxl, paddingTop: insets.top + spacing.xl, paddingBottom: spacing.massive, paddingRight: insets.right + spacing.xxxl }}>
++        <Text variant="h2" style={{ marginBottom: spacing.xl }}>{SECTIONS.find((s) => s.key === section)?.label}</Text>
++
++        {section === 'account' ? (
++          <Group title="Account">
++            <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
++            <Row icon="mail-outline" label="Email" hint={user.email} />
++            <Row icon="lock-closed-outline" label="Change password" onPress={() => router.push('/change-password')} />
++            <Row icon="people-outline" label="Switch profile" hint={activeProfile?.name} onPress={() => router.push('/profile-picker')} last />
++          </Group>
++        ) : null}
++
++        {section === 'appearance' ? (
++          <Group title="Theme">
++            <View style={{ flexDirection: 'row', gap: 6, padding: 4 }}>
++              {([['dark', 'Dark'], ['light', 'Light'], ['system', 'Device']] as const).map(([m, label]) => {
++                const on = mode === m;
++                return (
++                  <Pressable
++                    key={m}
++                    accessibilityRole="button"
++                    accessibilityState={{ selected: on }}
++                    onPress={() => { void setMode(m); }}
++                    style={[styles.segBtn, { backgroundColor: on ? colors.brand : 'transparent' }]}
++                  >
++                    <Text variant="bodyBold" style={{ color: on ? colors.textInverse : colors.text }}>{label}</Text>
++                  </Pressable>
++                );
++              })}
++            </View>
++          </Group>
++        ) : null}
++
++        {section === 'playback' ? (
++          <>
++            <Group title="Playback & downloads">
++              <Row icon="play-circle-outline" label="Autoplay next episode" hint="Starts the next episode when one ends" right={sw(autoplayNext, (v) => { void setAutoplayNext(v); })} />
++              <Row icon="cloud-download-outline" label="Downloads over Wi-Fi only" hint="Saves your mobile data" right={sw(wifiOnlyDownloads, setWifiOnlyDownloads)} />
++              <Row icon="sparkles-outline" label="Smart downloads" hint="Auto-delete watched, auto-queue next" right={sw(smartDownloads, setSmartDownloads)} />
++              <Row icon="download-outline" label="Manage downloads" hint="Delete offline episodes" onPress={() => router.push('/downloads')} last />
++            </Group>
++            <Group title="Video">
++              <Row icon="videocam-outline" label="Video quality" hint="Auto" />
++              <Row icon="closed-captioning-outline" label="Subtitles" hint="English · Medium" last />
++            </Group>
++          </>
++        ) : null}
++
++        {section === 'notifications' ? (
++          <Group title="Notifications">
++            <Row icon="megaphone-outline" label="New episodes" right={sw(notifEpisodes, setNotifEpisodes)} />
++            <Row icon="pricetag-outline" label="Promotions" right={sw(notifPromos, setNotifPromos)} />
++            <Row icon="gift-outline" label="Coin rewards" right={sw(notifRewards, setNotifRewards)} last />
++          </Group>
++        ) : null}
++
++        {section === 'about' ? (
++          <Group title="About">
++            <View style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
++              {aboutLogo ? (
++                <Image source={{ uri: aboutLogo }} style={{ width: 120, height: 60 }} resizeMode="contain" />
++              ) : (
++                <View style={[styles.logoFallback, { backgroundColor: colors.brand }]}>
++                  <Text variant="h2" style={{ color: colors.textInverse, fontWeight: '900' }}>{branding.appDisplayName.slice(0, 1)}</Text>
++                </View>
++              )}
++              <Text variant="h3" style={{ marginTop: spacing.md }}>{branding.appDisplayName}</Text>
++              {branding.tagline ? <Text variant="small" muted style={{ marginTop: 4 }}>{branding.tagline}</Text> : null}
++              {version ? <Text variant="small" muted style={{ marginTop: spacing.sm }}>{`Version ${version}`}</Text> : null}
++            </View>
++          </Group>
++        ) : null}
++      </ScrollView>
++    </View>
++  );
++}
++
++function Group({ title, children }: { title: string; children: React.ReactNode }) {
++  const { colors } = useTheme();
++  return (
++    <View style={{ marginBottom: spacing.xl }}>
++      <Text variant="overline" muted style={{ marginBottom: spacing.sm, paddingHorizontal: spacing.xs }}>{title}</Text>
++      <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
++        {children}
++      </View>
++    </View>
++  );
++}
++
++function Row({
++  icon, label, hint, right, onPress, last,
++}: { icon: keyof typeof Ionicons.glyphMap; label: string; hint?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean }) {
++  const { colors } = useTheme();
++  return (
++    <Pressable
++      onPress={onPress}
++      disabled={!onPress && !right}
++      style={({ pressed }) => [
++        styles.row,
++        { borderBottomColor: colors.divider, borderBottomWidth: last ? 0 : 1 },
++        pressed && onPress ? { opacity: 0.8 } : null,
++      ]}
++    >
++      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
++        <Ionicons name={icon} size={18} color={colors.text} />
++      </View>
++      <View style={{ flex: 1 }}>
++        <Text variant="bodyBold">{label}</Text>
++        {hint ? <Text variant="small" muted style={{ marginTop: 2 }}>{hint}</Text> : null}
++      </View>
++      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null)}
++    </Pressable>
++  );
++}
++
++const styles = StyleSheet.create({
++  listPane: { width: tablet.listPaneWidth - 40, paddingRight: spacing.xl, borderRightWidth: StyleSheet.hairlineWidth },
++  profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
++  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
++  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: 56, paddingHorizontal: spacing.md, borderRadius: radius.lg },
++  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
++  logout: { height: 48, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
++  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 64, paddingVertical: spacing.md },
++  segBtn: { flex: 1, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
++  logoFallback: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
++});
+diff --git a/components/tablet/playerBridge.tsx b/components/tablet/playerBridge.tsx
+new file mode 100644
+index 0000000..833b078
+--- /dev/null
++++ b/components/tablet/playerBridge.tsx
+@@ -0,0 +1,44 @@
++import { createContext, useContext } from 'react';
++import { Dimensions } from 'react-native';
++import type { Drama, Episode } from '@/data/types';
++
++/**
++ * Lets the tablet player shell host the existing vertical player inside a
++ * 9:16 box with side panels, without changing how the phone player works.
++ *
++ * - PlayerViewportContext: the size of the box the pager should fill. On
++ *   phones there is no provider, so the player gets the same full-window
++ *   size it always used (captured once, exactly like the old module constant).
++ * - PlayerBridgeContext: the player reports its state (drama, episodes,
++ *   current episode) to the side panels, and the panels can ask it to jump to
++ *   an episode. On phones there is no provider and nothing is reported.
++ */
++
++const PHONE_VIEWPORT = Dimensions.get('window');
++
++export type PlayerViewport = { width: number; height: number };
++export const PlayerViewportContext = createContext<PlayerViewport | null>(null);
++
++export function usePlayerViewport(): PlayerViewport {
++  return useContext(PlayerViewportContext) ?? { width: PHONE_VIEWPORT.width, height: PHONE_VIEWPORT.height };
++}
++
++export type PlayerSessionState = {
++  drama: Drama;
++  episodes: Episode[];
++  activeIndex: number;
++  /** One flag per episode, same rule the player uses to show its lock screen. */
++  unlocked: boolean[];
++};
++
++export type PlayerBridge = {
++  report: (state: PlayerSessionState) => void;
++  /** The player registers how to jump; returns an unregister function. */
++  registerJump: (jump: (index: number) => void) => () => void;
++};
++
++export const PlayerBridgeContext = createContext<PlayerBridge | null>(null);
++
++export function usePlayerBridge(): PlayerBridge | null {
++  return useContext(PlayerBridgeContext);
++}
+diff --git a/components/tablet/tokens.ts b/components/tablet/tokens.ts
+new file mode 100644
+index 0000000..f58b03b
+--- /dev/null
++++ b/components/tablet/tokens.ts
+@@ -0,0 +1,23 @@
++/**
++ * Layout numbers used only by the tablet screens. Colours, type and radii
++ * always come from the shared theme (useTheme / spacing / radius) so tablet
++ * and phone stay on the same brand.
++ */
++export const tablet = {
++  /** Width of the landscape sidebar. */
++  sidebarWidth: 232,
++  /** Horizontal page padding inside tablet screens. */
++  pagePadding: 32,
++  /** Gap between poster cards in grids. */
++  gridGap: 14,
++  /** Posters per row: landscape / portrait. */
++  homeColumns: { landscape: 7, portrait: 5 },
++  browseColumns: { landscape: 6, portrait: 4 },
++  /** Width of the list pane in split views (My List, Settings). */
++  listPaneWidth: 380,
++} as const;
++
++/** Width of one grid cell for `columns` cards across `available` px. */
++export function gridItemWidth(available: number, columns: number, gap: number = tablet.gridGap) {
++  return Math.floor((available - gap * (columns - 1)) / columns);
++}
+diff --git a/docs/tablet-layout.md b/docs/tablet-layout.md
+new file mode 100644
+index 0000000..ab1bbab
+--- /dev/null
++++ b/docs/tablet-layout.md
+@@ -0,0 +1,50 @@
++# Tablet / iPad layout
++
++Phones (iPhone and Android phones) are unchanged. Tablets (iPad and Android
++tablets) get their own layouts, built with the same theme tokens: black
++surfaces, amber brand `#F5B63A`, gold VIP, coin orange, iOS system font, and
++the shared radii and spacing.
++
++## How a device is chosen
++
++`lib/useDeviceLayout.ts` treats a device as a tablet when its **shortest side
++is 600dp or more** (Android's `sw600dp`; every iPad qualifies, no phone does).
++Every screen that has a tablet version does:
++
++```tsx
++export default function XRoute() {
++  const isTablet = useIsTablet();
++  return isTablet ? <TabletX /> : <XScreen />; // XScreen = original phone screen
++}
++```
++
++## What tablets get
++
++| Screen | Landscape | Portrait |
++|---|---|---|
++| Tabs | Left sidebar (logo, 5 tabs, coins, VIP card) | Floating top tab pill |
++| Home | Hero + Continue panel, 7 posters per row | Full-width hero, 5 per row |
++| Discover | Search, filters, genre tiles, 6-column grid | 4-column grid |
++| My List | List on the left, selected drama on the right | Same split |
++| Drama details | Artwork + actions left, episodes / cast / details right | Stacked |
++| Player | 9:16 player centred, info left, episode grid + up next right | Player on top, episode strip below |
++| Settings | Sections left, chosen section right | Same split |
++| Rewards, Profile | Phone layout, centred at 760pt max | Same |
++
++All tablet code lives in `components/tablet/`.
++
++## Player
++
++The phone player is reused as-is. On tablets it runs inside a 9:16 box:
++`components/tablet/playerBridge.tsx` gives it the box size (on phones it gets
++the same full-window size as before) and lets the side panels read the current
++episode and jump to another. Locking, unlock prompts, ads and progress all
++stay in the original player.
++
++## Rotation
++
++- iOS: iPhone stays portrait; iPad allows all four orientations
++  (`UISupportedInterfaceOrientations~ipad`).
++- Android: the manifest keeps phones in portrait; `MainActivity` switches to
++  `SCREEN_ORIENTATION_FULL_USER` when the shortest side is 600dp or more.
++- `plugins/withTabletRotation.js` re-applies both after `expo prebuild`.
+diff --git a/lib/useDeviceLayout.ts b/lib/useDeviceLayout.ts
+new file mode 100644
+index 0000000..826a3a2
+--- /dev/null
++++ b/lib/useDeviceLayout.ts
+@@ -0,0 +1,26 @@
++import { useWindowDimensions } from 'react-native';
++
++/**
++ * Tablet detection shared by every screen that has a tablet layout.
++ *
++ * A device counts as a tablet when its SHORTEST side is at least 600dp — the
++ * same threshold Android uses for `sw600dp` resources, and it catches every
++ * iPad (smallest is 744pt) while no phone reaches it. Using the shortest side
++ * means the answer doesn't flip when the device rotates.
++ *
++ * Phones never see any tablet code path: every screen does
++ *   `return isTablet ? <TabletX /> : <PhoneX />`
++ * and PhoneX is the original, untouched implementation.
++ */
++export const TABLET_MIN_SHORTEST_SIDE = 600;
++
++export function useDeviceLayout() {
++  const { width, height } = useWindowDimensions();
++  const isTablet = Math.min(width, height) >= TABLET_MIN_SHORTEST_SIDE;
++  const isLandscape = width > height;
++  return { width, height, isTablet, isLandscape };
++}
++
++export function useIsTablet(): boolean {
++  return useDeviceLayout().isTablet;
++}
+diff --git a/plugins/withTabletRotation.js b/plugins/withTabletRotation.js
+new file mode 100644
+index 0000000..98deb39
+--- /dev/null
++++ b/plugins/withTabletRotation.js
+@@ -0,0 +1,69 @@
++/**
++ * withTabletRotation
++ * ==================
++ * Keeps tablet rotation working after `expo prebuild` regenerates the native
++ * projects. Phones stay portrait-only, exactly as before.
++ *
++ *   iOS     – iPhone: portrait (from app.json "orientation"). iPad: all four
++ *             orientations via UISupportedInterfaceOrientations~ipad.
++ *   Android – The manifest keeps android:screenOrientation="portrait" for
++ *             phones; MainActivity switches to FULL_USER at launch when the
++ *             device's shortest side is 600dp or more (a tablet).
++ *
++ * Idempotent: running prebuild again doesn't duplicate anything.
++ */
++const { withInfoPlist, withMainActivity } = require('@expo/config-plugins');
++
++const MARK_BEGIN = '// @generated begin filmx-tablet-rotation';
++const MARK_END = '// @generated end filmx-tablet-rotation';
++
++const KOTLIN_BLOCK = `    ${MARK_BEGIN}
++    // Phones stay locked to portrait (AndroidManifest). Tablets — shortest
++    // side 600dp or more — may rotate so the tablet layouts can use landscape.
++    if (resources.configuration.smallestScreenWidthDp >= 600) {
++      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
++    }
++    ${MARK_END}
++`;
++
++function withIpadOrientations(config) {
++  return withInfoPlist(config, (cfg) => {
++    cfg.modResults['UISupportedInterfaceOrientations~ipad'] = [
++      'UIInterfaceOrientationPortrait',
++      'UIInterfaceOrientationPortraitUpsideDown',
++      'UIInterfaceOrientationLandscapeLeft',
++      'UIInterfaceOrientationLandscapeRight',
++    ];
++    return cfg;
++  });
++}
++
++function withAndroidTabletRotation(config) {
++  return withMainActivity(config, (cfg) => {
++    if (cfg.modResults.language !== 'kt') {
++      console.warn('[withTabletRotation] MainActivity is not Kotlin; skipping tablet rotation patch.');
++      return cfg;
++    }
++    let src = cfg.modResults.contents;
++    if (src.includes(MARK_BEGIN)) return cfg;
++
++    if (!src.includes('import android.content.pm.ActivityInfo')) {
++      src = src.replace(/^(package [^\n]+\n)/m, `$1\nimport android.content.pm.ActivityInfo\n`);
++    }
++    // Insert right before super.onCreate(...) inside onCreate.
++    const anchor = /(\n\s*super\.onCreate\()/;
++    if (!anchor.test(src)) {
++      console.warn('[withTabletRotation] Could not find super.onCreate in MainActivity; skipping.');
++      return cfg;
++    }
++    src = src.replace(anchor, `\n${KOTLIN_BLOCK.trimEnd()}$1`);
++    cfg.modResults.contents = src;
++    return cfg;
++  });
++}
++
++module.exports = function withTabletRotation(config) {
++  config = withIpadOrientations(config);
++  config = withAndroidTabletRotation(config);
++  return config;
++};
+-- 
+2.43.0
+
