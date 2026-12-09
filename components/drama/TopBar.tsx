@@ -78,8 +78,8 @@ export function TopBar({ variant = 'logo', title, showBack, onBack, right }: Pro
     return () => { cancelled = true; };
   }, [logoUri, isSvg]);
 
-  const LOGO_H = 32;
-  const LOGO_MAX_W = 160;
+  const LOGO_H = 24;
+  const LOGO_MAX_W = 120;
   // Default to a wordmark-friendly aspect (4:1) for SVG until the real viewBox
   // is probed, otherwise the SVG would render squashed into a 32×32 square.
   // For raster images we still use a square placeholder because Image.getSize
