@@ -3,10 +3,10 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Text as SvgText } from 'react-native-svg';
 import { Text } from '@/components/ui/Text';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
+import { theme } from '@/theme';
 import { Drama } from '@/data/types';
 
 type Props = {
@@ -14,29 +14,42 @@ type Props = {
   rank: number;
 };
 
+const POSTER_W = theme.layout.cardWidth.md;
+const POSTER_H = Math.round(POSTER_W / theme.layout.posterAspect);
+
 export function Top10Card({ drama, rank }: Props) {
   const { colors } = useTheme();
+
   const styles = useMemo(() => StyleSheet.create({
     wrap: {
       marginRight: spacing.md,
-      width: 108 + 82 - 18, // poster + number overlap
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-    },
-    numberSvg: {
-      marginRight: -18,
+      width: POSTER_W,
     },
     poster: {
-      width: 108,
-      height: 160,
+      width: POSTER_W,
+      height: POSTER_H,
       borderRadius: radius.md,
       overflow: 'hidden',
       backgroundColor: colors.surface,
     },
+    rankBadge: {
+      position: 'absolute',
+      top: spacing.xs,
+      left: spacing.xs,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rankText: {
+      fontSize: 22,
+      fontWeight: '900',
+      color: '#F5B63A',
+      lineHeight: 24,
+    },
     meta: {
-      paddingLeft: 82 - 18, // align text under the poster, not the number
       paddingTop: spacing.xs,
       gap: 2,
     },
@@ -49,27 +62,16 @@ export function Top10Card({ drama, rank }: Props) {
       alignItems: 'center',
     },
   }), [colors]);
+
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/drama/[id]', params: { id: drama.id } })}
       style={({ pressed }) => [styles.wrap, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.row}>
-        <Svg width={82} height={168} style={styles.numberSvg}>
-          <SvgText
-            x={0}
-            y={150}
-            fontSize={160}
-            fontWeight="900"
-            fill="#0A0A0C"
-            stroke={colors.borderStrong}
-            strokeWidth={2}
-          >
-            {rank}
-          </SvgText>
-        </Svg>
-        <View style={styles.poster}>
-          <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={styles.poster}>
+        <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <View style={styles.rankBadge} pointerEvents="none">
+          <Text style={styles.rankText}>{rank}</Text>
         </View>
       </View>
       <View style={styles.meta}>
@@ -83,4 +85,3 @@ export function Top10Card({ drama, rank }: Props) {
     </Pressable>
   );
 }
-
