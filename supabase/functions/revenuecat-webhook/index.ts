@@ -40,6 +40,9 @@ type RCEvent = {
     purchased_at_ms?: number | null;
     store: 'APP_STORE' | 'PLAY_STORE' | 'STRIPE' | 'PROMOTIONAL';
     transaction_id?: string;
+    // Price fields — RevenueCat sends these on purchase/renewal events.
+    price_in_purchased_currency?: number;  // in major units (e.g. 14.99)
+    currency?: string;                      // e.g. 'GBP'
   };
 };
 
@@ -101,7 +104,7 @@ serve(async (req) => {
       e.type === 'SUBSCRIPTION_PAUSED' ? 'paused' :
       'active';
 
-    await admin.from('subscriptions').upsert(
+    const { data: subRows } = await admin.from('subscriptions').upsert(
       {
         user_id: e.app_user_id,
         product_sku: e.product_id,
@@ -113,7 +116,31 @@ serve(async (req) => {
         platform_transaction_id: e.transaction_id,
       },
       { onConflict: 'platform,platform_transaction_id' as any },
-    );
+    ).select('id').limit(1);
+
+    // Open a creator-earnings billing period on paid events (initial +
+    // renewals + non-renewing purchases). Idempotent on (sub_id, starts_at).
+    // Skipped for cancellation/expiration/pause which don't represent new money.
+    const isPaidEvent =
+      e.type === 'INITIAL_PURCHASE' ||
+      e.type === 'RENEWAL' ||
+      e.type === 'NON_RENEWING_PURCHASE' ||
+      e.type === 'UNCANCELLATION';
+    if (isPaidEvent && subRows?.[0]?.id && e.purchased_at_ms && expiresAt) {
+      const priceCents = typeof e.price_in_purchased_currency === 'number'
+        ? Math.round(e.price_in_purchased_currency * 100)
+        : null;
+      await admin.rpc('open_subscription_period', {
+        p_subscription_id: subRows[0].id,
+        p_user_id: e.app_user_id,
+        p_product_sku: e.product_id,
+        p_starts_at: new Date(e.purchased_at_ms).toISOString(),
+        p_ends_at: expiresAt,
+        p_price_cents: priceCents,
+        p_currency: e.currency ?? 'GBP',
+        p_platform_transaction_id: e.transaction_id ?? null,
+      });
+    }
   }
 
   // --- Audit log ---
