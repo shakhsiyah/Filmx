@@ -43,7 +43,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Default',
       importance: Notifications.AndroidImportance.DEFAULT,
-      lightColor: '#E50914',
+      lightColor: '#F5B63A',
     });
     // One-shot cleanup: the previous build of this channel was created with
     // `sound: 'default'`, which Android cached permanently in its channel
@@ -68,7 +68,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
       // sounds array, which produces the "Custom sound 'default' not found"
       // warning. Omitting it uses the OS's own default notification tone.
       enableVibrate: true,
-      lightColor: '#E50914',
+      lightColor: '#F5B63A',
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   }

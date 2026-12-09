@@ -73,9 +73,9 @@ export const darkColors: AppColors = {
   overlayStrong: 'rgba(0,0,0,0.78)',
 
   // Brand
-  brand: '#E50914',
-  brandDeep: '#B2070F',
-  brandSoft: '#F6353F',
+  brand: '#F5B63A',
+  brandDeep: '#D4941A',
+  brandSoft: '#FFD27A',
 
   // Accents
   gold: '#F5C542',
@@ -107,7 +107,7 @@ export const darkColors: AppColors = {
   heroGradient: ['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.95)'] as const,
   posterGradient: ['transparent', 'rgba(0,0,0,0.85)'] as const,
   goldGradient: ['#F5C542', '#D4A017'] as const,
-  brandGradient: ['#E50914', '#B2070F'] as const,
+  brandGradient: ['#F5B63A', '#D4941A'] as const,
   shimmer: ['#1C1C21', '#2A2A32', '#1C1C21'] as const,
 };
 
@@ -122,9 +122,9 @@ export const lightColors: AppColors = {
   overlayStrong: 'rgba(0,0,0,0.65)',
 
   // Brand
-  brand: '#E50914',
-  brandDeep: '#C70813',
-  brandSoft: '#EF4753',
+  brand: '#F5B63A',
+  brandDeep: '#C9891A',
+  brandSoft: '#F0B960',
 
   // Accents
   gold: '#C29406',
@@ -157,7 +157,7 @@ export const lightColors: AppColors = {
   heroGradient: ['transparent', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.85)'] as const,
   posterGradient: ['transparent', 'rgba(0,0,0,0.75)'] as const,
   goldGradient: ['#F5C542', '#D4A017'] as const,
-  brandGradient: ['#E50914', '#B2070F'] as const,
+  brandGradient: ['#F5B63A', '#C9891A'] as const,
   shimmer: ['#E4E4E7', '#F0F0F2', '#E4E4E7'] as const,
 };
 
