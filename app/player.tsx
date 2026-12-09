@@ -28,6 +28,9 @@ import { PaywallModal } from '@/components/player/PaywallModal';
 import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
 import { RemoveAdsModal } from '@/components/player/RemoveAdsModal';
 import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
+import { usePlayerViewport, usePlayerBridge } from '@/components/tablet/playerBridge';
+import { TabletPlayerShell } from '@/components/tablet/TabletPlayerShell';
+import { useIsTablet } from '@/lib/useDeviceLayout';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -45,7 +48,9 @@ import { LiveActivityPlaybackSync } from '@/services/liveActivity';
 import * as interstitialAds from '@/services/interstitialAds';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+// Screen size now comes from usePlayerViewport() inside the component: on
+// phones it returns the same full-window size this constant used to hold; on
+// tablets the player is hosted in a 9:16 box (see TabletPlayerShell).
 
 // How often to flush watch progress to Supabase.
 const WATCH_HEARTBEAT_MS = 10_000;
@@ -87,7 +92,7 @@ const safeSeek = (ref: VideoRef | null | undefined, seconds: number) => {
 // or dark overlays, so we need the "onMedia" white-on-dark palette
 // throughout. ForceDarkTheme overrides useTheme for all descendants
 // (including <Text>, CoinPill, etc.) that read their own theme context.
-export default function PlayerScreen() {
+function PlayerScreen() {
   return (
     <ForceDarkTheme>
       <PlayerScreenInner />
@@ -98,6 +103,7 @@ export default function PlayerScreen() {
 function PlayerScreenInner() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = usePlayerViewport();
   const rawParams = useLocalSearchParams<{
     dramaId?: string;
     episodeNumber?: string;
@@ -859,6 +865,28 @@ function PlayerScreenInner() {
     const current = parseInt(quality, 10);
     if (!availableQualityHeights.includes(current)) setQuality('Auto');
   }, [availableQualityHeights, quality]);
+
+  // Tablet only: report state to the side panels and accept episode jumps
+  // from them. usePlayerBridge() is null on phones, so these do nothing there.
+  const playerBridge = usePlayerBridge();
+  useEffect(() => {
+    if (!playerBridge || !drama || !episodes || episodes.length === 0) return;
+    playerBridge.report({
+      drama,
+      episodes,
+      activeIndex,
+      unlocked: episodes.map((ep) =>
+        ep.access === 'free' ? true : ep.access === 'vip' ? vipActive : unlockedEpisodes.includes(ep.id),
+      ),
+    });
+  }, [playerBridge, drama, episodes, activeIndex, vipActive, unlockedEpisodes]);
+  useEffect(() => {
+    if (!playerBridge) return;
+    return playerBridge.registerJump((i) => {
+      listRef.current?.scrollToIndex({ index: i, animated: true });
+      setActiveIndex(i);
+    });
+  }, [playerBridge]);
 
   if (isPlayerLoading) {
     return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
@@ -1631,3 +1659,11 @@ function PlayerScreenInner() {
   );
 }
 
+/**
+ * Tablets host the same player in a 9:16 column with side panels; phones get
+ * the original full-screen player, unchanged.
+ */
+export default function PlayerRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletPlayerShell player={<PlayerScreen />} /> : <PlayerScreen />;
+}

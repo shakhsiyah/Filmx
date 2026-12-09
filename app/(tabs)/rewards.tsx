@@ -21,8 +21,10 @@ import { getMonetizationSettings, type MonetizationSettings } from '@/services/m
 import { getSession } from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
 import { useAppStore } from '@/store/useAppStore';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletCentered } from '@/components/tablet/TabletParts';
 
-export default function RewardsScreen() {
+function RewardsScreen() {
   const { colors } = useTheme();
   const addCoins = useAppStore((s) => s.addCoins);
   const coins = useAppStore((s) => s.user.coins);
@@ -636,3 +638,11 @@ const historyIconFor = (source: RewardHistoryEntry['source']): any => {
   }
 };
 
+/**
+ * Tablets (iPad + Android tablets) get their own layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function RewardsScreenRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletCentered><RewardsScreen /></TabletCentered> : <RewardsScreen />;
+}

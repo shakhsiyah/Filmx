@@ -1,6 +1,7 @@
 package com.originmax1.app
 import expo.modules.splashscreen.SplashScreenManager
 
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 
@@ -20,6 +21,13 @@ class MainActivity : ReactActivity() {
     // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
+    // @generated begin filmx-tablet-rotation
+    // Phones stay locked to portrait (AndroidManifest). Tablets — shortest
+    // side 600dp or more — may rotate so the tablet layouts can use landscape.
+    if (resources.configuration.smallestScreenWidthDp >= 600) {
+      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+    }
+    // @generated end filmx-tablet-rotation
     super.onCreate(null)
   }
 

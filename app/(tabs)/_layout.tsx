@@ -5,6 +5,8 @@ import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
+import { useDeviceLayout } from '@/lib/useDeviceLayout';
+import { TabletSidebar, TabletTopBar } from '@/components/tablet/TabletNav';
 
 const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
   home: { active: 'home', inactive: 'home-outline' },
@@ -15,6 +17,36 @@ const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inacti
 };
 
 export default function TabLayout() {
+  const { isTablet } = useDeviceLayout();
+  return isTablet ? <TabletTabLayout /> : <PhoneTabLayout />;
+}
+
+/**
+ * Tablet / iPad: the bottom tab bar is replaced by a left sidebar in landscape
+ * and a floating top tab pill in portrait. The same five routes are mounted,
+ * so deep links and router.navigate('/(tabs)/…') behave exactly as on phone.
+ */
+function TabletTabLayout() {
+  const { colors } = useTheme();
+  const { isLandscape } = useDeviceLayout();
+  return (
+    <View style={{ flex: 1, flexDirection: isLandscape ? 'row' : 'column', backgroundColor: colors.bg }}>
+      {isLandscape ? <TabletSidebar /> : <TabletTopBar />}
+      <View style={{ flex: 1 }}>
+        <Tabs tabBar={() => null} screenOptions={{ headerShown: false }}>
+          <Tabs.Screen name="home" options={{ title: 'Home' }} />
+          <Tabs.Screen name="discover" options={{ title: 'Discover' }} />
+          <Tabs.Screen name="rewards" options={{ title: 'Rewards' }} />
+          <Tabs.Screen name="mylist" options={{ title: 'My List' }} />
+          <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+        </Tabs>
+      </View>
+    </View>
+  );
+}
+
+/** Phone: the original bottom tab bar, unchanged. */
+function PhoneTabLayout() {
   const { colors, resolvedMode } = useTheme();
   const insets = useSafeAreaInsets();
   // iOS uses a fixed 24pt bottom pad for the home-indicator curve; on

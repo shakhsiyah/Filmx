@@ -24,10 +24,12 @@ import * as viewing from '@/services/viewing';
 import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletHome } from '@/components/tablet/TabletHome';
 
 type ContinueItem = { drama: Drama; episode: Episode; progress: number };
 
-export default function HomeScreen() {
+function HomeScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [dramas, setDramas] = useState<Drama[]>([]);
@@ -313,3 +315,11 @@ export default function HomeScreen() {
   );
 }
 
+/**
+ * Tablets (iPad + Android tablets) get their own layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function HomeScreenRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletHome /> : <HomeScreen />;
+}

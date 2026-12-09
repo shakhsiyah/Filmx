@@ -1,0 +1,301 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { Text } from '@/components/ui/Text';
+import { useTheme } from '@/theme/ThemeContext';
+import { radius, spacing } from '@/theme/spacing';
+import type { Drama } from '@/data/types';
+import * as content from '@/services/content';
+import * as viewing from '@/services/viewing';
+import { useAppStore } from '@/store/useAppStore';
+import { tablet } from './tokens';
+import { useTabletFrame, openDrama, playDrama } from './TabletParts';
+
+const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
+type TabKey = typeof TABS[number];
+
+type Item = {
+  key: string;
+  drama: Drama;
+  caption: string;
+  progress?: number;
+  episodeNumber?: number;
+  episodeId?: string;
+};
+
+const EMPTY: Record<TabKey, string> = {
+  Series: 'Tap the bookmark on any trailer or drama to add it here.',
+  Saved: 'Tap the bookmark on any episode to save it here.',
+  Continue: 'Start watching and we will track your progress.',
+  History: 'Your watch history will appear here.',
+  Purchased: 'Episodes you unlock with coins will be here.',
+};
+
+/**
+ * Tablet My List: the list on the left, the selected drama on the right.
+ * Same five tabs and the same data sources as the phone screen.
+ */
+export function TabletMyList() {
+  const { colors } = useTheme();
+  const { topInset } = useTabletFrame();
+  const [tab, setTab] = useState<TabKey>('Series');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
+  const watchlist = useAppStore((s) => s.watchlist);
+  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const activeProfileId = useAppStore((s) => s.activeProfileId);
+  const watchProgressMap = useAppStore((s) => s.watchProgressMap);
+  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
+
+  const [loading, setLoading] = useState(true);
+  const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
+  const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
+  const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
+  const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        setLoading(true);
+        try {
+          const [allDramas, hist, saved] = await Promise.all([
+            content.listDramas({ limit: 200 }),
+            activeProfileId ? viewing.listWatchHistory(activeProfileId, 50) : Promise.resolve([]),
+            activeProfileId ? viewing.listSavedEpisodes(activeProfileId) : Promise.resolve([]),
+          ]);
+          if (cancelled) return;
+          setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
+          setHistoryRows(hist);
+          setSavedRows(saved);
+          const ids = Array.from(new Set(saved.map((r) => r.drama_id)));
+          if (ids.length > 0) {
+            const lists = await Promise.all(ids.map((id) => content.listEpisodes(id).catch(() => [])));
+            if (cancelled) return;
+            const map: Record<string, { number: number; title: string }> = {};
+            for (const list of lists) for (const ep of list) map[ep.id] = { number: ep.number, title: ep.title };
+            setEpisodeById(map);
+          } else {
+            setEpisodeById({});
+          }
+        } catch (e) {
+          if (__DEV__) console.warn('Tablet MyList load failed', e);
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+      return () => { cancelled = true; };
+    }, [activeProfileId]),
+  );
+
+  const items = useMemo<Item[]>(() => {
+    switch (tab) {
+      case 'Series':
+        return watchlist
+          .map((id) => dramasById[id])
+          .filter(Boolean)
+          .map((d) => ({ key: d.id, drama: d, caption: `${d.episodeCount} episodes` }));
+      case 'Saved':
+        return savedRows
+          .map((r): Item | null => {
+            const d = dramasById[r.drama_id];
+            if (!d) return null;
+            const ep = episodeById[r.episode_id];
+            return { key: r.episode_id, drama: d, caption: ep ? `Ep ${ep.number} · ${ep.title}` : 'Episode', episodeNumber: ep?.number, episodeId: r.episode_id };
+          })
+          .filter(Boolean) as Item[];
+      case 'Continue':
+        return Object.entries(watchProgressMap)
+          .filter(([, v]) => !v.completed && v.progress > 0)
+          .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
+          .map(([episodeId, v]): Item | null => {
+            const d = dramasById[v.dramaId];
+            if (!d) return null;
+            return {
+              key: episodeId,
+              drama: d,
+              caption: `Ep ${v.episodeNumber} of ${d.episodeCount} · ${Math.round(v.progress * 100)}%`,
+              progress: v.progress,
+              episodeNumber: v.episodeNumber,
+              episodeId,
+            };
+          })
+          .filter(Boolean) as Item[];
+      case 'History':
+        return historyRows
+          .map((h): Item | null => {
+            const d = dramasById[h.drama_id];
+            if (!d) return null;
+            const progress = h.duration_seconds > 0 ? h.progress_seconds / h.duration_seconds : 0;
+            return {
+              key: h.episode_id,
+              drama: d,
+              caption: h.completed ? `Ep ${h.episode_number} · Completed` : `Ep ${h.episode_number} · ${Math.round(progress * 100)}%`,
+              progress: h.completed ? undefined : progress,
+              episodeNumber: h.episode_number,
+              episodeId: h.episode_id,
+            };
+          })
+          .filter(Boolean) as Item[];
+      case 'Purchased': {
+        const ids = new Set<string>();
+        for (const epId of unlockedEpisodes) {
+          const [maybeDramaId] = epId.split('-ep-');
+          if (maybeDramaId && dramasById[maybeDramaId]) ids.add(maybeDramaId);
+        }
+        return Array.from(ids).map((id) => ({ key: id, drama: dramasById[id], caption: 'Unlocked episodes' }));
+      }
+    }
+  }, [tab, watchlist, dramasById, savedRows, episodeById, watchProgressMap, historyRows, unlockedEpisodes]);
+
+  // Keep a valid selection: default to the first row of the current tab.
+  useEffect(() => {
+    if (!items.some((i) => i.key === selectedKey)) setSelectedKey(items[0]?.key ?? null);
+  }, [items, selectedKey]);
+
+  const selected = items.find((i) => i.key === selectedKey) ?? null;
+
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
+      {/* List pane */}
+      <View style={[styles.listPane, { borderRightColor: colors.border, paddingTop: topInset + spacing.xl }]}>
+        <Text variant="h1" style={{ marginBottom: spacing.lg }}>My List</Text>
+        <View style={[styles.segment, { backgroundColor: colors.surface }]}>
+          {TABS.map((t) => {
+            const on = tab === t;
+            return (
+              <Pressable
+                key={t}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setTab(t)}
+                style={[styles.segmentBtn, { backgroundColor: on ? colors.brand : 'transparent' }]}
+              >
+                <Text variant="caption" style={{ fontWeight: '700', color: on ? colors.textInverse : colors.textMuted }}>{t}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {loading ? (
+          <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.huge }} />
+        ) : items.length === 0 ? (
+          <Text variant="body" muted align="center" style={{ marginTop: spacing.huge, paddingHorizontal: spacing.lg }}>{EMPTY[tab]}</Text>
+        ) : (
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 4, paddingBottom: spacing.massive }}>
+            {items.map((it) => {
+              const on = it.key === selectedKey;
+              return (
+                <Pressable
+                  key={it.key}
+                  onPress={() => setSelectedKey(it.key)}
+                  style={[
+                    styles.row,
+                    { backgroundColor: on ? colors.surfaceAlt : 'transparent', borderColor: on ? 'rgba(245,182,58,0.45)' : 'transparent' },
+                  ]}
+                >
+                  <View style={[styles.thumb, { backgroundColor: colors.surface }]}>
+                    <Image source={{ uri: it.drama.backdropUrl || it.drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    {it.progress !== undefined ? (
+                      <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.round(it.progress * 100)}%`, backgroundColor: colors.brand }} />
+                    ) : null}
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="bodyBold" numberOfLines={1}>{it.drama.title}</Text>
+                    <Text variant="small" muted numberOfLines={1} style={{ marginTop: 4 }}>{it.caption}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+
+      {/* Detail pane */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.xxl, paddingTop: topInset + spacing.xl }}>
+        {selected ? (
+          <SelectedDetail
+            item={selected}
+            inWatchlist={watchlist.includes(selected.drama.id)}
+            onToggleWatchlist={() => toggleWatchlist(selected.drama.id)}
+          />
+        ) : (
+          <View style={{ alignItems: 'center', marginTop: spacing.massive }}>
+            <Ionicons name="heart-outline" size={40} color={colors.textMuted} />
+            <Text variant="h3" style={{ marginTop: spacing.md }}>Nothing selected</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function SelectedDetail({ item, inWatchlist, onToggleWatchlist }: { item: Item; inWatchlist: boolean; onToggleWatchlist: () => void }) {
+  const { colors } = useTheme();
+  const d = item.drama;
+  const resume = item.episodeNumber !== undefined;
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <View style={{ aspectRatio: 16 / 9, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surface }}>
+        <Image source={{ uri: d.backdropUrl || d.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+        <View style={{ position: 'absolute', left: spacing.xl, right: spacing.xl, bottom: spacing.lg }}>
+          {resume ? <Text variant="overline" style={{ color: colors.brand }}>Continue watching</Text> : null}
+          <Text variant="h2" numberOfLines={2} style={{ color: colors.onMedia, marginTop: 4 }}>{d.title}</Text>
+        </View>
+      </View>
+
+      {item.progress !== undefined ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border }}>
+            <View style={{ height: 4, borderRadius: 2, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
+          </View>
+          <Text variant="caption" muted>{item.caption}</Text>
+        </View>
+      ) : (
+        <Text variant="caption" muted>{`${d.genres.slice(0, 3).join(' · ')}  ·  ${d.episodeCount} episodes`}</Text>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => playDrama(d.id, item.episodeNumber ?? 1, item.episodeId)}
+          style={[styles.primary, { backgroundColor: colors.brand }]}
+        >
+          <Ionicons name="play" size={16} color={colors.textInverse} />
+          <Text variant="bodyBold" style={{ color: colors.textInverse }}>{resume ? `Resume Ep ${item.episodeNumber}` : 'Play'}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => openDrama(d.id)} style={[styles.primary, { backgroundColor: colors.surfaceAlt }]}>
+          <Text variant="bodyBold">View details</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={inWatchlist ? 'Remove from My List' : 'Add to My List'}
+          onPress={onToggleWatchlist}
+          style={[styles.square, { backgroundColor: colors.surfaceAlt }]}
+        >
+          <Ionicons name={inWatchlist ? 'bookmark' : 'bookmark-outline'} size={20} color={inWatchlist ? colors.brand : colors.text} />
+        </Pressable>
+      </View>
+
+      {d.synopsis ? <Text variant="body" muted>{d.synopsis}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  listPane: {
+    width: tablet.listPaneWidth,
+    paddingHorizontal: spacing.xl,
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  segment: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 4, borderRadius: radius.lg, marginBottom: spacing.lg },
+  segmentBtn: { height: 34, paddingHorizontal: 14, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 10, borderRadius: radius.lg, borderWidth: 1 },
+  thumb: { width: 104, height: 62, borderRadius: radius.md, overflow: 'hidden' },
+  primary: { flex: 1, height: 48, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  square: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+});

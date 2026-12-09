@@ -21,10 +21,12 @@ import * as content from '@/services/content';
 import { prepareForPlayback } from '@/services/playerWarmup';
 import { useAppStore } from '@/store/useAppStore';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletDramaDetails } from '@/components/tablet/TabletDramaDetails';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-export default function DramaDetailsScreen() {
+function DramaDetailsScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -421,4 +423,14 @@ function DetailRow({ label, value, styles }: { label: string; value: string; sty
       <Text variant="bodyBold">{value}</Text>
     </View>
   );
+}
+
+/**
+ * Tablets (iPad + Android tablets) get a split-view layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function DramaDetailsRoute() {
+  const isTablet = useIsTablet();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return isTablet ? <TabletDramaDetails id={id} /> : <DramaDetailsScreen />;
 }

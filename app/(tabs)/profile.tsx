@@ -17,6 +17,8 @@ import * as purchases from '@/services/purchases';
 import * as account from '@/services/account';
 import { getSession } from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletCentered } from '@/components/tablet/TabletParts';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -49,7 +51,7 @@ function SettingsRow({
   );
 }
 
-export default function ProfileScreen() {
+function ProfileScreen() {
   const { colors } = useTheme();
   const branding = useBranding();
   const user = useAppStore((s) => s.user);
@@ -452,3 +454,11 @@ export default function ProfileScreen() {
   );
 }
 
+/**
+ * Tablets (iPad + Android tablets) get their own layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function ProfileScreenRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletCentered><ProfileScreen /></TabletCentered> : <ProfileScreen />;
+}

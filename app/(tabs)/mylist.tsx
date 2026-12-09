@@ -14,6 +14,8 @@ import * as viewing from '@/services/viewing';
 import { useAppStore } from '@/store/useAppStore';
 import { getSession } from '@/services/auth';
 import { prepareForPlayback } from '@/services/playerWarmup';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletMyList } from '@/components/tablet/TabletMyList';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_PADDING = 16;
@@ -29,7 +31,7 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS -
 const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
 type TabKey = typeof TABS[number];
 
-export default function MyListScreen() {
+function MyListScreen() {
   const { colors } = useTheme();
   const [tab, setTab] = useState<TabKey>('Series');
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
@@ -310,3 +312,11 @@ export default function MyListScreen() {
   );
 }
 
+/**
+ * Tablets (iPad + Android tablets) get their own layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function MyListScreenRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletMyList /> : <MyListScreen />;
+}

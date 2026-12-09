@@ -11,6 +11,8 @@ import { radius, spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as account from '@/services/account';
 import { useBranding } from '@/services/branding';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletSettings } from '@/components/tablet/TabletSettings';
 
 function appVersion(): string | null {
   try {
@@ -53,7 +55,7 @@ function Section({ title, children, styles }: { title: string; children: React.R
   );
 }
 
-export default function SettingsScreen() {
+function SettingsScreen() {
   const { colors, resolvedMode } = useTheme();
   const branding = useBranding();
   // Match the top bar's logo-selection rule so the About card shows the
@@ -267,3 +269,11 @@ export default function SettingsScreen() {
   );
 }
 
+/**
+ * Tablets get a split-view Settings; phones get the original screen above,
+ * unchanged.
+ */
+export default function SettingsRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletSettings /> : <SettingsScreen />;
+}

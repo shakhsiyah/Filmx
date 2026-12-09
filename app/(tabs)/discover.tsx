@@ -11,6 +11,8 @@ import { spacing } from '@/theme/spacing';
 import * as content from '@/services/content';
 import { Drama } from '@/data/types';
 import { shouldUseMockContent } from '@/lib/env';
+import { useIsTablet } from '@/lib/useDeviceLayout';
+import { TabletDiscover } from '@/components/tablet/TabletDiscover';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const CACHE_KEY = '@filmx/discover_feed_v1';
@@ -27,7 +29,7 @@ const CACHE_KEY = '@filmx/discover_feed_v1';
  * each item gates its <Video> on isActive/isNeighbour so at most three
  * players are alive at once.
  */
-export default function DiscoverScreen() {
+function DiscoverScreen() {
   const { colors } = useTheme();
   const [feed, setFeed] = useState<Drama[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,4 +210,13 @@ export default function DiscoverScreen() {
       {topBar}
     </View>
   );
+}
+
+/**
+ * Tablets (iPad + Android tablets) get their own layout; phones get the
+ * original screen above, unchanged.
+ */
+export default function DiscoverScreenRoute() {
+  const isTablet = useIsTablet();
+  return isTablet ? <TabletDiscover /> : <DiscoverScreen />;
 }

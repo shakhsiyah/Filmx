@@ -39,6 +39,7 @@
     },
     "plugins": [
       "./plugins/withFilmXLiveActivity",
+      "./plugins/withTabletRotation",
       "expo-router",
       "expo-font",
       "expo-apple-authentication",
