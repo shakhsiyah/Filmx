@@ -15,11 +15,11 @@ import {
 } from '@/components/splash/AnimatedSplashLogo';
 
 const FADE_OUT_MS = 280;
-// Total splash time ≈ 3500ms. Animation plays at its native pace, then we
-// hold the final logo frame so the full experience lasts 3.5s before the
+// Total splash time ≈ 4500ms. Animation plays at its native pace, then we
+// hold the final logo frame so the full experience lasts 4.5s before the
 // fade-out and navigation to login/home.
-//   SPLASH_LOGO_DURATION (2100) + SPLASH_HOLD_MS (1120) + FADE_OUT_MS (280) = 3500
-const SPLASH_HOLD_MS = 1120;
+//   SPLASH_LOGO_DURATION (2100) + SPLASH_HOLD_MS (2120) + FADE_OUT_MS (280) = 4500
+const SPLASH_HOLD_MS = 2120;
 
 /**
  * The one screen before Login or Home.

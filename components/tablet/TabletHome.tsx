@@ -68,13 +68,13 @@ export function TabletHome() {
   }
 
   const heroWidthLandscape = contentWidth - CONTINUE_PANEL_W - spacing.xl;
-  // Match mobile: hero shows the drama's 3:4 cover artwork (backdropUrl) at
-  // its natural 3:4 portrait aspect — width × 4/3. In landscape we cap the
-  // height so the hero + Continue row doesn't push every other section off
-  // the first viewport (full 3:4 would be ~810px tall on iPad landscape).
+  // Hero banner — capped at 560 px in both orientations so the Continue /
+  // category rows below still fit above the fold. Without the cap, portrait
+  // tablets would render the full 3:4 cover (~1000 px) and dominate the
+  // whole viewport.
   const heroHeight = isLandscape
     ? Math.min(560, Math.round(heroWidthLandscape * (4 / 3)))
-    : Math.round(contentWidth * (4 / 3));
+    : Math.min(560, Math.round(contentWidth * (4 / 3)));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
