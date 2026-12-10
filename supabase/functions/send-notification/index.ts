@@ -186,7 +186,20 @@ serve(async (req) => {
     .in('user_id', recipients)
     .not('expo_push_token', 'is', null);
 
-  const deviceRows = devices ?? [];
+  // Dedupe by expo_push_token so the same physical device never receives the
+  // same push twice. Historically multiple rows could share a token (one per
+  // logged-in account on that device) and the fan-out would ship the same
+  // notification N times. The mobile client now upserts on expo_push_token
+  // and the DB has a unique index — belt-and-braces dedupe here for any rows
+  // that predate those guards.
+  const seenTokens = new Set<string>();
+  const deviceRows: Array<{ user_id: string; expo_push_token: string; platform?: string }> = [];
+  for (const d of (devices ?? []) as any[]) {
+    const token = d?.expo_push_token;
+    if (!token || seenTokens.has(token)) continue;
+    seenTokens.add(token);
+    deviceRows.push(d);
+  }
   if (deviceRows.length === 0) return json({ sent: 0, reason: 'no_devices' });
 
   // Per-template delivery behavior. `interruptionLevel` is an iOS concept;

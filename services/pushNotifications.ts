@@ -92,6 +92,13 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     if (session) {
       // Derive a stable device id without expo-device (not available in Expo Go).
       const deviceId = `${Platform.OS}:${Platform.Version ?? 'unknown'}`;
+      // Conflict on expo_push_token: the token uniquely identifies the
+      // physical device, so re-registering (different user on the same phone,
+      // or the same user after a token refresh) must UPDATE the existing row,
+      // not insert a new one. Without this, every login on the same device
+      // created another row and every push notification got fanned out N
+      // times to the same phone. Requires the unique index on
+      // user_devices.expo_push_token (see Supabase migrations).
       await supabase().from('user_devices').upsert(
         {
           user_id: session.userId,
@@ -103,7 +110,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
           app_version: getAppVersion(),
           last_seen_at: new Date().toISOString(),
         },
-        { onConflict: 'user_id,device_id' },
+        { onConflict: 'expo_push_token' },
       );
     }
   } catch (e) {
@@ -154,12 +161,27 @@ export const unregisterPushNotifications = async (): Promise<void> => {
   const client = getSupabase();
   if (!client) return;
   try {
-    const session = await getSession();
-    if (!session) return;
+    // Null out the token for THIS physical device only — not every row the
+    // user owns. The row is keyed by expo_push_token (not user_id), so a
+    // user with the same account signed in on another device must stay
+    // reachable after they log out here.
+    const Notifications = getNotifications();
+    if (!Notifications) return;
+    let currentToken: string | null = null;
+    try {
+      const projectId = getEasProjectId();
+      const res = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined,
+      );
+      currentToken = res?.data ?? null;
+    } catch {
+      currentToken = null;
+    }
+    if (!currentToken) return;
     await client
       .from('user_devices')
       .update({ expo_push_token: null })
-      .eq('user_id', session.userId);
+      .eq('expo_push_token', currentToken);
   } catch {
     // ignore
   }
