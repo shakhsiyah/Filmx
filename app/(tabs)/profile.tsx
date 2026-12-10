@@ -252,7 +252,7 @@ function ProfileScreen() {
       useAppStore.getState().logout();
       setDeleteModalOpen(false);
       setDeleteConfirm('');
-      router.replace('/(auth)/onboarding');
+      router.replace('/(auth)/login');
     } catch (e) {
       Alert.alert('Could not delete account', e instanceof Error ? e.message : 'Try again later or contact support.');
     } finally {
