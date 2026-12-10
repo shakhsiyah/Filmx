@@ -1,5 +1,8 @@
 <resources>
   <string name="app_name">Origin Max</string>
   <string name="expo_system_ui_user_interface_style" translatable="false">dark</string>
+  <string name="facebook_app_id">1427798472877888</string>
+  <string name="facebook_client_token">c1a5da57487c489c53557796f53d9dc0</string>
+  <string name="fb_login_protocol_scheme">fb1427798472877888</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
 </resources>
