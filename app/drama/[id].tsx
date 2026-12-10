@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
 import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
-import { useTheme } from '@/theme/ThemeContext';
+import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
@@ -600,5 +600,12 @@ function DetailRow({ label, value, styles }: { label: string; value: string; sty
 export default function DramaDetailsRoute() {
   const isTablet = useIsTablet();
   const { id } = useLocalSearchParams<{ id: string }>();
-  return isTablet ? <TabletDramaDetails id={id} /> : <DramaDetailsScreen />;
+  // Drama detail is a media-first screen — force dark chrome regardless of
+  // the user's system light/dark preference so the white-on-image overlays
+  // and content below the hero stay readable.
+  return (
+    <ForceDarkTheme>
+      {isTablet ? <TabletDramaDetails id={id} /> : <DramaDetailsScreen />}
+    </ForceDarkTheme>
+  );
 }

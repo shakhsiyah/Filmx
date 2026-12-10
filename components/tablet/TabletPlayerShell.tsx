@@ -246,7 +246,7 @@ function EpisodesPanel({ session, jumpTo, columns, panelWidth }: { session: Play
           style={[styles.upNext, { backgroundColor: colors.surface, borderColor: nextLocked ? 'rgba(255,184,0,0.35)' : colors.border }]}
         >
           <Text variant="overline" style={{ color: nextLocked ? colors.coin : colors.brand }}>{nextLocked ? 'Up next · Locked' : 'Up next'}</Text>
-          <Text variant="title" numberOfLines={1} style={{ marginTop: 6 }}>{`Episode ${next.number}${next.title ? ` · ${next.title}` : ''}`}</Text>
+          <Text variant="title" numberOfLines={1} style={{ marginTop: 6 }}>{formatEpisodeLabel(next.number, next.title)}</Text>
           <Text variant="caption" muted style={{ marginTop: 4 }}>
             {nextLocked ? (next.access === 'vip' ? 'VIP episode. Tap to unlock or go VIP.' : 'Tap to unlock with coins or watch an ad.') : 'Plays automatically when this one ends.'}
           </Text>
@@ -280,6 +280,17 @@ function EpisodeStrip({ session, jumpTo }: { session: PlayerSessionState | null;
       })}
     </ScrollView>
   );
+}
+
+// "Episode 2" for a CMS title like "Episode 2" or empty, otherwise
+// "Episode 2 · Real Title". Prevents "Episode 2 · Episode 2" when CMS
+// titles default to the generic form.
+function formatEpisodeLabel(number: number, title?: string): string {
+  const base = `Episode ${number}`;
+  const t = title?.trim();
+  if (!t) return base;
+  if (/^(episode|ep\.?)\s*\d+$/i.test(t)) return base;
+  return `${base} · ${t}`;
 }
 
 const styles = StyleSheet.create({

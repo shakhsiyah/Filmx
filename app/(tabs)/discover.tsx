@@ -12,9 +12,8 @@ import * as content from '@/services/content';
 import { Drama } from '@/data/types';
 import { shouldUseMockContent } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
-import { TabletDiscover } from '@/components/tablet/TabletDiscover';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { height: INITIAL_SCREEN_HEIGHT, width: INITIAL_SCREEN_WIDTH } = Dimensions.get('window');
 const CACHE_KEY = '@filmx/discover_feed_v1';
 
 /**
@@ -31,10 +30,15 @@ const CACHE_KEY = '@filmx/discover_feed_v1';
  */
 function DiscoverScreen() {
   const { colors } = useTheme();
+  const isTablet = useIsTablet();
   const [feed, setFeed] = useState<Drama[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(false);
+  // Measured container size — on landscape tablet the FlatList sits in the
+  // content column (window width minus sidebar), so we can't rely on
+  // Dimensions.get('window') for the item height/width.
+  const [dims, setDims] = useState({ w: INITIAL_SCREEN_WIDTH, h: INITIAL_SCREEN_HEIGHT });
   // Pauses playback when the screen loses focus (e.g. user tapped "Watch
   // Full Series" → player screen pushed on top, or switched tabs). Without
   // this the trailer keeps playing audio in the background.
@@ -116,19 +120,22 @@ function DiscoverScreen() {
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
         onEnded={advanceToNext}
+        width={dims.w}
+        height={dims.h}
+        isTablet={isTablet}
       />
     ),
-    [activeIndex, muted, advanceToNext, screenFocused],
+    [activeIndex, muted, advanceToNext, screenFocused, dims.w, dims.h, isTablet],
   );
 
   const keyExtractor = useCallback((d: Drama) => d.id, []);
   const getItemLayout = useCallback(
     (_: any, index: number) => ({
-      length: SCREEN_HEIGHT,
-      offset: SCREEN_HEIGHT * index,
+      length: dims.h,
+      offset: dims.h * index,
       index,
     }),
-    [],
+    [dims.h],
   );
 
   const styles = useMemo(() => StyleSheet.create({
@@ -186,7 +193,13 @@ function DiscoverScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        if (w !== dims.w || h !== dims.h) setDims({ w, h });
+      }}
+    >
       <FlatList
         ref={listRef}
         data={feed}
@@ -194,7 +207,7 @@ function DiscoverScreen() {
         keyExtractor={keyExtractor}
         getItemLayout={getItemLayout}
         pagingEnabled
-        snapToInterval={SCREEN_HEIGHT}
+        snapToInterval={dims.h}
         snapToAlignment="start"
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
@@ -212,11 +225,9 @@ function DiscoverScreen() {
   );
 }
 
-/**
- * Tablets (iPad + Android tablets) get their own layout; phones get the
- * original screen above, unchanged.
- */
+// Phones and tablets share the same vertical trailer feed — tablet gets it
+// inside the right-hand content column (the sidebar shell wraps it). Search
+// lives behind the dedicated search icon in the top bar / sidebar, not here.
 export default function DiscoverScreenRoute() {
-  const isTablet = useIsTablet();
-  return isTablet ? <TabletDiscover /> : <DiscoverScreen />;
+  return <DiscoverScreen />;
 }

@@ -68,7 +68,13 @@ export function TabletHome() {
   }
 
   const heroWidthLandscape = contentWidth - CONTINUE_PANEL_W - spacing.xl;
-  const heroHeight = isLandscape ? 300 : Math.round(contentWidth * 0.52);
+  // Match mobile: hero shows the drama's 3:4 cover artwork (backdropUrl) at
+  // its natural 3:4 portrait aspect — width × 4/3. In landscape we cap the
+  // height so the hero + Continue row doesn't push every other section off
+  // the first viewport (full 3:4 would be ~810px tall on iPad landscape).
+  const heroHeight = isLandscape
+    ? Math.min(560, Math.round(heroWidthLandscape * (4 / 3)))
+    : Math.round(contentWidth * (4 / 3));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -79,15 +85,14 @@ export function TabletHome() {
       >
         {isLandscape ? (
           <View style={styles.headerRow}>
-            <Pressable
-              accessibilityRole="search"
-              onPress={() => router.push('/search')}
-              style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <Ionicons name="search" size={18} color={colors.textMuted} />
-              <Text variant="body" muted>Search dramas, actors, genres</Text>
-            </Pressable>
             <View style={{ flex: 1 }} />
+            <Pressable
+              accessibilityLabel="Search"
+              onPress={() => router.push('/search')}
+              style={[styles.circleBtn, { backgroundColor: colors.surface }]}
+            >
+              <Ionicons name="search" size={20} color={colors.text} />
+            </Pressable>
             <Pressable
               accessibilityLabel="Notifications"
               onPress={() => router.push('/notifications')}
@@ -202,17 +207,7 @@ export function TabletHome() {
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.xl },
-  search: {
-    width: 380,
-    height: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl },
   circleBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   continuePanel: { flex: 1, borderRadius: radius.xl, padding: spacing.lg },
   section: { marginBottom: spacing.xxl },

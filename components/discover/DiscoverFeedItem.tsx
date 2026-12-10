@@ -14,7 +14,7 @@ import { Drama } from '@/data/types';
 import { useAppStore } from '@/store/useAppStore';
 import { prepareForPlayback } from '@/services/playerWarmup';
 
-const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
+const { height: WINDOW_HEIGHT, width: WINDOW_WIDTH } = Dimensions.get('window');
 
 type Props = {
   drama: Drama;
@@ -25,6 +25,13 @@ type Props = {
   // Fires once when the active trailer finishes so the parent can scroll
   // to the next item. The parent should guard against duplicate calls.
   onEnded?: () => void;
+  // Page slot size — defaults to the window. Tablet passes the content-column
+  // size so the 9:16 inner frame can be centred against the sidebar.
+  width?: number;
+  height?: number;
+  // Tablets render the video inside a centred 9:16 portrait frame with black
+  // letterboxing on each side (plus no bottom-tab-bar offset).
+  isTablet?: boolean;
 };
 
 /**
@@ -35,12 +42,31 @@ type Props = {
  * Virtualisation: only `isActive` or `isNeighbour` items mount the Video
  * element. Others render just the poster so RAM stays bounded on long feeds.
  */
-export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggleMute, onEnded }: Props) {
+export function DiscoverFeedItem({
+  drama,
+  isActive,
+  isNeighbour,
+  muted,
+  onToggleMute,
+  onEnded,
+  width = WINDOW_WIDTH,
+  height = WINDOW_HEIGHT,
+  isTablet = false,
+}: Props) {
   const { colors } = useTheme();
   const videoRef = useRef<VideoRef | null>(null);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false); // user tap-pause
   const [expanded, setExpanded] = useState(false);
+
+  // 9:16 inner frame for tablets — leaves black letterboxing on both sides
+  // so the video keeps its portrait aspect ratio instead of being stretched
+  // across the whole landscape content column.
+  const framePadding = isTablet ? 32 : 0;
+  const availableH = Math.max(0, height - framePadding * 2);
+  const availableW = Math.max(0, width - framePadding * 2);
+  const frameH = isTablet ? Math.min(availableH, availableW * (16 / 9)) : height;
+  const frameW = isTablet ? frameH * (9 / 16) : width;
 
   // Scrub state. `isScrubbing` short-circuits `onProgress` writes so the
   // thumb follows the finger instead of fighting playback updates; the
@@ -50,8 +76,8 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
   // absolutely-positioned views, leaving the bar short of the screen edge.
   const isScrubbingRef = useRef(false);
   const durationRef = useRef(0);
-  const trackWidthRef = useRef(SCREEN_WIDTH);
-  const [trackWidth, setTrackWidth] = useState(SCREEN_WIDTH);
+  const trackWidthRef = useRef(frameW);
+  const [trackWidth, setTrackWidth] = useState(frameW);
 
   // Store-backed bookmark toggle so the state follows the user's My List.
   const watchlist = useAppStore((s) => s.watchlist);
@@ -60,16 +86,28 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
 
   // Tab bar height — must match app/(tabs)/_layout.tsx so this overlay's
   // bottom-anchored elements clear the tab bar instead of hiding behind
-  // it. Formula replicated inline rather than imported to avoid a shared
-  // constant dependency.
+  // it. Tablets use a side sidebar instead, so no bottom-tab offset.
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = Platform.OS === 'ios'
     ? 24
     : Math.max(insets.bottom, 12) + 14;
-  const TAB_BAR_HEIGHT = 58 + tabBarBottomInset;
+  const TAB_BAR_HEIGHT = isTablet ? 0 : 58 + tabBarBottomInset;
 
   const styles = useMemo(() => StyleSheet.create({
-    container: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT, backgroundColor: '#000' },
+    container: {
+      width,
+      height,
+      backgroundColor: '#000',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    frame: {
+      width: frameW,
+      height: frameH,
+      backgroundColor: '#000',
+      overflow: 'hidden',
+      borderRadius: isTablet ? 16 : 0,
+    },
     videoLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
     scrim: {
       position: 'absolute', left: 0, right: 0, bottom: 0, top: 0,
@@ -147,9 +185,9 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
       // Only covers the bottom ~40% — just enough to seat the title, chips,
       // synopsis and CTA on a readable backdrop. Starts fully transparent
       // so the middle of the video stays crisp.
-      position: 'absolute', left: 0, right: 0, bottom: 0, height: SCREEN_HEIGHT * 0.42,
+      position: 'absolute', left: 0, right: 0, bottom: 0, height: frameH * 0.42,
     },
-  }), [colors, TAB_BAR_HEIGHT]);
+  }), [colors, TAB_BAR_HEIGHT, width, height, frameW, frameH, isTablet]);
 
   const mountVideo = isActive || isNeighbour;
   const videoUrl = drama.trailerUrl;
@@ -215,6 +253,7 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
 
   return (
     <View style={styles.container}>
+      <View style={styles.frame}>
       {/* Poster underneath — visible while video loads / off-screen. */}
       {drama.backdropUrl || drama.portraitUrl ? (
         <Image
@@ -367,6 +406,7 @@ export function DiscoverFeedItem({ drama, isActive, isNeighbour, muted, onToggle
             <View style={[styles.progressThumb, { right: -6 }]} />
           </View>
         </View>
+      </View>
       </View>
     </View>
   );
