@@ -19,8 +19,8 @@ type Props = {
 
 export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: Props) {
   const { colors } = useTheme();
-  // 16:9 landscape — matches episode thumbnail aspect from CMS.
-  const h = Math.round(width * (9 / 16));
+  // 9:16 portrait card — episode thumbnail is cropped to fill via contentFit="cover".
+  const h = Math.round(width * (16 / 9));
   const styles = useMemo(() => StyleSheet.create({
     imageWrap: {
       borderRadius: radius.md,

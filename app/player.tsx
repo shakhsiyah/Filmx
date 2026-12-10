@@ -979,19 +979,24 @@ function PlayerScreenInner() {
     const ep = episodes[idx];
     if (!ep) return;
     setUnlockPrompt((s) => ({ ...s, watchingAd: true }));
+    const wasPlaying = !paused;
+    setPaused(true);
     try {
       const result = await rewardedAds.showRewardedAd({ unit: 'episode_unlock', episodeId: ep.id });
       if (!result.granted) {
         Alert.alert('Ad reward failed', failureReason(result.reason));
         setUnlockPrompt((s) => ({ ...s, watchingAd: false }));
+        if (wasPlaying) setPaused(false);
         return;
       }
       const session = await getSession();
       if (session) await useAppStore.getState().hydrateFromServices(session.userId);
       setUnlockPrompt((s) => ({ ...s, open: false, watchingAd: false }));
+      if (wasPlaying) setPaused(false);
     } catch {
       Alert.alert('Ad reward failed', 'Please try again in a moment.');
       setUnlockPrompt((s) => ({ ...s, watchingAd: false }));
+      if (wasPlaying) setPaused(false);
     }
   };
 
