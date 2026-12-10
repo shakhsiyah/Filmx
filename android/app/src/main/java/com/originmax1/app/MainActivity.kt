@@ -1,7 +1,8 @@
 package com.originmax1.app
-import expo.modules.splashscreen.SplashScreenManager
 
 import android.content.pm.ActivityInfo
+import expo.modules.splashscreen.SplashScreenManager
+
 import android.os.Build
 import android.os.Bundle
 
