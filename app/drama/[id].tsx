@@ -30,7 +30,7 @@ function DramaDetailsScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const [episodeTab, setEpisodeTab] = useState<'episodes' | 'cast' | 'more'>('episodes');
+  const [episodeTab, setEpisodeTab] = useState<'episodes' | 'more'>('episodes');
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     center: { alignItems: 'center', justifyContent: 'center' },
@@ -333,7 +333,6 @@ function DramaDetailsScreen() {
 
         <View style={styles.tabsRow}>
           <Chip label={`Episodes (${episodes.length})`} active={episodeTab === 'episodes'} onPress={() => setEpisodeTab('episodes')} />
-          <Chip label={`Cast (${drama.cast.length})`} active={episodeTab === 'cast'} onPress={() => setEpisodeTab('cast')} />
           <Chip label="Details" active={episodeTab === 'more'} onPress={() => setEpisodeTab('more')} />
         </View>
 
@@ -361,32 +360,6 @@ function DramaDetailsScreen() {
           </View>
         ) : null}
 
-        {episodeTab === 'cast' ? (
-          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-            {drama.cast.map((c, i) => {
-              const imageUri = c.headshotUrl || c.thumbnailUrl || c.avatarUrl;
-              const subtitle = [c.role ? `as ${c.role}` : null, c.country]
-                .filter(Boolean)
-                .join(' · ');
-              return (
-                <View key={`${c.id || 'cast'}-${i}`} style={styles.castRow}>
-                  {imageUri ? (
-                    <Image source={{ uri: imageUri }} style={styles.castAvatar} />
-                  ) : (
-                    <View style={styles.castAvatar} />
-                  )}
-                  <View style={{ flex: 1 }}>
-                    {c.name ? <Text variant="bodyBold">{c.name}</Text> : null}
-                    {subtitle ? <Text variant="small" muted>{subtitle}</Text> : null}
-                    {c.bio ? (
-                      <Text variant="small" muted style={styles.castBio}>{c.bio}</Text>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
 
         {episodeTab === 'more' ? (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
