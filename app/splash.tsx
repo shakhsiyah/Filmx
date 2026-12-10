@@ -1,133 +1,101 @@
-import React, { useEffect, useMemo } from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Text } from '@/components/ui/Text';
-import { useTheme } from '@/theme/ThemeContext';
-import { useAppStore } from '@/store/useAppStore';
-import { useBranding } from '@/services/branding';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as content from '@/services/content';
 import { shouldUseMockContent } from '@/lib/env';
+import { resolveLaunchDestination, type LaunchDestination } from '@/lib/launch';
+import {
+  AnimatedSplashLogo,
+  SplashBackdrop,
+  SPLASH_LOGO_DURATION,
+  SPLASH_LOGO_DURATION_REDUCED,
+} from '@/components/splash/AnimatedSplashLogo';
 
+const FADE_OUT_MS = 280;
+
+/**
+ * The one screen before Login or Home.
+ *
+ * While the logo animates (about 2 s) the app checks the sign-in and warms
+ * the Home catalogue. When both the animation and the check are done it fades
+ * out and replaces itself with Login (signed out) or Home (signed in). If the
+ * check takes longer than the animation, the finished logo simply holds.
+ */
 export default function SplashScreen() {
-  const { colors } = useTheme();
-  const authed = useAppStore((s) => s.authed);
-  const onboardingComplete = useAppStore((s) => s.onboardingComplete);
-  const activeProfileId = useAppStore((s) => s.activeProfileId);
-  const branding = useBranding();
-  const styles = useMemo(() => StyleSheet.create({
-    container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    logoWrap: {
-      width: 108,
-      height: 108,
-      borderRadius: 54,
-      backgroundColor: colors.brand,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 20,
-      shadowColor: colors.brand,
-      shadowOpacity: 0.5,
-      shadowRadius: 40,
-      shadowOffset: { width: 0, height: 0 },
-    },
-    logoLetter: { color: colors.text, fontSize: 56, fontWeight: '900' },
-    logoAccent: {
-      position: 'absolute',
-      bottom: -2,
-      right: -2,
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: colors.gold,
-      borderWidth: 3,
-      borderColor: '#0A0A0C',
-    },
-    brand: { letterSpacing: 8, marginBottom: 8 },
-    tag: { marginTop: 4 },
-    overrideLogo: { width: 180, height: 180, marginBottom: 20 },
-  }), [colors]);
-  console.log('[splash] render', { authed, onboardingComplete });
-
-  // Prefetch the drama catalogue in the background while the splash is visible.
-  // By the time the 1300 ms window expires the cache is usually warm, so the
-  // home screen renders instantly with no spinner on every launch including the
-  // very first one.
+  const { width, height } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+  const [destination, setDestination] = useState<LaunchDestination | null>(null);
+  const [animationDone, setAnimationDone] = useState(false);
+  const opacity = useSharedValue(1);
+  // The native splash is plain black; bring the charcoal glow in gently.
+  const backdrop = useSharedValue(0);
   useEffect(() => {
-    if (!shouldUseMockContent()) {
-      content.listDramas({ limit: 100 })
-        .then(async (dramas) => {
-          await AsyncStorage.setItem('@filmx/home_dramas_v1', JSON.stringify(dramas));
-          // Warm the player cache for the featured drama (first in list) so the
-          // first tap on the hero banner opens instantly with no spinner.
-          if (dramas.length > 0) {
-            const featured = dramas[0];
-            const episodes = await content.listEpisodes(featured.id);
-            await AsyncStorage.setItem(
-              `@filmx/player_${featured.id}_v1`,
-              JSON.stringify({ drama: featured, episodes }),
-            );
-          }
-        })
-        .catch(() => {});
-    }
+    backdrop.value = withTiming(1, { duration: reducedMotion ? 200 : 700 });
+  }, [backdrop, reducedMotion]);
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }));
+
+  // Prefetch the drama catalogue while the splash is visible, so Home (and
+  // the first tap on its hero) open instantly.
+  useEffect(() => {
+    if (shouldUseMockContent()) return;
+    content.listDramas({ limit: 100 })
+      .then(async (dramas) => {
+        await AsyncStorage.setItem('@filmx/home_dramas_v1', JSON.stringify(dramas));
+        if (dramas.length > 0) {
+          const featured = dramas[0];
+          const episodes = await content.listEpisodes(featured.id);
+          await AsyncStorage.setItem(`@filmx/player_${featured.id}_v1`, JSON.stringify({ drama: featured, episodes }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
+  // Work out where to go, in parallel with the animation.
   useEffect(() => {
-    console.log('[splash] effect scheduled');
-    const t = setTimeout(() => {
-      // Routing order: onboarding → login → profile picker → home. The picker
-      // short-circuits when the last-used profile is still valid so a warm
-      // launch skips straight to home.
-      const dest = !onboardingComplete
-        ? '/(auth)/onboarding'
-        : !authed
-          ? '/(auth)/login'
-          : !activeProfileId
-            ? '/profile-picker'
-            : '/(tabs)/home';
-      console.log('[splash] navigating to', dest);
-      router.replace(dest as any);
-      console.log('[splash] navigate returned (no sync throw)');
-    }, 1300);
-    return () => clearTimeout(t);
-  }, [authed, onboardingComplete, activeProfileId]);
+    let cancelled = false;
+    resolveLaunchDestination()
+      .then((d) => { if (!cancelled) setDestination(d); })
+      .catch(() => { if (!cancelled) setDestination('/(auth)/login'); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // The animation runs on the UI thread; a JS timer of the same length tells
+  // us when it has finished.
+  useEffect(() => {
+    const ms = reducedMotion ? SPLASH_LOGO_DURATION_REDUCED : SPLASH_LOGO_DURATION + 150;
+    const timer = setTimeout(() => setAnimationDone(true), ms);
+    return () => clearTimeout(timer);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (!destination || !animationDone) return;
+    opacity.value = withTiming(0, { duration: FADE_OUT_MS });
+    const timer = setTimeout(() => router.replace(destination), FADE_OUT_MS);
+    return () => clearTimeout(timer);
+  }, [destination, animationDone, opacity]);
+
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  // About 60% of the short side on phones, capped so it stays elegant on tablets.
+  const logoWidth = Math.min(Math.min(width, height) * 0.6, 300);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={['#1a0404', '#0A0A0C', '#000']}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      {/* CMS-driven overlay logo wins over the built-in F badge when set.
-          Fall back to the hand-crafted one so cold-start without network still
-          looks like the brand. */}
-      {branding.splashLogoOverrideUrl ? (
-        <Image
-          source={{ uri: branding.splashLogoOverrideUrl }}
-          style={styles.overrideLogo}
-          resizeMode="contain"
-        />
-      ) : (
-        <View style={styles.logoWrap}>
-          <Text variant="display" style={styles.logoLetter}>
-            F
-          </Text>
-          <View style={styles.logoAccent} />
-        </View>
-      )}
-      <View>
-        <Text variant="h1" style={styles.brand}>
-          {branding.appDisplayName}
-        </Text>
-      </View>
-      <View>
-        <Text variant="caption" muted align="center" style={styles.tag}>
-          {branding.tagline ?? 'Premium short dramas · All in one place'}
-        </Text>
-      </View>
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <Animated.View style={[StyleSheet.absoluteFill, styles.center, fadeStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
+          <SplashBackdrop />
+        </Animated.View>
+        <AnimatedSplashLogo width={logoWidth} reducedMotion={reducedMotion} />
+      </Animated.View>
     </View>
   );
 }
 
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#000' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+});

@@ -10,6 +10,7 @@ import { type AppColors } from '@/theme/palettes';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as authService from '@/services/auth';
+import { enterAppAfterSignIn } from '@/lib/launch';
 import { shouldUseMock } from '@/lib/env';
 import { useAuthScreens } from '@/services/authScreens';
 
@@ -50,7 +51,7 @@ export default function RegisterScreen() {
         await hydrate(session.userId);
       }
       login();
-      router.replace('/profile-picker');
+      await enterAppAfterSignIn();
     } catch (e) {
       Alert.alert('Sign-up failed', e instanceof Error ? e.message : String(e));
     } finally {

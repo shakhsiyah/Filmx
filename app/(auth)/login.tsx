@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { useAppStore } from '@/store/useAppStore';
 import * as authService from '@/services/auth';
+import { enterAppAfterSignIn } from '@/lib/launch';
 import { shouldUseMock } from '@/lib/env';
 import { useBranding } from '@/services/branding';
 
@@ -49,7 +50,7 @@ export default function LoginScreen() {
         await hydrate(session.userId);
       }
       login();
-      router.replace('/profile-picker');
+      await enterAppAfterSignIn();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const isLocked = /locked|too many.*attempt|rate.?limit/i.test(msg);
@@ -76,7 +77,7 @@ export default function LoginScreen() {
       const session = await authService.signInWithApple();
       await hydrate(session.userId);
       login();
-      router.replace('/profile-picker');
+      await enterAppAfterSignIn();
     } catch (e) {
       if (authService.isAppleCancelError(e)) return;
       Alert.alert('Apple Sign-In failed', e instanceof Error ? e.message : String(e));
@@ -91,7 +92,7 @@ export default function LoginScreen() {
       const session = await authService.signInWithGoogle();
       await hydrate(session.userId);
       login();
-      router.replace('/profile-picker');
+      await enterAppAfterSignIn();
     } catch (e) {
       if (authService.isGoogleCancelError(e)) return;
       Alert.alert('Google Sign-In failed', e instanceof Error ? e.message : String(e));
@@ -106,7 +107,7 @@ export default function LoginScreen() {
       const session = await authService.signInWithFacebook();
       await hydrate(session.userId);
       login();
-      router.replace('/profile-picker');
+      await enterAppAfterSignIn();
     } catch (e) {
       if (authService.isFacebookCancelError(e)) return;
       Alert.alert('Facebook Sign-In failed', e instanceof Error ? e.message : String(e));
