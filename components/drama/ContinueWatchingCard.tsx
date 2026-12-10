@@ -19,11 +19,8 @@ type Props = {
 
 export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: Props) {
   const { colors } = useTheme();
-  // 9:16 portrait (matches drama poster aspect and the player itself).
-  // Previously 16:9 landscape via backdropUrl — switched because the home
-  // rail needs to show more cards per screen and match the vertical
-  // orientation of the trailer feed + player.
-  const h = Math.round(width * (16 / 9));
+  // 16:9 landscape — matches episode thumbnail aspect from CMS.
+  const h = Math.round(width * (9 / 16));
   const styles = useMemo(() => StyleSheet.create({
     imageWrap: {
       borderRadius: radius.md,
@@ -76,10 +73,8 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: 
       style={({ pressed }) => [{ width }, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.imageWrap, { width, height: h }]}>
-        {/* Prefer portraitUrl (the drama's poster); fall back to backdropUrl
-            when the CMS hasn't supplied a portrait variant. */}
         <Image
-          source={{ uri: drama.portraitUrl || drama.backdropUrl }}
+          source={{ uri: episode.thumbnailUrl || drama.backdropUrl || drama.portraitUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
         />
