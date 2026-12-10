@@ -326,7 +326,8 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
 
   const leftWidth = isLandscape ? Math.min(560, Math.round(width * 0.44)) : width;
   const rightWidth = (isLandscape ? width - leftWidth : width) - spacing.xxxl * 2 - insets.right;
-  const heroHeightPortrait = Math.round(width * 0.75);
+  // 3:4 portrait hero (height = width × 4/3) — matches phone + CMS cover art.
+  const heroHeightPortrait = Math.round(width * (4 / 3));
   const epCount = episodes.length || drama.episodeCount;
 
   const handleToggleDownload = (ep: Episode) => {

@@ -23,9 +23,10 @@ import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletDramaDetails } from '@/components/tablet/TabletDramaDetails';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-// 4:3 image displayed as portrait cover (3:4 ratio = width × 4/3).
-// The title is overlaid at the bottom; everything else sits below in flow.
-const HERO_HEIGHT = Math.round(SCREEN_WIDTH * 1.33);
+// 3:4 portrait hero (width:height = 3:4 → height = width × 4/3) — matches
+// the CMS cover artwork's native aspect. The title is overlaid at the bottom;
+// everything else sits below in flow.
+const HERO_HEIGHT = Math.round(SCREEN_WIDTH * (4 / 3));
 
 // Semantic icon per genre — MaterialCommunityIcons has a wide icon set that
 // matches real genre concepts (crown for historical, drama masks for drama,
@@ -356,6 +357,10 @@ function DramaDetailsScreen() {
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
 
+        {/* Status-bar spacer — keeps the hero image from bleeding behind the
+            iOS time/signal/battery indicators. */}
+        <View style={{ height: insets.top, backgroundColor: '#000' }} />
+
         {/* ── HERO IMAGE ───────────────────────────────────────────── */}
         <View style={{ height: HERO_HEIGHT }}>
           <Image
@@ -370,8 +375,9 @@ function DramaDetailsScreen() {
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Top bar */}
-          <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
+          {/* Top bar — status bar is now cleared by the spacer above, so only
+              a small inner gap is needed. */}
+          <View style={[styles.topBar, { paddingTop: spacing.sm }]}>
             <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={22} color="#fff" />
             </Pressable>
