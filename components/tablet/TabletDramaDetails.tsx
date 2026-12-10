@@ -255,8 +255,11 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
 
   const leftWidth = isLandscape ? Math.min(560, Math.round(width * 0.44)) : width;
   const rightWidth = (isLandscape ? width - leftWidth : width) - spacing.xxxl * 2 - insets.right;
-  // 3:4 portrait hero (height = width × 4/3) — matches phone + CMS cover art.
-  const heroHeightPortrait = Math.round(width * (4 / 3));
+  // 3:4 portrait hero (height = width × 4/3) — matches the phone drama detail
+  // and the CMS cover artwork's native aspect, so the same single
+  // `portraitUrl` fits mobile, tablet portrait AND tablet landscape without
+  // cropping or a second upload.
+  const heroHeight = Math.round(leftWidth * (4 / 3));
   const epCount = episodes.length || drama.episodeCount;
 
   const handleToggleDownload = (ep: Episode) => {
@@ -274,7 +277,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
   // ── HERO ───────────────────────────────────────────────────────────────
   const hero = (
     <ForceDarkTheme>
-      <View style={{ width: leftWidth, height: isLandscape ? '100%' : heroHeightPortrait, backgroundColor: '#000' }}>
+      <View style={{ width: leftWidth, height: heroHeight, backgroundColor: '#000' }}>
         <Image
           source={{ uri: drama.portraitUrl || drama.backdropUrl }}
           style={StyleSheet.absoluteFill}

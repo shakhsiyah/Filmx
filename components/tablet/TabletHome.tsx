@@ -23,7 +23,6 @@ import {
   ContinueRow,
 } from './TabletParts';
 
-const CONTINUE_PANEL_W = 300;
 
 /**
  * Tablet Home. Landscape: hero beside a Continue Watching panel, 7 posters
@@ -67,14 +66,13 @@ export function TabletHome() {
     );
   }
 
-  const heroWidthLandscape = contentWidth - CONTINUE_PANEL_W - spacing.xl;
-  // Hero banner — capped at 560 px in both orientations so the Continue /
-  // category rows below still fit above the fold. Without the cap, portrait
-  // tablets would render the full 3:4 cover (~1000 px) and dominate the
-  // whole viewport.
-  const heroHeight = isLandscape
-    ? Math.min(560, Math.round(heroWidthLandscape * (4 / 3)))
-    : Math.min(560, Math.round(contentWidth * (4 / 3)));
+  // Hero container is a strict 3:4 portrait box so the CMS cover artwork
+  // (also 3:4) fills it without any cropping — the single `portraitUrl`
+  // upload works for phone + tablet portrait + tablet landscape. Height is
+  // capped so the hero doesn't monopolise the first viewport on iPad.
+  // Sized ~35 % larger than the previous banner so the cover reads boldly.
+  const heroHeight = Math.min(756, Math.round(contentWidth * 0.78));
+  const heroWidth = Math.round(heroHeight * (3 / 4));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -112,10 +110,10 @@ export function TabletHome() {
 
         {isLandscape ? (
           <View style={{ flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.xl }}>
-            <View style={{ width: heroWidthLandscape }}>
+            <View style={{ width: heroWidth }}>
               <TabletHero dramas={sections.hero} height={heroHeight} />
             </View>
-            <View style={[styles.continuePanel, { backgroundColor: colors.surface, height: heroHeight }]}>
+            <View style={[styles.continuePanel, { backgroundColor: colors.surface, height: heroHeight, flex: 1 }]}>
               <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
               {continueItems.length === 0 ? (
                 <Text variant="caption" muted>Episodes you start will show up here.</Text>
@@ -127,8 +125,11 @@ export function TabletHome() {
             </View>
           </View>
         ) : (
-          <View style={{ marginBottom: spacing.xl }}>
-            <TabletHero dramas={sections.hero} height={heroHeight} />
+          /* Portrait: 3:4 hero centred horizontally against the dark bg. */
+          <View style={{ marginBottom: spacing.xl, alignItems: 'center' }}>
+            <View style={{ width: heroWidth }}>
+              <TabletHero dramas={sections.hero} height={heroHeight} />
+            </View>
           </View>
         )}
 
