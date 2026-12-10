@@ -253,7 +253,13 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
     startDownload({ episode: ep, dramaId: drama.id, dramaTitle: drama.title, siblings: episodes });
   };
 
-  const leftWidth = isLandscape ? Math.min(560, Math.round(width * 0.44)) : width;
+  // Landscape: hero is the left column, capped at 560 so it leaves room for
+  // the scrollable body on the right.
+  // Portrait: hero is a smaller centred poster (capped so it doesn't swallow
+  // the entire viewport) with the body scrolling below it.
+  const leftWidth = isLandscape
+    ? Math.min(560, Math.round(width * 0.44))
+    : Math.min(460, Math.round(width * 0.55));
   const rightWidth = (isLandscape ? width - leftWidth : width) - spacing.xxxl * 2 - insets.right;
   // 3:4 portrait hero (height = width × 4/3) — matches the phone drama detail
   // and the CMS cover artwork's native aspect, so the same single
@@ -277,45 +283,51 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
   // ── HERO ───────────────────────────────────────────────────────────────
   const hero = (
     <ForceDarkTheme>
-      <View style={{ width: leftWidth, height: heroHeight, backgroundColor: '#000' }}>
-        <Image
-          source={{ uri: drama.portraitUrl || drama.backdropUrl }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-        />
-        <LinearGradient
-          colors={['rgba(0,0,0,0.6)', 'transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.95)']}
-          locations={[0, 0.2, 0.7, 1]}
-          style={StyleSheet.absoluteFill}
-        />
+      <View style={{ width: leftWidth }}>
+        {/* Status-bar spacer — keeps the cover image from bleeding behind the
+            iPadOS time / wifi / battery indicators. */}
+        <View style={{ height: insets.top, backgroundColor: '#000' }} />
+        <View style={{ width: leftWidth, height: heroHeight, backgroundColor: '#000' }}>
+          <Image
+            source={{ uri: drama.portraitUrl || drama.backdropUrl }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+          />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.6)', 'transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.95)']}
+            locations={[0, 0.2, 0.7, 1]}
+            style={StyleSheet.absoluteFill}
+          />
 
-        {/* Back button */}
-        <Pressable
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={[styles.back, { top: insets.top + spacing.md, left: insets.left + spacing.xl }]}
-        >
-          <Ionicons name="chevron-back" size={22} color="#fff" />
-        </Pressable>
-
-        {/* Top-right AirPlay + share */}
-        <View style={[styles.topRight, { top: insets.top + spacing.md, right: spacing.xl }]}>
-          <Pressable hitSlop={10} style={styles.iconBtn}>
-            <Ionicons name="tv-outline" size={22} color="#fff" />
+          {/* Back button — sits near the top of the hero (status bar is
+              already cleared by the spacer above). */}
+          <Pressable
+            accessibilityLabel="Back"
+            onPress={() => router.back()}
+            style={[styles.back, { top: spacing.sm, left: insets.left + spacing.xl }]}
+          >
+            <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
-          <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
-            <Ionicons name="share-social-outline" size={22} color="#fff" />
-          </Pressable>
-        </View>
 
-        {/* Badges only — drama title and tagline intentionally hidden so the
-            cover artwork reads cleanly. */}
-        <View style={styles.heroTitleArea}>
-          <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
-            {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
-            {drama.isNew ? <Badge tone="default" label="New" /> : null}
-            {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
-            {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
+          {/* Top-right AirPlay + share */}
+          <View style={[styles.topRight, { top: spacing.sm, right: spacing.xl }]}>
+            <Pressable hitSlop={10} style={styles.iconBtn}>
+              <Ionicons name="tv-outline" size={22} color="#fff" />
+            </Pressable>
+            <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
+              <Ionicons name="share-social-outline" size={22} color="#fff" />
+            </Pressable>
+          </View>
+
+          {/* Badges only — drama title and tagline intentionally hidden so the
+              cover artwork reads cleanly. */}
+          <View style={styles.heroTitleArea}>
+            <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+              {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
+              {drama.isNew ? <Badge tone="default" label="New" /> : null}
+              {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
+              {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
+            </View>
           </View>
         </View>
       </View>
@@ -454,7 +466,9 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
   return (
     <ForceDarkTheme>
       <ScrollView style={{ flex: 1, backgroundColor: '#0D0D0D' }} showsVerticalScrollIndicator={false}>
-        {hero}
+        {/* Portrait hero is narrower than the viewport — centre it horizontally
+            so the dark bg frames the 3:4 poster evenly on both sides. */}
+        <View style={{ alignItems: 'center' }}>{hero}</View>
         {body}
       </ScrollView>
     </ForceDarkTheme>

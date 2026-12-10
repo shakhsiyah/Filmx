@@ -96,12 +96,59 @@ export function useTabletDramas(limit = 100) {
 
 export type ContinueItem = { drama: Drama; episodeId: string; episodeNumber: number; progress: number };
 
-/** Continue Watching, derived from the same store map the phone Home uses. */
+/**
+ * Continue Watching, derived from the persisted `watchProgressMap`. Falls
+ * back to fetching any drama that isn't in the main `dramas` list (stale
+ * cache, past the 100-item limit, new drama unlocked on another device, …)
+ * so a reload never shows an empty Continue row when the user actually has
+ * watch history stored.
+ */
 export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
+  const [extraDramas, setExtraDramas] = useState<Record<string, Drama>>({});
+
+  // Ordered list of drama IDs that need to appear in Continue, newest first.
+  const neededIds = useMemo(() => {
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    Object.entries(watchProgressMap)
+      .filter(([, v]) => !v.completed && v.progress > 0)
+      .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
+      .forEach(([, v]) => {
+        if (!seen.has(v.dramaId)) {
+          seen.add(v.dramaId);
+          ids.push(v.dramaId);
+        }
+      });
+    return ids;
+  }, [watchProgressMap]);
+
+  // Fetch any drama referenced by watchProgressMap that isn't in the main
+  // dramas list (or in extraDramas from a previous fetch).
+  useEffect(() => {
+    const haveIds = new Set<string>([...dramas.map((d) => d.id), ...Object.keys(extraDramas)]);
+    const missing = neededIds.filter((id) => !haveIds.has(id));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const results = await Promise.all(
+        missing.map((id) => content.getDrama(id).catch(() => null)),
+      );
+      if (cancelled) return;
+      const next: Record<string, Drama> = {};
+      results.forEach((d) => { if (d) next[d.id] = d; });
+      if (Object.keys(next).length > 0) {
+        setExtraDramas((prev) => ({ ...prev, ...next }));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [neededIds, dramas, extraDramas]);
+
   return useMemo(() => {
-    if (dramas.length === 0) return [];
-    const byId = Object.fromEntries(dramas.map((d) => [d.id, d]));
+    const byId: Record<string, Drama> = {
+      ...Object.fromEntries(dramas.map((d) => [d.id, d])),
+      ...extraDramas,
+    };
     return Object.entries(watchProgressMap)
       .filter(([, v]) => !v.completed && v.progress > 0)
       .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
@@ -111,7 +158,7 @@ export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
       })
       .filter(Boolean)
       .slice(0, max) as ContinueItem[];
-  }, [dramas, watchProgressMap, max]);
+  }, [dramas, extraDramas, watchProgressMap, max]);
 }
 
 /* ------------------------------------------------------------------ */
