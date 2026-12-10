@@ -13,6 +13,7 @@ import { EpisodeRow } from '@/components/drama/EpisodeRow';
 import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
+import { GoldPlayButton, GoldCircleButton, GoldChip, GoldTabs, GOLD } from '@/components/ui/GoldButtons';
 import { spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
@@ -75,7 +76,7 @@ function GenreIcon({ genre, color, size = 14 }: { genre: string; color: string; 
   return <MaterialCommunityIcons name={name as any} size={size} color={color} />;
 }
 
-type Tab = 'episodes' | 'details' | 'more';
+type Tab = 'episodes' | 'more';
 
 function DramaDetailsScreen() {
   const { colors } = useTheme();
@@ -126,7 +127,10 @@ function DramaDetailsScreen() {
       borderWidth: 1.5,
       borderColor: colors.gold,
       borderRadius: 3,
-      paddingHorizontal: 5,
+      // Asymmetric horizontal padding (total still 10) — compensates for the
+      // trailing letter-spacing after "D" so "HD" sits visually centred.
+      paddingLeft: 6,
+      paddingRight: 4,
       paddingVertical: 1,
     },
 
@@ -139,102 +143,16 @@ function DramaDetailsScreen() {
       marginTop: spacing.sm,
       marginBottom: spacing.lg,
     },
-    playBtnWrap: {
-      flex: 1,
-      borderRadius: 50,
-      overflow: 'hidden',
-      // Amber glow underneath the pill
-      shadowColor: colors.brand,
-      shadowOpacity: 0.55,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 8,
-    },
-    playBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 15,
-      gap: 8,
-    },
-    circleBtn: {
-      width: 50, height: 50, borderRadius: 25,
-      borderWidth: 1.5,
-      borderColor: colors.brand,
-      alignItems: 'center', justifyContent: 'center',
-      // Soft amber glow around the ring
-      shadowColor: colors.brand,
-      shadowOpacity: 0.35,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 4,
-    },
-
-    // ── Genre chips ───────────────────────────────────────────────
+    // Genre chips row — horizontal ScrollView content container.
     genreRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      alignItems: 'center',
       paddingHorizontal: spacing.lg,
       gap: spacing.sm,
-      marginBottom: spacing.xl,
-    },
-    genreChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      borderWidth: 1.2,
-      borderColor: colors.brand,
-      borderRadius: 20,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      // Subtle amber glow
-      shadowColor: colors.brand,
-      shadowOpacity: 0.25,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 2,
     },
 
-    // ── Tab bar ───────────────────────────────────────────────────
-    tabBar: {
-      flexDirection: 'row',
-      borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255,255,255,0.1)',
-      marginBottom: spacing.md,
-    },
-    tabItem: {
-      flex: 1,
-      paddingVertical: spacing.md,
-      alignItems: 'center',
-    },
-    // Wrapper sized to text width — the underline below matches that width.
-    tabInner: {
-      alignItems: 'center',
-    },
-    tabUnderline: {
-      marginTop: 8,
-      height: 3,
-      alignSelf: 'stretch',
-      backgroundColor: colors.brand,
-      borderRadius: 2,
-      // Gold glow under the underline
-      shadowColor: colors.brand,
-      shadowOpacity: 0.75,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 4,
-    },
+    // Tab bar is rendered by <GoldTabs />.
 
-    // ── Details tab ───────────────────────────────────────────────
-    detailRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255,255,255,0.08)',
-    },
   }), [colors]);
 
   // ── Data ─────────────────────────────────────────────────────────────────
@@ -349,7 +267,6 @@ function DramaDetailsScreen() {
   const epCount = episodes.length || drama.episodeCount;
   const TABS: { key: Tab; label: string }[] = [
     { key: 'episodes', label: `Episodes (${epCount})` },
-    { key: 'details', label: 'Details' },
     { key: 'more', label: 'More Like This' },
   ];
 
@@ -375,21 +292,13 @@ function DramaDetailsScreen() {
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Top bar — status bar is now cleared by the spacer above, so only
-              a small inner gap is needed. */}
+          {/* Top bar — back button on the left, AirPlay + share on the right.
+              ORIGIN MAX / ORIGINAL SERIES wordmark intentionally omitted so
+              the cover artwork reads cleanly. */}
           <View style={[styles.topBar, { paddingTop: spacing.sm }]}>
             <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={22} color="#fff" />
             </Pressable>
-
-            <View style={{ alignItems: 'center' }}>
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14, letterSpacing: 2 }}>
-                ORIGIN MAX
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 9, letterSpacing: 3, marginTop: 1 }}>
-                ORIGINAL SERIES
-              </Text>
-            </View>
 
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Pressable hitSlop={10} style={styles.iconBtn}>
@@ -401,25 +310,15 @@ function DramaDetailsScreen() {
             </View>
           </View>
 
-          {/* Title area — overlaid at bottom of image, NOT pushing content below */}
+          {/* Badges only — drama title and tagline intentionally hidden so the
+              cover artwork isn't obscured by text. */}
           <View style={styles.heroTitleArea}>
-            <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
               {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
               {drama.isNew ? <Badge tone="default" label="New" /> : null}
               {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
               {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
             </View>
-            <Text
-              variant="display"
-              style={{ color: '#fff', fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 12 }}
-            >
-              {drama.title}
-            </Text>
-            {drama.tagline ? (
-              <Text variant="caption" style={{ color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>
-                {drama.tagline}
-              </Text>
-            ) : null}
           </View>
         </View>
 
@@ -447,46 +346,29 @@ function DramaDetailsScreen() {
           </View>
         </View>
 
-        {/* ── ACTIONS ─────────────────────────────────────────────── */}
+        {/* ── ACTIONS (premium gold) ──────────────────────────────── */}
         <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => play()}
-            style={({ pressed }) => [styles.playBtnWrap, pressed && { opacity: 0.9 }]}
-          >
-            <LinearGradient
-              colors={['#FFD970', '#F5B63A', '#D4941A']}
-              locations={[0, 0.5, 1]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={styles.playBtn}
-            >
-              <Ionicons name="play" size={18} color="#000" />
-              <Text style={{ color: '#000', fontWeight: '800', fontSize: 16 }}>Play Now</Text>
-            </LinearGradient>
-          </Pressable>
-
-          <Pressable style={styles.circleBtn} onPress={() => toggleFavorite(drama.id)}>
-            <Ionicons
-              name={inFavorites ? 'heart' : 'heart-outline'}
-              size={22}
-              color={inFavorites ? colors.brand : '#fff'}
-            />
-          </Pressable>
-
-          <Pressable style={styles.circleBtn} onPress={() => toggleWatchlist(drama.id)}>
-            <Ionicons
-              name={inWatchlist ? 'checkmark' : 'add'}
-              size={24}
-              color={inWatchlist ? colors.brand : '#fff'}
-            />
-          </Pressable>
-
-          <Pressable
-            style={styles.circleBtn}
+          <View style={{ flex: 1 }}>
+            <GoldPlayButton label="Play Now" onPress={() => play()} />
+          </View>
+          <GoldCircleButton
+            icon={inFavorites ? 'heart' : 'heart-outline'}
+            iconColor={inFavorites ? GOLD.champagne : GOLD.whiteIcon}
+            onPress={() => toggleFavorite(drama.id)}
+            accessibilityLabel="Favorite"
+          />
+          <GoldCircleButton
+            icon={inWatchlist ? 'checkmark' : 'add'}
+            iconColor={inWatchlist ? GOLD.champagne : GOLD.whiteIcon}
+            iconSize={24}
+            onPress={() => toggleWatchlist(drama.id)}
+            accessibilityLabel="Watchlist"
+          />
+          <GoldCircleButton
+            icon="download-outline"
             onPress={() => { const ep = episodes[0]; if (ep) handleToggleDownload(ep); }}
-          >
-            <Ionicons name="download-outline" size={22} color="#fff" />
-          </Pressable>
+            accessibilityLabel="Download"
+          />
         </View>
 
         {/* ── SYNOPSIS ─────────────────────────────────────────────── */}
@@ -496,46 +378,25 @@ function DramaDetailsScreen() {
           </Text>
         </View>
 
-        {/* ── GENRE CHIPS ─────────────────────────────────────────── */}
-        <View style={styles.genreRow}>
+        {/* ── GENRE CHIPS (horizontal scroll, premium gold) ───────── */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.genreRow}
+          style={{ marginBottom: spacing.xl }}
+        >
           {drama.genres.map((g) => (
-            <View key={g} style={styles.genreChip}>
-              <GenreIcon genre={g} color={colors.brand} />
-              <Text variant="small" style={{ color: '#fff', fontWeight: '600' }}>
-                {g}
-              </Text>
-            </View>
+            <GoldChip
+              key={g}
+              label={g}
+              renderIcon={(color, size) => <GenreIcon genre={g} color={color} size={size} />}
+            />
           ))}
-        </View>
+        </ScrollView>
 
-        {/* ── TAB BAR ─────────────────────────────────────────────── */}
-        <View style={styles.tabBar}>
-          {TABS.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                style={styles.tabItem}
-                onPress={() => setActiveTab(tab.key)}
-              >
-                <View style={styles.tabInner}>
-                  <Text
-                    variant="small"
-                    style={{
-                      fontWeight: isActive ? '800' : '500',
-                      color: isActive ? colors.brand : 'rgba(255,255,255,0.45)',
-                      fontSize: 13,
-                      textShadowColor: isActive ? colors.brand : 'transparent',
-                      textShadowRadius: isActive ? 10 : 0,
-                    }}
-                  >
-                    {tab.label}
-                  </Text>
-                  {isActive ? <View style={styles.tabUnderline} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
+        {/* ── TAB BAR (premium gold) ──────────────────────────────── */}
+        <View style={{ marginBottom: spacing.md }}>
+          <GoldTabs tabs={TABS} activeKey={activeTab} onChange={setActiveTab} />
         </View>
 
         {/* ── TAB CONTENT ─────────────────────────────────────────── */}
@@ -563,17 +424,6 @@ function DramaDetailsScreen() {
           </View>
         )}
 
-        {activeTab === 'details' && (
-          <View>
-            <DetailRow styles={styles} label="Release date" value={new Date(drama.releasedAt).toLocaleDateString()} />
-            <DetailRow styles={styles} label="Country" value={drama.countryOfOrigin ?? 'Unknown'} />
-            <DetailRow styles={styles} label="Language" value={drama.language} />
-            <DetailRow styles={styles} label="Episodes" value={String(epCount)} />
-            <DetailRow styles={styles} label="Rating" value={`${drama.rating.toFixed(1)} / 10`} />
-            <DetailRow styles={styles} label="Status" value={drama.isCompleted ? 'Completed' : 'Ongoing'} />
-          </View>
-        )}
-
         {activeTab === 'more' && (
           similar.length > 0 ? (
             <Carousel
@@ -590,15 +440,6 @@ function DramaDetailsScreen() {
 
         <View style={{ height: 100 }} />
       </ScrollView>
-    </View>
-  );
-}
-
-function DetailRow({ label, value, styles }: { label: string; value: string; styles: any }) {
-  return (
-    <View style={styles.detailRow}>
-      <Text variant="caption" muted>{label}</Text>
-      <Text variant="bodyBold">{value}</Text>
     </View>
   );
 }

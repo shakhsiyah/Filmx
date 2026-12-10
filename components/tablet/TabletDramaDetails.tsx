@@ -10,6 +10,7 @@ import { Text } from '@/components/ui/Text';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
+import { GoldPlayButton, GoldCircleButton, GoldChip, GoldTabs, GOLD } from '@/components/ui/GoldButtons';
 import { spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
@@ -20,7 +21,7 @@ import { useDeviceLayout } from '@/lib/useDeviceLayout';
 import { PosterGrid, playDrama } from './TabletParts';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
 
-type Tab = 'episodes' | 'details' | 'more';
+type Tab = 'episodes' | 'more';
 
 // Semantic icon per genre — matches the phone drama detail screen.
 const GENRE_ICONS: Record<string, string> = {
@@ -202,101 +203,29 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
       borderWidth: 1.5,
       borderColor: colors.gold,
       borderRadius: 3,
-      paddingHorizontal: 6,
+      // Asymmetric horizontal padding (total still 12) — compensates for the
+      // trailing letter-spacing after "D" so "HD" sits visually centred.
+      paddingLeft: 7,
+      paddingRight: 5,
       paddingVertical: 1,
     },
 
-    // Actions (gold Play Now + circle buttons)
+    // Actions row — buttons are the reusable GoldPlayButton / GoldCircleButton.
     actionsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
       marginBottom: spacing.xl,
     },
-    playBtnWrap: {
-      borderRadius: 50,
-      overflow: 'hidden',
-      shadowColor: colors.brand,
-      shadowOpacity: 0.55,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 8,
-    },
-    playBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 16,
-      paddingHorizontal: 32,
-      gap: 10,
-    },
-    circleBtn: {
-      width: 54, height: 54, borderRadius: 27,
-      borderWidth: 1.5,
-      borderColor: colors.brand,
-      alignItems: 'center', justifyContent: 'center',
-      shadowColor: colors.brand,
-      shadowOpacity: 0.35,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 4,
-    },
 
-    // Genre chips
+    // Genre chips row — horizontal ScrollView content container.
     genreRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      alignItems: 'center',
       gap: spacing.sm,
-      marginBottom: spacing.xxl,
-    },
-    genreChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 7,
-      borderWidth: 1.2,
-      borderColor: colors.brand,
-      borderRadius: 22,
-      paddingHorizontal: 16,
-      paddingVertical: 9,
-      shadowColor: colors.brand,
-      shadowOpacity: 0.25,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 2,
     },
 
-    // Tab bar with gold-glow underline
-    tabBar: {
-      flexDirection: 'row',
-      gap: spacing.xxl,
-      borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255,255,255,0.1)',
-      marginBottom: spacing.xl,
-    },
-    tabItem: {
-      paddingBottom: spacing.md,
-      alignItems: 'center',
-    },
-    tabUnderline: {
-      marginTop: 8,
-      alignSelf: 'stretch',
-      height: 3,
-      backgroundColor: colors.brand,
-      borderRadius: 2,
-      shadowColor: colors.brand,
-      shadowOpacity: 0.75,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 4,
-    },
-
-    detailRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      paddingVertical: spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255,255,255,0.08)',
-    },
+    // Tab bar is rendered by <GoldTabs />.
   }), [colors]);
 
   if (loading && !drama) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -339,7 +268,6 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
 
   const TABS: { key: Tab; label: string }[] = [
     { key: 'episodes', label: `Episodes (${epCount})` },
-    { key: 'details', label: 'Details' },
     { key: 'more', label: 'More Like This' },
   ];
 
@@ -377,32 +305,15 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
           </Pressable>
         </View>
 
-        {/* Title + badges at bottom of hero only (NO actions overlapping) */}
+        {/* Badges only — drama title and tagline intentionally hidden so the
+            cover artwork reads cleanly. */}
         <View style={styles.heroTitleArea}>
-          <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
             {drama.isExclusive ? <Badge tone="new" label="Origin Max Original" /> : null}
             {drama.isNew ? <Badge tone="default" label="New" /> : null}
             {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
             {drama.isCompleted ? <Badge tone="free" label="Completed" /> : null}
           </View>
-          <Text
-            variant="h1"
-            style={{
-              fontSize: isLandscape ? 42 : 38,
-              lineHeight: isLandscape ? 48 : 44,
-              color: '#fff',
-              fontWeight: '900',
-              textShadowColor: 'rgba(0,0,0,0.8)',
-              textShadowRadius: 12,
-            }}
-          >
-            {drama.title}
-          </Text>
-          {drama.tagline ? (
-            <Text variant="body" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 6 }}>
-              {drama.tagline}
-            </Text>
-          ) : null}
         </View>
       </View>
     </ForceDarkTheme>
@@ -436,45 +347,36 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
         </View>
       </View>
 
-      {/* Actions */}
+      {/* Actions (premium gold) */}
       <View style={styles.actionsRow}>
-        <Pressable
+        <GoldPlayButton
+          label={resumeNumber > 1 ? `Resume Ep ${resumeNumber}` : 'Play Now'}
           onPress={() => play(resumeNumber)}
-          style={({ pressed }) => [styles.playBtnWrap, pressed && { opacity: 0.9 }]}
-        >
-          <LinearGradient
-            colors={['#FFD970', '#F5B63A', '#D4941A']}
-            locations={[0, 0.5, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={styles.playBtn}
-          >
-            <Ionicons name="play" size={20} color="#000" />
-            <Text style={{ color: '#000', fontWeight: '800', fontSize: 17 }}>
-              {resumeNumber > 1 ? `Resume Ep ${resumeNumber}` : 'Play Now'}
-            </Text>
-          </LinearGradient>
-        </Pressable>
-
-        <Pressable style={styles.circleBtn} onPress={() => toggleFavorite(drama.id)}>
-          <Ionicons
-            name={inFavorites ? 'heart' : 'heart-outline'}
-            size={24}
-            color={inFavorites ? colors.brand : '#fff'}
-          />
-        </Pressable>
-
-        <Pressable style={styles.circleBtn} onPress={() => toggleWatchlist(drama.id)}>
-          <Ionicons
-            name={inWatchlist ? 'checkmark' : 'add'}
-            size={26}
-            color={inWatchlist ? colors.brand : '#fff'}
-          />
-        </Pressable>
-
-        <Pressable style={styles.circleBtn} onPress={handleDownloadFirst}>
-          <Ionicons name="download-outline" size={24} color="#fff" />
-        </Pressable>
+          height={58}
+        />
+        <GoldCircleButton
+          icon={inFavorites ? 'heart' : 'heart-outline'}
+          iconColor={inFavorites ? GOLD.champagne : GOLD.whiteIcon}
+          iconSize={24}
+          size={54}
+          onPress={() => toggleFavorite(drama.id)}
+          accessibilityLabel="Favorite"
+        />
+        <GoldCircleButton
+          icon={inWatchlist ? 'checkmark' : 'add'}
+          iconColor={inWatchlist ? GOLD.champagne : GOLD.whiteIcon}
+          iconSize={26}
+          size={54}
+          onPress={() => toggleWatchlist(drama.id)}
+          accessibilityLabel="Watchlist"
+        />
+        <GoldCircleButton
+          icon="download-outline"
+          iconSize={24}
+          size={54}
+          onPress={handleDownloadFirst}
+          accessibilityLabel="Download"
+        />
       </View>
 
       {/* Synopsis */}
@@ -484,45 +386,28 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
         </Text>
       ) : null}
 
-      {/* Genre chips */}
+      {/* Genre chips — horizontal scroll, premium gold */}
       {drama.genres.length > 0 ? (
-        <View style={styles.genreRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.genreRow}
+          style={{ marginBottom: spacing.xxl }}
+        >
           {drama.genres.map((g) => (
-            <View key={g} style={styles.genreChip}>
-              <GenreIcon genre={g} color={colors.brand} />
-              <Text variant="body" style={{ color: '#fff', fontWeight: '600' }}>{g}</Text>
-            </View>
+            <GoldChip
+              key={g}
+              label={g}
+              height={42}
+              renderIcon={(color, size) => <GenreIcon genre={g} color={color} size={size + 2} />}
+            />
           ))}
-        </View>
+        </ScrollView>
       ) : null}
 
-      {/* Tab bar */}
-      <View style={styles.tabBar}>
-        {TABS.map((t) => {
-          const isActive = tab === t.key;
-          return (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              onPress={() => setTab(t.key)}
-              style={styles.tabItem}
-            >
-              <Text
-                variant="title"
-                style={{
-                  color: isActive ? colors.brand : 'rgba(255,255,255,0.45)',
-                  fontWeight: isActive ? '800' : '500',
-                  textShadowColor: isActive ? colors.brand : 'transparent',
-                  textShadowRadius: isActive ? 10 : 0,
-                }}
-              >
-                {t.label}
-              </Text>
-              {isActive ? <View style={styles.tabUnderline} /> : null}
-            </Pressable>
-          );
-        })}
+      {/* Tab bar (premium gold) */}
+      <View style={{ marginBottom: spacing.xl }}>
+        <GoldTabs tabs={TABS} activeKey={tab} onChange={setTab} fontSize={15} />
       </View>
 
       {/* Tab content */}
@@ -537,24 +422,6 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
               onPress={() => play(ep.number)}
               onToggleDownload={() => handleToggleDownload(ep)}
             />
-          ))}
-        </View>
-      ) : null}
-
-      {tab === 'details' ? (
-        <View>
-          {[
-            ['Release date', new Date(drama.releasedAt).toLocaleDateString()],
-            ['Country', drama.countryOfOrigin ?? 'Unknown'],
-            ['Language', drama.language],
-            ['Episodes', String(epCount)],
-            ['Rating', `${drama.rating.toFixed(1)} / 10`],
-            ['Status', drama.isCompleted ? 'Completed' : 'Ongoing'],
-          ].map(([k, v]) => (
-            <View key={k} style={styles.detailRow}>
-              <Text variant="body" muted>{k}</Text>
-              <Text variant="bodyBold">{v}</Text>
-            </View>
           ))}
         </View>
       ) : null}
