@@ -201,14 +201,15 @@ function HomeScreen() {
     [dramas, viewCounts],
   );
 
-  // Hero cycles through all dramas with the "Featured" checkbox ticked in
-  // Payload (mapped to drama.trending). Falls back to the first drama if
-  // nothing is marked Featured — better than showing a blank hero.
+  // Hero cycles through dramas with the "Featured" checkbox ticked in Payload
+  // (mapped to drama.trending). If nothing is marked featured, the hero is
+  // hidden entirely — we never surface arbitrary dramas as "featured" just to
+  // fill space; staff pick what shows here in the Featured Manager.
   // Must be before early returns to satisfy the Rules of Hooks.
-  const heroList = useMemo(() => {
-    const featured = dramasWithViews.filter((d) => d.trending);
-    return featured.length > 0 ? featured : dramasWithViews.slice(0, 1);
-  }, [dramasWithViews]);
+  const heroList = useMemo(
+    () => dramasWithViews.filter((d) => d.trending),
+    [dramasWithViews],
+  );
 
   // Still loading and nothing cached yet — show a plain black screen so the
   // transition from the splash (same background) is seamless with no spinner.
@@ -243,7 +244,9 @@ function HomeScreen() {
   // this becomes wasteful and we switch to per-section queries driven by
   // homepage-sections. For now this keeps the layout stable.
   // (heroList is hoisted above the early returns — see useMemo near top.)
-  const trending = dramasWithViews.filter((d) => d.trending).length > 0 ? dramasWithViews.filter((d) => d.trending) : dramasWithViews.slice(0, 8);
+  // Trending shows only dramas explicitly marked Featured in the admin. If
+  // none are marked, the row is skipped (see conditional render below).
+  const trending = dramasWithViews.filter((d) => d.trending);
   const topTen = dramasWithViews.slice(0, Math.min(10, dramasWithViews.length));
   const newReleases = [...dramasWithViews].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
   const popular = dramasWithViews.slice(0, 12);
@@ -259,7 +262,7 @@ function HomeScreen() {
         <View style={{ paddingTop: insets.top }}>
           <TopBar />
         </View>
-        <RotatingHero dramas={heroList} />
+        {heroList.length > 0 ? <RotatingHero dramas={heroList} /> : null}
 
         <View style={styles.chipsRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
@@ -287,7 +290,7 @@ function HomeScreen() {
           </View>
         )}
 
-        <CarouselSection title="Trending Now" dramas={trending} variant="poster" />
+        {trending.length > 0 ? <CarouselSection title="Trending Now" dramas={trending} variant="poster" /> : null}
 
         <View style={{ marginBottom: spacing.xxl }}>
           <SectionHeader title="Top 10 Today" subtitle="Updated hourly" />

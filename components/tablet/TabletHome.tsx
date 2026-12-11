@@ -37,11 +37,14 @@ export function TabletHome() {
   const user = useAppStore((s) => s.user);
 
   const sections = useMemo(() => {
+    // Hero + Trending show ONLY dramas explicitly marked Featured in the
+    // admin — no fallback to arbitrary dramas, so staff always control what
+    // appears here. Both sections are hidden entirely when the lists are empty.
     const featured = dramas.filter((d) => d.trending);
     const genreOf = (g: Genre) => dramas.filter((d) => d.genres.includes(g)).slice(0, 14);
     return {
-      hero: featured.length > 0 ? featured : dramas.slice(0, 1),
-      trending: featured.length > 0 ? featured : dramas.slice(0, 14),
+      hero: featured,
+      trending: featured,
       topTen: dramas.slice(0, Math.min(10, dramas.length)),
       newReleases: [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 14),
       popular: dramas.slice(0, 14),
@@ -108,30 +111,32 @@ export function TabletHome() {
           </View>
         ) : null}
 
-        {isLandscape ? (
-          <View style={{ flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.xl }}>
-            <View style={{ width: heroWidth }}>
-              <TabletHero dramas={sections.hero} height={heroHeight} />
+        {sections.hero.length > 0 ? (
+          isLandscape ? (
+            <View style={{ flexDirection: 'row', gap: spacing.xl, marginBottom: spacing.xl }}>
+              <View style={{ width: heroWidth }}>
+                <TabletHero dramas={sections.hero} height={heroHeight} />
+              </View>
+              <View style={[styles.continuePanel, { backgroundColor: colors.surface, height: heroHeight, flex: 1 }]}>
+                <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
+                {continueItems.length === 0 ? (
+                  <Text variant="caption" muted>Episodes you start will show up here.</Text>
+                ) : (
+                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
+                    {continueItems.map((c) => <ContinueRow key={c.episodeId} item={c} />)}
+                  </ScrollView>
+                )}
+              </View>
             </View>
-            <View style={[styles.continuePanel, { backgroundColor: colors.surface, height: heroHeight, flex: 1 }]}>
-              <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
-              {continueItems.length === 0 ? (
-                <Text variant="caption" muted>Episodes you start will show up here.</Text>
-              ) : (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
-                  {continueItems.map((c) => <ContinueRow key={c.episodeId} item={c} />)}
-                </ScrollView>
-              )}
+          ) : (
+            /* Portrait: 3:4 hero centred horizontally against the dark bg. */
+            <View style={{ marginBottom: spacing.xl, alignItems: 'center' }}>
+              <View style={{ width: heroWidth }}>
+                <TabletHero dramas={sections.hero} height={heroHeight} />
+              </View>
             </View>
-          </View>
-        ) : (
-          /* Portrait: 3:4 hero centred horizontally against the dark bg. */
-          <View style={{ marginBottom: spacing.xl, alignItems: 'center' }}>
-            <View style={{ width: heroWidth }}>
-              <TabletHero dramas={sections.hero} height={heroHeight} />
-            </View>
-          </View>
-        )}
+          )
+        ) : null}
 
         <ScrollView
           horizontal
@@ -162,10 +167,12 @@ export function TabletHome() {
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <SectionTitle title="Trending Now" onSeeAll={() => router.navigate('/(tabs)/discover' as any)} />
-          <PosterRow dramas={sections.trending} columns={columns} width={contentWidth} />
-        </View>
+        {sections.trending.length > 0 ? (
+          <View style={styles.section}>
+            <SectionTitle title="Trending Now" onSeeAll={() => router.navigate('/(tabs)/discover' as any)} />
+            <PosterRow dramas={sections.trending} columns={columns} width={contentWidth} />
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <SectionTitle title="Top 10 Today" subtitle="Updated hourly" />
