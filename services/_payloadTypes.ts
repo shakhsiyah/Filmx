@@ -62,8 +62,11 @@ export type PayloadDrama = {
   id: string;
   title: string;
   slug: string;
-  synopsis: string;
-  longDescription?: unknown;
+  // Legacy — kept as a fallback until every drama is migrated to the new
+  // two-field model (shortDescription + longDescription, both plain text).
+  synopsis?: string;
+  shortDescription?: string;
+  longDescription?: string;
   releaseDate: string;
   status: 'draft' | 'scheduled' | 'published' | 'archived';
   completed?: boolean;

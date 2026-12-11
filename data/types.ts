@@ -72,7 +72,13 @@ export type CastMember = {
 export type Drama = {
   id: string;
   title: string;
+  /** Full plot description — plain text, paragraph-break aware. Shown on
+   *  the detail screen with an expandable Read-more. */
   synopsis: string;
+  /** One-line hook (≤ 200 chars). Used on posters, catalogue cards and
+   *  push notifications. Optional during the migration from the old
+   *  single-synopsis field. */
+  shortDescription?: string;
   tagline?: string;
   genres: Genre[];
   language: Language;

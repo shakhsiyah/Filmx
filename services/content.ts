@@ -33,7 +33,11 @@ const toLanguage = (l: PayloadLanguage | string): Language => {
 const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   id: String(d.id),
   title: d.title,
-  synopsis: d.synopsis,
+  // New two-field model (Dec 2026). Prefer longDescription; fall back to the
+  // legacy synopsis column so rows published before the migration still
+  // render. shortDescription is a separate field used by poster subtitles.
+  synopsis: (d.longDescription as string | undefined) ?? d.synopsis ?? '',
+  shortDescription: (d.shortDescription as string | undefined) ?? undefined,
   genres: (d.genres ?? []).map(toGenre).filter((g): g is Genre => !!g),
   language: toLanguage(d.languageOriginal),
   countryOfOrigin: d.countryOfOrigin?.trim() || undefined,
