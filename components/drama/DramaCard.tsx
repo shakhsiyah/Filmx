@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
@@ -46,13 +45,6 @@ export function DramaCard({
       borderRadius: radius.md,
       overflow: 'hidden',
       backgroundColor: colors.surface,
-    },
-    posterOverlay: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: '55%',
     },
     badgeRow: {
       position: 'absolute',
@@ -127,7 +119,6 @@ export function DramaCard({
     <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
       <View style={[styles.imageWrapper, { width: w, height: h }]}>
         <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
-        <LinearGradient colors={colors.posterGradient} style={styles.posterOverlay} />
 
         <View style={styles.badgeRow}>
           {drama.isExclusive ? <Badge tone="new" label="Original" /> : null}

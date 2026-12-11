@@ -98,6 +98,10 @@ export type Drama = {
   portraitUrl: string;
   backdropUrl: string;
   trailerUrl?: string;
+  // Multiple trailer clips (CMS `trailers` array). First entry mirrors the
+  // legacy `trailerUrl` for back-compat. Each clip may ship a dedicated 16:9
+  // thumbnail; falls back to drama cover art in the UI when empty.
+  trailers?: Array<{ url: string; label?: string; thumbnailUrl?: string }>;
   cast: CastMember[];
 };
 

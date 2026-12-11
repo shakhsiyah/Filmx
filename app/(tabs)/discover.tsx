@@ -19,19 +19,63 @@ const CACHE_KEY = '@filmx/discover_feed_v1';
 /**
  * Discover tab — DramaBox-style vertical trailer feed.
  *
- * Each page is a full-screen auto-playing trailer with overlay info and a
- * Watch Full Series CTA. Swipe up/down to switch dramas. Only dramas that
- * have a `trailerUrl` show up; others are filtered out silently so the feed
- * never contains an empty video slot.
+ * Each page is a full-screen auto-playing *trailer* (never an episode). Dramas
+ * with multiple trailers in the CMS contribute one page per clip, so the user
+ * sees variety even inside a small catalogue. Dramas with no trailer at all
+ * are filtered out silently.
+ *
+ * The feed is shuffled on each load with popular dramas weighted toward the
+ * front — so repeat visits keep feeling fresh without hiding the hits.
  *
  * Virtualisation: FlatList's windowSize keeps mounted items small, and
  * each item gates its <Video> on isActive/isNeighbour so at most three
  * players are alive at once.
  */
+
+type FeedEntry = {
+  // Stable per-entry id = dramaId + trailer index; survives resorts.
+  id: string;
+  drama: Drama;
+  trailerUrl: string;
+  trailerLabel?: string;
+};
+
+// Flatten each drama's trailers[] into individual feed entries. Falls back to
+// the legacy single `trailerUrl` when the CMS array hasn't been populated.
+function buildEntries(dramas: Drama[]): FeedEntry[] {
+  const out: FeedEntry[] = [];
+  for (const d of dramas) {
+    const clips = d.trailers && d.trailers.length > 0
+      ? d.trailers
+      : d.trailerUrl
+        ? [{ url: d.trailerUrl }]
+        : [];
+    clips.forEach((t, i) => {
+      if (t.url) out.push({ id: `${d.id}:${i}`, drama: d, trailerUrl: t.url, trailerLabel: t.label });
+    });
+  }
+  return out;
+}
+
+// Light "popular + random" ordering — not strict rank. Popular dramas are
+// twice as likely to appear in the first half, but every page is otherwise
+// a plain shuffle so successive visits don't feel canned.
+function orderForDiscover(entries: FeedEntry[]): FeedEntry[] {
+  const withScore = entries.map((e) => {
+    const trending = e.drama.trending ? 2 : 0;
+    const top = e.drama.topTenRank ? 1 : 0;
+    // Random jitter dominates so the order is fresh every mount.
+    const jitter = Math.random();
+    return { e, score: trending + top + jitter };
+  });
+  withScore.sort((a, b) => b.score - a.score);
+  return withScore.map(({ e }) => e);
+}
+
 function DiscoverScreen() {
   const { colors } = useTheme();
   const isTablet = useIsTablet();
-  const [feed, setFeed] = useState<Drama[]>([]);
+  const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -61,9 +105,9 @@ function DiscoverScreen() {
           const raw = await AsyncStorage.getItem(CACHE_KEY);
           if (raw && !cancelled) {
             const cached: Drama[] = JSON.parse(raw);
-            const withTrailer = cached.filter((d) => d.trailerUrl);
-            if (withTrailer.length > 0) {
-              setFeed(withTrailer);
+            const entries = orderForDiscover(buildEntries(cached));
+            if (entries.length > 0) {
+              setFeed(entries);
               setLoading(false);
             }
           }
@@ -73,8 +117,7 @@ function DiscoverScreen() {
       try {
         const all = await content.listDramas({ limit: 50 });
         if (cancelled) return;
-        const withTrailer = all.filter((d) => d.trailerUrl);
-        setFeed(withTrailer);
+        setFeed(orderForDiscover(buildEntries(all)));
         setLoading(false);
         if (!shouldUseMockContent()) {
           AsyncStorage.setItem(CACHE_KEY, JSON.stringify(all)).catch(() => {});
@@ -95,7 +138,7 @@ function DiscoverScreen() {
     }
   }).current;
 
-  const listRef = useRef<FlatList<Drama> | null>(null);
+  const listRef = useRef<FlatList<FeedEntry> | null>(null);
   // Guard so a trailer that fires onEnd twice in quick succession (rare but
   // happens with some HLS streams) only triggers one scroll.
   const advancingRef = useRef(false);
@@ -111,9 +154,10 @@ function DiscoverScreen() {
   }, [activeIndex, feed.length]);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: Drama; index: number }) => (
+    ({ item, index }: { item: FeedEntry; index: number }) => (
       <DiscoverFeedItem
-        drama={item}
+        drama={item.drama}
+        trailerUrl={item.trailerUrl}
         // Only active + screen-focused pages play; everything else pauses.
         isActive={index === activeIndex && screenFocused}
         isNeighbour={Math.abs(index - activeIndex) === 1}
@@ -128,7 +172,7 @@ function DiscoverScreen() {
     [activeIndex, muted, advanceToNext, screenFocused, dims.w, dims.h, isTablet],
   );
 
-  const keyExtractor = useCallback((d: Drama) => d.id, []);
+  const keyExtractor = useCallback((e: FeedEntry) => e.id, []);
   const getItemLayout = useCallback(
     (_: any, index: number) => ({
       length: dims.h,

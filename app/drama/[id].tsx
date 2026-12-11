@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Image } from 'expo-image';
+import Video from 'react-native-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -76,13 +77,16 @@ function GenreIcon({ genre, color, size = 14 }: { genre: string; color: string; 
   return <MaterialCommunityIcons name={name as any} size={size} color={color} />;
 }
 
-type Tab = 'episodes' | 'more';
+type Tab = 'episodes' | 'trailer' | 'more';
 
 function DramaDetailsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<Tab>('episodes');
+  // Modal trailer-player: null = closed, otherwise the index of the trailer
+  // being played from the Trailer tab's thumbnail grid.
+  const [playingTrailer, setPlayingTrailer] = useState<number | null>(null);
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
@@ -265,8 +269,18 @@ function DramaDetailsScreen() {
     Share.share({ title: drama.title, message: `Watching "${drama.title}" on Origin Max. ${drama.tagline ?? ''}` });
 
   const epCount = episodes.length || drama.episodeCount;
+  // Resolved list of trailers — prefer the CMS array, fall back to the legacy
+  // single `trailerUrl`. Plain const (not useMemo) because this lives below
+  // early-return guards; adding a hook here would break Rules of Hooks.
+  const trailerList: Array<{ url: string; label?: string }> =
+    drama.trailers && drama.trailers.length > 0
+      ? drama.trailers
+      : drama.trailerUrl
+        ? [{ url: drama.trailerUrl }]
+        : [];
   const TABS: { key: Tab; label: string }[] = [
     { key: 'episodes', label: `Episodes (${epCount})` },
+    ...(trailerList.length > 0 ? [{ key: 'trailer' as Tab, label: 'Trailer' }] : []),
     { key: 'more', label: 'More Like This' },
   ];
 
@@ -424,6 +438,74 @@ function DramaDetailsScreen() {
           </View>
         )}
 
+        {activeTab === 'trailer' && trailerList.length > 0 && (
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+            {trailerList.map((t, i) => (
+              <Pressable
+                key={`${t.url}-${i}`}
+                onPress={() => setPlayingTrailer(i)}
+                style={({ pressed }) => [
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.md,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    width: 140,
+                    aspectRatio: 16 / 9,
+                    backgroundColor: '#000',
+                    borderRadius: 8,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Image
+                    source={{ uri: t.thumbnailUrl || drama.backdropUrl || drama.portraitUrl }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                  />
+                  <LinearGradient
+                    colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.55)']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: '50%',
+                      left: '50%',
+                      marginLeft: -16,
+                      marginTop: -16,
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: 'rgba(0,0,0,0.6)',
+                      borderWidth: 1,
+                      borderColor: GOLD.champagne,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="play" size={16} color={GOLD.champagne} />
+                  </View>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyBold" style={{ color: '#fff' }}>
+                    {`Trailer ${i + 1}`}
+                  </Text>
+                  {t.label ? (
+                    <Text variant="small" muted style={{ marginTop: 2 }} numberOfLines={1}>
+                      {t.label}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
         {activeTab === 'more' && (
           similar.length > 0 ? (
             <Carousel
@@ -440,6 +522,51 @@ function DramaDetailsScreen() {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Full-screen trailer-player modal — opened by tapping a trailer
+          thumbnail in the Trailer tab. Keeps the user inside the drama detail
+          screen while watching. */}
+      <Modal
+        visible={playingTrailer !== null}
+        animationType="fade"
+        transparent={false}
+        onRequestClose={() => setPlayingTrailer(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          {playingTrailer !== null && trailerList[playingTrailer] ? (
+            <Video
+              source={{ uri: trailerList[playingTrailer].url }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="contain"
+              controls
+              paused={false}
+              ignoreSilentSwitch="ignore"
+              onEnd={() => setPlayingTrailer(null)}
+            />
+          ) : null}
+          <SafeAreaView
+            edges={['top']}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0 }}
+            pointerEvents="box-none"
+          >
+            <Pressable
+              onPress={() => setPlayingTrailer(null)}
+              hitSlop={12}
+              style={{
+                margin: spacing.md,
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: 'rgba(0,0,0,0.55)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="close" size={22} color="#fff" />
+            </Pressable>
+          </SafeAreaView>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -32,6 +32,11 @@ type Props = {
   // Tablets render the video inside a centred 9:16 portrait frame with black
   // letterboxing on each side (plus no bottom-tab-bar offset).
   isTablet?: boolean;
+  // Specific trailer URL to play for this feed slot. Discover flattens each
+  // drama's `trailers[]` so a single drama can appear multiple times with a
+  // different clip per page. Falls back to `drama.trailerUrl` for callers that
+  // don't opt-in.
+  trailerUrl?: string;
 };
 
 /**
@@ -52,6 +57,7 @@ export function DiscoverFeedItem({
   width = WINDOW_WIDTH,
   height = WINDOW_HEIGHT,
   isTablet = false,
+  trailerUrl,
 }: Props) {
   const { colors } = useTheme();
   const videoRef = useRef<VideoRef | null>(null);
@@ -190,7 +196,7 @@ export function DiscoverFeedItem({
   }), [colors, TAB_BAR_HEIGHT, width, height, frameW, frameH, isTablet]);
 
   const mountVideo = isActive || isNeighbour;
-  const videoUrl = drama.trailerUrl;
+  const videoUrl = trailerUrl ?? drama.trailerUrl;
 
   const share = async () => {
     try {

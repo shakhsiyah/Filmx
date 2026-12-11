@@ -61,6 +61,36 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   // Prefer the direct-to-R2 trailerUrl (set by R2TrailerUploader admin UI).
   // Fall back to the legacy `trailer` media relation for older rows.
   trailerUrl: (d.trailerUrl?.trim() || asMediaUrl(d.trailer)) || undefined,
+  // New multi-trailer array from CMS. If present, iterate all entries;
+  // otherwise synthesise a single-entry list from the legacy trailerUrl so
+  // the mobile Trailer tab works for both shapes.
+  trailers: (() => {
+    const raw = (d as any).trailers;
+    if (__DEV__) {
+      // Always log so we can tell: missing field (undefined) vs 1-entry array
+      // vs 2-entry array. Common causes of "only 1 trailer shows":
+      //   • drama not republished after adding (API returns old data)
+      //   • CMS not restarted after schema change (field absent entirely)
+      //   • second row saved with empty URL (filtered out below)
+      console.log('[content] trailers raw for drama', d.id, {
+        type: Array.isArray(raw) ? `array(${raw.length})` : typeof raw,
+        value: raw,
+        legacyTrailerUrl: d.trailerUrl ?? null,
+      });
+    }
+    const arr = Array.isArray(raw)
+      ? raw
+          .map((t: any) => ({
+            url: (t?.url ?? '').trim(),
+            label: t?.label ?? undefined,
+            thumbnailUrl: t?.thumbnailUrl?.trim() || undefined,
+          }))
+          .filter((t: any) => t.url.length > 0)
+      : [];
+    if (arr.length > 0) return arr;
+    const legacy = (d.trailerUrl?.trim() || asMediaUrl(d.trailer)) || '';
+    return legacy ? [{ url: legacy }] : undefined;
+  })(),
   cast: (d.cast ?? [])
     .map((c) => {
       // Payload returns the raw ID (string OR number) when it couldn't populate

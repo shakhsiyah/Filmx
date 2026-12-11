@@ -83,6 +83,13 @@ export type PayloadDrama = {
   // Trailer: also R2-direct. Legacy `trailer` Media relation kept too.
   trailer?: PayloadMedia | string;
   trailerUrl?: string;
+  // Multi-trailer array (newer schema). First entry mirrors trailerUrl via
+  // the Dramas beforeChange hook for back-compat.
+  trailers?: Array<{
+    label?: string;
+    url?: string;
+    thumbnailUrl?: string;
+  }>;
   genres: (PayloadGenre | string)[];
   languageOriginal: PayloadLanguage | string;
   availableLanguages?: (PayloadLanguage | string)[];

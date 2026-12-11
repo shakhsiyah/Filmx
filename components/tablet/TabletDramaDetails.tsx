@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, Share } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Share, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
+import Video from 'react-native-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
@@ -21,7 +22,7 @@ import { useDeviceLayout } from '@/lib/useDeviceLayout';
 import { PosterGrid, playDrama } from './TabletParts';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
 
-type Tab = 'episodes' | 'more';
+type Tab = 'episodes' | 'trailer' | 'more';
 
 // Semantic icon per genre — matches the phone drama detail screen.
 const GENRE_ICONS: Record<string, string> = {
@@ -138,6 +139,8 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
   const { width, isLandscape } = useDeviceLayout();
   const { drama, episodes, similar, loading, error } = useDramaDetails(id);
   const [tab, setTab] = useState<Tab>('episodes');
+  // Modal trailer-player — index into trailerList, or null = closed.
+  const [playingTrailer, setPlayingTrailer] = useState<number | null>(null);
 
   const favorites = useAppStore((s) => s.favorites);
   const watchlist = useAppStore((s) => s.watchlist);
@@ -275,8 +278,17 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
     startDownload({ episode: ep, dramaId: drama.id, dramaTitle: drama.title, siblings: episodes });
   };
 
+  // Resolved trailer list — prefer the CMS `trailers` array, fall back to
+  // the legacy single `trailerUrl`. Tab is hidden when empty.
+  const trailerList: Array<{ url: string; label?: string }> =
+    drama.trailers && drama.trailers.length > 0
+      ? drama.trailers
+      : drama.trailerUrl
+        ? [{ url: drama.trailerUrl }]
+        : [];
   const TABS: { key: Tab; label: string }[] = [
     { key: 'episodes', label: `Episodes (${epCount})` },
+    ...(trailerList.length > 0 ? [{ key: 'trailer' as Tab, label: 'Trailer' }] : []),
     { key: 'more', label: 'More Like This' },
   ];
 
@@ -441,6 +453,74 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
         </View>
       ) : null}
 
+      {tab === 'trailer' && trailerList.length > 0 ? (
+        <View style={{ gap: spacing.md }}>
+          {trailerList.map((t, i) => (
+            <Pressable
+              key={`${t.url}-${i}`}
+              onPress={() => setPlayingTrailer(i)}
+              style={({ pressed }) => [
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.lg,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  width: 180,
+                  aspectRatio: 16 / 9,
+                  backgroundColor: '#000',
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <Image
+                  source={{ uri: t.thumbnailUrl || drama.backdropUrl || drama.portraitUrl }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                />
+                <LinearGradient
+                  colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.55)']}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    marginLeft: -18,
+                    marginTop: -18,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    borderWidth: 1,
+                    borderColor: GOLD.champagne,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="play" size={18} color={GOLD.champagne} />
+                </View>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="title" style={{ color: '#fff' }}>
+                  {`Trailer ${i + 1}`}
+                </Text>
+                {t.label ? (
+                  <Text variant="body" muted style={{ marginTop: 4 }} numberOfLines={1}>
+                    {t.label}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       {tab === 'more' ? (
         similar.length > 0 ? (
           <PosterGrid dramas={similar.slice(0, rightWidth > 560 ? 5 : 4)} columns={rightWidth > 560 ? 5 : 4} width={rightWidth} />
@@ -453,6 +533,51 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
     </View>
   );
 
+  // Shared trailer-player modal — rendered for both landscape and portrait
+  // layouts so tapping a thumbnail in the Trailer tab opens an overlay
+  // without leaving the drama detail screen.
+  const trailerModal = (
+    <Modal
+      visible={playingTrailer !== null}
+      animationType="fade"
+      transparent={false}
+      onRequestClose={() => setPlayingTrailer(null)}
+    >
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        {playingTrailer !== null && trailerList[playingTrailer] ? (
+          <Video
+            source={{ uri: trailerList[playingTrailer].url }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="contain"
+            controls
+            paused={false}
+            ignoreSilentSwitch="ignore"
+            onEnd={() => setPlayingTrailer(null)}
+          />
+        ) : null}
+        <View
+          style={{ position: 'absolute', top: insets.top + spacing.md, left: insets.left + spacing.lg }}
+          pointerEvents="box-none"
+        >
+          <Pressable
+            onPress={() => setPlayingTrailer(null)}
+            hitSlop={12}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: 'rgba(0,0,0,0.55)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="close" size={24} color="#fff" />
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+
   if (isLandscape) {
     return (
       <ForceDarkTheme>
@@ -460,6 +585,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
           {hero}
           <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>{body}</ScrollView>
         </View>
+        {trailerModal}
       </ForceDarkTheme>
     );
   }
@@ -471,6 +597,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
         <View style={{ alignItems: 'center' }}>{hero}</View>
         {body}
       </ScrollView>
+      {trailerModal}
     </ForceDarkTheme>
   );
 }
