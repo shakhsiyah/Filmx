@@ -272,7 +272,7 @@ function DramaDetailsScreen() {
   // Resolved list of trailers — prefer the CMS array, fall back to the legacy
   // single `trailerUrl`. Plain const (not useMemo) because this lives below
   // early-return guards; adding a hook here would break Rules of Hooks.
-  const trailerList: Array<{ url: string; label?: string }> =
+  const trailerList: Array<{ url: string; label?: string; thumbnailUrl?: string }> =
     drama.trailers && drama.trailers.length > 0
       ? drama.trailers
       : drama.trailerUrl
