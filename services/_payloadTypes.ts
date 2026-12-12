@@ -44,6 +44,9 @@ export type PayloadGenre = {
   description?: string;
   coverImage?: PayloadMedia | string;
   sortOrder?: number;
+  // Self-reference: subgenres point at their parent main genre. Mains have
+  // this unset. Depth ≥ 1 populates it as a full object, otherwise an id/null.
+  parent?: PayloadGenre | string | null;
 };
 
 export type PayloadCastMember = {

@@ -1,16 +1,10 @@
-export type Genre =
-  | 'Romance'
-  | 'Billionaire'
-  | 'CEO'
-  | 'Revenge'
-  | 'Werewolf'
-  | 'Fantasy'
-  | 'Thriller'
-  | 'Family'
-  | 'Historical'
-  | 'Comedy'
-  | 'Action'
-  | 'Mystery';
+// Genre names come from the CMS Genres collection — anything staff type in
+// Payload is a valid genre on mobile. Previously this was a closed union of
+// hand-picked labels and the mapper dropped unknown names, which meant new
+// genres (Adventure, Documentary, Horror, …) silently disappeared from the
+// search filter until the type was widened. Treating it as a free-form
+// string keeps the CMS as the single source of truth.
+export type Genre = string;
 
 export type Language = 'English' | 'Spanish' | 'Portuguese' | 'French' | 'German' | 'Indonesian';
 

@@ -12,15 +12,26 @@ import {
 // --- Payload → mobile mappers ---------------------------------------------
 
 const toGenre = (g: PayloadGenre | string): Genre | null => {
+  // A string means Payload returned only the relation ID (depth=0). We can't
+  // resolve the name without another query — drop it rather than show the id.
   if (typeof g === 'string') return null;
-  // Our mobile Genre type is a closed union of hand-picked labels.
-  // Any new genre added in Payload that isn't in the union will be dropped
-  // until the mobile type is widened.
-  const allowed: Genre[] = [
-    'Romance', 'Billionaire', 'CEO', 'Revenge', 'Werewolf',
-    'Fantasy', 'Thriller', 'Family', 'Historical', 'Comedy', 'Action', 'Mystery',
-  ];
-  return (allowed as string[]).includes(g.name) ? (g.name as Genre) : null;
+  const name = g.name?.trim();
+  return name ? name : null;
+};
+
+// Expand a drama's genre tag into [subgenre, parentMainGenre]. The CMS
+// Genres table is hierarchical (a subgenre like "Survival" has `parent:
+// Adventure`). Mobile search/filter matches drama.genres as a flat list, so
+// tagging a drama with only "Survival" would otherwise miss when the user
+// searches "Adventure". Including the parent name here makes both the
+// specific subgenre AND the broader main genre findable.
+const expandGenre = (g: PayloadGenre | string): string[] => {
+  const main = toGenre(g);
+  if (!main) return [];
+  const parent = typeof g === 'object' && g.parent && typeof g.parent === 'object'
+    ? g.parent.name?.trim()
+    : null;
+  return parent ? [main, parent] : [main];
 };
 
 const toLanguage = (l: PayloadLanguage | string): Language => {
@@ -38,7 +49,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   // render. shortDescription is a separate field used by poster subtitles.
   synopsis: (d.longDescription as string | undefined) ?? d.synopsis ?? '',
   shortDescription: (d.shortDescription as string | undefined) ?? undefined,
-  genres: (d.genres ?? []).map(toGenre).filter((g): g is Genre => !!g),
+  genres: Array.from(new Set((d.genres ?? []).flatMap(expandGenre))),
   language: toLanguage(d.languageOriginal),
   countryOfOrigin: d.countryOfOrigin?.trim() || undefined,
   releasedAt: d.releaseDate,
@@ -287,13 +298,17 @@ export const listTrending = async (): Promise<Drama[]> => listDramas({ featured:
 // Genre names from the Payload `genres` collection, used to render the
 // BROWSE GENRES chips on the search screen. Sorted by sortOrder then name.
 // Fire-and-forget: if Payload is unreachable, the caller can fall back to
-// the static data/GENRES list.
+// the static data/GENRES list. Only MAIN genres are returned — the Genres
+// collection stores mains + subgenres in one table, distinguished by the
+// `parent` relationship (mains have parent: null). Subgenres would otherwise
+// pollute the Browse Genres chip row on the search screen.
 export const listGenres = async (): Promise<string[]> => {
   if (shouldUseMockContent()) return [];
   try {
     const res = await payload.find<{ id: string; name: string; sortOrder?: number }>('genres', {
       sort: 'sortOrder,name',
-      limit: 50,
+      limit: 100,
+      where: { parent: { exists: false } },
     });
     return res.docs.map((g) => g.name).filter(Boolean);
   } catch {
