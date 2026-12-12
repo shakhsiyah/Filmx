@@ -17,8 +17,8 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
-import { GENRES } from '@/data';
-import type { Drama, Episode, Genre } from '@/data/types';
+import { GENRES as GENRES_FALLBACK } from '@/data';
+import type { Drama, Episode } from '@/data/types';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import { supabase } from '@/lib/supabase';
@@ -33,6 +33,10 @@ function HomeScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [dramas, setDramas] = useState<Drama[]>([]);
+  // Main-genre chips, driven by the CMS Genres collection (parent IS NULL).
+  // Falls back to the static list while the network request is in flight so
+  // the chip row never renders empty on cold start.
+  const [genres, setGenres] = useState<string[]>(() => [...GENRES_FALLBACK]);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     center: { alignItems: 'center', justifyContent: 'center' },
@@ -88,6 +92,15 @@ function HomeScreen() {
       }
     })();
     return () => { cancelled = true; };
+  }, []);
+
+  // Pull main-genre chips from Payload so content admins can add / reorder
+  // them without an app release. `listGenres` already filters to parent-less
+  // (main) genres. Empty response leaves the static fallback in place.
+  useEffect(() => {
+    content.listGenres()
+      .then((list) => { if (list.length > 0) setGenres(list); })
+      .catch(() => {});
   }, []);
 
   // Stable key representing the set of dramas that have continue-watching entries.
@@ -251,9 +264,6 @@ function HomeScreen() {
   const newReleases = [...dramasWithViews].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 12);
   const popular = dramasWithViews.slice(0, 12);
   const exclusives = dramasWithViews.filter((d) => d.isExclusive);
-  const genreOf = (g: Genre) => dramasWithViews.filter((d) => d.genres.includes(g)).slice(0, 10);
-  const genreRomance = genreOf('Romance');
-  const genreWerewolf = genreOf('Werewolf');
 
   return (
     <View style={styles.container}>
@@ -266,12 +276,12 @@ function HomeScreen() {
 
         <View style={styles.chipsRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
-            {['All', ...GENRES.slice(0, 6)].map((g, i) => (
+            {['All', ...genres].map((g, i) => (
               <Chip
                 key={g}
                 label={g}
                 active={i === 0}
-                onPress={() => (i === 0 ? null : router.push({ pathname: '/search', params: { q: g } }))}
+                onPress={() => (i === 0 ? null : router.push({ pathname: '/search', params: { genre: g } }))}
               />
             ))}
           </ScrollView>
@@ -306,12 +316,6 @@ function HomeScreen() {
         <CarouselSection title="Popular Short Dramas" dramas={popular} variant="poster" />
         {exclusives.length > 0 && (
           <CarouselSection title="Origin Max Originals" subtitle="Exclusive only on Origin Max" dramas={exclusives} variant="posterLarge" />
-        )}
-        {genreRomance.length > 0 && (
-          <CarouselSection title="Romance" dramas={genreRomance} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />
-        )}
-        {genreWerewolf.length > 0 && (
-          <CarouselSection title="Werewolf" dramas={genreWerewolf} variant="poster" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
         )}
       </ScrollView>
     </View>

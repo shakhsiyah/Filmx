@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
-import { GENRES } from '@/data';
-import type { Genre } from '@/data/types';
+import { GENRES as GENRES_FALLBACK } from '@/data';
+import * as content from '@/services/content';
 import { useAppStore } from '@/store/useAppStore';
 import { tablet } from './tokens';
 import {
@@ -36,12 +36,20 @@ export function TabletHome() {
   const continueItems = useContinueItems(dramas);
   const user = useAppStore((s) => s.user);
 
+  // Main-genre chips, driven by the CMS Genres collection. Falls back to the
+  // static list while the fetch is in flight so the row never flashes empty.
+  const [genres, setGenres] = useState<string[]>(() => [...GENRES_FALLBACK]);
+  useEffect(() => {
+    content.listGenres()
+      .then((list) => { if (list.length > 0) setGenres(list); })
+      .catch(() => {});
+  }, []);
+
   const sections = useMemo(() => {
     // Hero + Trending show ONLY dramas explicitly marked Featured in the
     // admin — no fallback to arbitrary dramas, so staff always control what
     // appears here. Both sections are hidden entirely when the lists are empty.
     const featured = dramas.filter((d) => d.trending);
-    const genreOf = (g: Genre) => dramas.filter((d) => d.genres.includes(g)).slice(0, 14);
     return {
       hero: featured,
       trending: featured,
@@ -49,8 +57,6 @@ export function TabletHome() {
       newReleases: [...dramas].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt)).slice(0, 14),
       popular: dramas.slice(0, 14),
       exclusives: dramas.filter((d) => d.isExclusive),
-      romance: genreOf('Romance'),
-      werewolf: genreOf('Werewolf'),
     };
   }, [dramas]);
 
@@ -144,12 +150,12 @@ export function TabletHome() {
           style={{ marginHorizontal: -tablet.pagePadding, marginBottom: spacing.xl }}
           contentContainerStyle={{ paddingHorizontal: tablet.pagePadding }}
         >
-          {['All', ...GENRES.slice(0, 8)].map((g, i) => (
+          {['All', ...genres].map((g, i) => (
             <Chip
               key={g}
               label={g}
               active={i === 0}
-              onPress={() => (i === 0 ? null : router.push({ pathname: '/search', params: { q: g } }))}
+              onPress={() => (i === 0 ? null : router.push({ pathname: '/search', params: { genre: g } }))}
             />
           ))}
         </ScrollView>
@@ -196,19 +202,6 @@ export function TabletHome() {
           </View>
         ) : null}
 
-        {sections.romance.length > 0 ? (
-          <View style={styles.section}>
-            <SectionTitle title="Romance" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Romance' } })} />
-            <PosterRow dramas={sections.romance} columns={columns} width={contentWidth} />
-          </View>
-        ) : null}
-
-        {sections.werewolf.length > 0 ? (
-          <View style={styles.section}>
-            <SectionTitle title="Werewolf" onSeeAll={() => router.push({ pathname: '/search', params: { q: 'Werewolf' } })} />
-            <PosterRow dramas={sections.werewolf} columns={columns} width={contentWidth} />
-          </View>
-        ) : null}
       </ScrollView>
     </View>
   );

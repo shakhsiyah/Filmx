@@ -19,20 +19,6 @@ const toGenre = (g: PayloadGenre | string): Genre | null => {
   return name ? name : null;
 };
 
-// Expand a drama's genre tag into [subgenre, parentMainGenre]. The CMS
-// Genres table is hierarchical (a subgenre like "Survival" has `parent:
-// Adventure`). Mobile search/filter matches drama.genres as a flat list, so
-// tagging a drama with only "Survival" would otherwise miss when the user
-// searches "Adventure". Including the parent name here makes both the
-// specific subgenre AND the broader main genre findable.
-const expandGenre = (g: PayloadGenre | string): string[] => {
-  const main = toGenre(g);
-  if (!main) return [];
-  const parent = typeof g === 'object' && g.parent && typeof g.parent === 'object'
-    ? g.parent.name?.trim()
-    : null;
-  return parent ? [main, parent] : [main];
-};
 
 const toLanguage = (l: PayloadLanguage | string): Language => {
   if (typeof l === 'string') return 'English';
@@ -49,7 +35,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   // render. shortDescription is a separate field used by poster subtitles.
   synopsis: (d.longDescription as string | undefined) ?? d.synopsis ?? '',
   shortDescription: (d.shortDescription as string | undefined) ?? undefined,
-  genres: Array.from(new Set((d.genres ?? []).flatMap(expandGenre))),
+  genres: (d.genres ?? []).map(toGenre).filter((g): g is string => g !== null),
   language: toLanguage(d.languageOriginal),
   countryOfOrigin: d.countryOfOrigin?.trim() || undefined,
   releasedAt: d.releaseDate,

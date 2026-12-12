@@ -24,8 +24,12 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (COLUMNS - 1)) 
 export default function SearchScreen() {
   const { colors } = useTheme();
   const activeProfileId = useAppStore((s) => s.activeProfileId);
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, genre } = useLocalSearchParams<{ q?: string; genre?: string }>();
   const [query, setQuery] = useState(q ?? '');
+  // When set, results are filtered by strict (case-insensitive) genre
+  // equality — not the free-text match. Set by genre chips on home / the
+  // Browse Genres grid, cleared the moment the user starts typing.
+  const [genreFilter, setGenreFilter] = useState<string | null>(genre ?? null);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     header: {
@@ -83,7 +87,8 @@ export default function SearchScreen() {
   // array while the fetch is in flight or if Payload is unreachable.
   const [genres, setGenres] = useState<string[]>(() => [...GENRES_FALLBACK]);
 
-  useEffect(() => { if (q) setQuery(q); }, [q]);
+  useEffect(() => { if (q) { setQuery(q); setGenreFilter(null); } }, [q]);
+  useEffect(() => { if (genre) { setGenreFilter(genre); setQuery(''); } }, [genre]);
 
   // Load all three suggestion lists from Supabase in parallel. Failures leave
   // the respective list empty so the section just hides.
@@ -142,18 +147,25 @@ export default function SearchScreen() {
     return () => { cancelled = true; };
   }, []);
 
-  // In-memory filter — pure, synchronous, instant. Same matching logic as
-  // the old content.searchDramas (title / synopsis / genres / cast).
+  // In-memory filter — pure, synchronous, instant.
+  //   • genreFilter set → strict case-insensitive equality on d.genres.
+  //     Used by genre chips so tapping "Historical" never pulls in a drama
+  //     whose synopsis merely contains the word "historical".
+  //   • otherwise → free-text match across title / synopsis / genres / cast.
   const results = useMemo<Drama[]>(() => {
+    if (genreFilter) {
+      const g = genreFilter.toLowerCase();
+      return allDramas.filter((d) => d.genres.some((x) => x.toLowerCase() === g));
+    }
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return allDramas.filter((d) =>
       d.title.toLowerCase().includes(q) ||
       (d.synopsis ?? '').toLowerCase().includes(q) ||
-      d.genres.some((g) => g.toLowerCase().includes(q)) ||
+      d.genres.some((x) => x.toLowerCase().includes(q)) ||
       (d.cast ?? []).some((c) => (c?.name ?? '').toLowerCase().includes(q)),
     );
-  }, [query, allDramas]);
+  }, [query, genreFilter, allDramas]);
 
   // Log successful searches (fire-and-forget) so they bubble into
   // Trending / Popular. Runs AFTER results settle to avoid spamming the
@@ -175,12 +187,21 @@ export default function SearchScreen() {
         <View style={{ flex: 1 }}>
           <SearchBar
             value={query}
-            onChangeText={setQuery}
-            onClear={() => setQuery('')}
+            onChangeText={(t) => { setGenreFilter(null); setQuery(t); }}
+            onClear={() => { setGenreFilter(null); setQuery(''); }}
             autoFocus
           />
         </View>
       </View>
+      {genreFilter ? (
+        <View style={[styles.tagRow, { marginTop: spacing.xs, marginBottom: spacing.sm }]}>
+          <Pressable onPress={() => setGenreFilter(null)} style={styles.tag}>
+            <Ionicons name="pricetag" size={12} color={colors.brand} style={{ marginRight: 6 }} />
+            <Text variant="caption">{genreFilter}</Text>
+            <Ionicons name="close" size={14} color={colors.textMuted} style={{ marginLeft: 6 }} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -188,7 +209,7 @@ export default function SearchScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 60 }}
       >
-        {query.length === 0 ? (
+        {query.length === 0 && !genreFilter ? (
           <View>
             {trending.length > 0 && (
               <>
@@ -240,7 +261,11 @@ export default function SearchScreen() {
             <Text variant="overline" muted style={styles.sectionLabel}>BROWSE GENRES</Text>
             <View style={[styles.tagRow, { marginBottom: spacing.xxl }]}>
               {genres.map((g) => (
-                <Pressable key={g} onPress={() => setQuery(g)} style={styles.genreTag}>
+                <Pressable
+                  key={g}
+                  onPress={() => { setQuery(''); setGenreFilter(g); }}
+                  style={styles.genreTag}
+                >
                   <Text variant="caption">{g}</Text>
                 </Pressable>
               ))}
@@ -257,7 +282,8 @@ export default function SearchScreen() {
         ) : (
           <View>
             <Text variant="caption" muted style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.sm }}>
-              {results.length} result{results.length === 1 ? '' : 's'} for "{query}"
+              {results.length} result{results.length === 1 ? '' : 's'}
+              {genreFilter ? ` in ${genreFilter}` : ` for "${query}"`}
             </Text>
             <View style={styles.grid}>
               {results.map((d, i) => (
