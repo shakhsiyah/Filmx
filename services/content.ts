@@ -52,8 +52,12 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   // fall back to the legacy Payload Media relations for dramas uploaded
   // before the R2 uploader landed. R2 URLs are already full-resolution
   // originals — no Payload imageSize transform needed.
-  posterUrl: d.posterUrl?.trim() || asMediaUrl(d.poster, 'poster') || '',
-  portraitUrl: d.posterUrl?.trim() || asMediaUrl(d.poster, 'card') || asMediaUrl(d.poster, 'poster') || '',
+  //
+  // posterUrl (9:16) → catalogue cards (DramaCard portrait tiles).
+  // portraitUrl (3:4 Detail Poster) → drama detail page hero background.
+  // Each falls back to the other so older dramas with only one image still show.
+  posterUrl: d.fullScreenPosterUrl?.trim() || d.posterUrl?.trim() || asMediaUrl(d.poster, 'poster') || '',
+  portraitUrl: d.posterUrl?.trim() || d.fullScreenPosterUrl?.trim() || asMediaUrl(d.poster, 'card') || asMediaUrl(d.poster, 'poster') || '',
   backdropUrl: d.coverUrl?.trim() || asMediaUrl(d.cover, 'card') || asMediaUrl(d.cover) || '',
   // Prefer the direct-to-R2 trailerUrl (set by R2TrailerUploader admin UI).
   // Fall back to the legacy `trailer` media relation for older rows.

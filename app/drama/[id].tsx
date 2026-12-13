@@ -299,13 +299,6 @@ function DramaDetailsScreen() {
             style={StyleSheet.absoluteFill}
             contentFit="cover"
           />
-          {/* Top fade for topbar readability + bottom fade to match bg */}
-          <LinearGradient
-            colors={['rgba(0,0,0,0.65)', 'transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.95)']}
-            locations={[0, 0.2, 0.7, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-
           {/* Top bar — back button on the left, AirPlay + share on the right.
               ORIGIN MAX / ORIGINAL SERIES wordmark intentionally omitted so
               the cover artwork reads cleanly. */}
