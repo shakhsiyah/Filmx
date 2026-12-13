@@ -84,6 +84,9 @@ const request = async <T>(path: string, init?: RequestInit, timeoutMs = 15_000):
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
+        // Tell the native HTTP stack (iOS NSURLSession, Android OkHttp) not to
+        // serve a stale cached response — always go to the origin for fresh data.
+        'Cache-Control': 'no-cache',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
         ...init?.headers,
       },

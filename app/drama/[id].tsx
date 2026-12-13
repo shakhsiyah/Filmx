@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Share, Dimensions, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import Video from 'react-native-video';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -194,8 +194,14 @@ function DramaDetailsScreen() {
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
 
+  // Set to true once the initial API load for the current id completes.
+  // Used by useFocusEffect below to skip the very first focus (which is already
+  // covered by the initial useEffect load) and avoid a double fetch.
+  const initialLoadDoneRef = useRef(false);
+
   useEffect(() => {
     if (!id) return;
+    initialLoadDoneRef.current = false;
     let cancelled = false;
     let seeded = false;
     (async () => {
@@ -235,6 +241,7 @@ function DramaDetailsScreen() {
         AsyncStorage.setItem(`@filmx/player_${d.id}_v1`, JSON.stringify({ drama: d, episodes: eps })).catch(() => {});
         prepareForPlayback(d.id);
         setSimilar(all.filter((x) => x.id !== d.id && x.genres.some((g) => d.genres.includes(g))).slice(0, 10));
+        initialLoadDoneRef.current = true;
       } catch (e) {
         if (!cancelled && !seeded) setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -243,6 +250,26 @@ function DramaDetailsScreen() {
     })();
     return () => { cancelled = true; };
   }, [id]);
+
+  // Silent background re-fetch when the screen regains focus (e.g. user returns
+  // from CMS after updating artwork or trailer thumbnail). Skips the first focus
+  // since the useEffect above already handles the initial load.
+  useFocusEffect(useCallback(() => {
+    if (!id || !initialLoadDoneRef.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const d = await content.getDrama(id);
+        if (cancelled || !d) return;
+        setDrama(d);
+        const eps = await content.listEpisodes(d.id);
+        if (cancelled) return;
+        setEpisodes(eps);
+        AsyncStorage.setItem(`@filmx/player_${d.id}_v1`, JSON.stringify({ drama: d, episodes: eps })).catch(() => {});
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [id]));
 
   if (loading) return <View style={styles.container} />;
 
