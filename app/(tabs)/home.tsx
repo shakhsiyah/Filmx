@@ -39,6 +39,10 @@ function HomeScreen() {
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     center: { alignItems: 'center', justifyContent: 'center' },
+    stickyHeader: {
+      backgroundColor: colors.bg,
+      zIndex: 10,
+    },
     chipsRow: {
       paddingVertical: spacing.md,
       marginTop: -spacing.md,
@@ -267,10 +271,10 @@ function HomeScreen() {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
+        <TopBar />
+      </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-        <View style={{ paddingTop: insets.top }}>
-          <TopBar />
-        </View>
         {heroList.length > 0 ? <RotatingHero dramas={heroList} /> : null}
 
         <View style={styles.chipsRow}>

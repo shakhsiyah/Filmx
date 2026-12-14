@@ -27,6 +27,19 @@ import * as userService from '@/services/user';
  */
 const AVATAR_SIZE = 108;
 
+const AVATAR_COLORS = ['#E44D26', '#F5A623', '#7B68EE', '#20B2AA', '#FF6B9D', '#4A90D9', '#50C878'];
+function getInitialsColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function EditProfileScreen() {
   const { colors } = useTheme();
   const storeUser = useAppStore((s) => s.user);
@@ -46,7 +59,12 @@ export default function EditProfileScreen() {
     },
     avatarPlaceholder: {
       alignItems: 'center', justifyContent: 'center',
-      borderWidth: 1, borderColor: colors.border,
+    },
+    initialsText: {
+      fontSize: 38,
+      fontWeight: '700',
+      color: '#fff',
+      letterSpacing: 1,
     },
     cameraBadge: {
       position: 'absolute', right: 0, bottom: 0,
@@ -160,7 +178,9 @@ export default function EditProfileScreen() {
         display_name: displayName.trim(),
         avatar_url: avatarUrl.trim() || null,
       });
-      setStoreUser({ name: displayName.trim(), avatarUrl: avatarUrl.trim() });
+      setStoreUser({ name: displayName.trim(), avatarUrl: avatarUrl.trim() || undefined });
+      // Re-sync store from DB so any other screen that reads the store sees the new values.
+      useAppStore.getState().hydrateFromServices(userId).catch(() => {});
       Alert.alert('Profile saved', 'Your changes are live.');
       router.back();
     } catch (e: any) {
@@ -194,8 +214,10 @@ export default function EditProfileScreen() {
                 {avatarUrl ? (
                   <Image source={{ uri: avatarUrl }} style={styles.avatar} />
                 ) : (
-                  <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                    <Ionicons name="person" size={44} color={colors.textMuted} />
+                  <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: getInitialsColor(displayName || storeUser.name || 'U') }]}>
+                    <Text style={styles.initialsText}>
+                      {getInitials(displayName || storeUser.name || 'U')}
+                    </Text>
                   </View>
                 )}
                 <View style={styles.cameraBadge}>

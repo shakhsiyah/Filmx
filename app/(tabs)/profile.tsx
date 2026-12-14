@@ -65,16 +65,12 @@ function ProfileScreen() {
   //
   // Avatar resolution order:
   //   1. Profile's own avatar_url (uploaded in-app or captured from OAuth)
-  //   2. Profile's selected preset PNG (the 12-tile picker)
-  //   3. Account owner's photo (only if no profile at all)
+  //   2. Account owner's photo (set via Edit Profile → Supabase Storage)
+  //   3. Profile's selected preset PNG (the 12-tile picker)
   //   4. Generic person icon
-  //
-  // Historically we fell back to the account photo whenever the profile
-  // had no upload — but Google returns an "S" initial placeholder for
-  // accounts without a real photo, which beat the user's picker choice.
   const headerName = activeProfile?.name ?? user.name;
   const headerPreset = activeProfile ? getAvatar(activeProfile.avatar_key) : null;
-  const headerAvatarUrl = activeProfile?.avatar_url ?? (!activeProfile ? user.avatarUrl : null);
+  const headerAvatarUrl = activeProfile?.avatar_url || user.avatarUrl || null;
   const vipActive = user.vipStatus === 'active';
   const [restoring, setRestoring] = React.useState(false);
   const styles = useMemo(() => StyleSheet.create({

@@ -46,7 +46,9 @@ export const updateProfile = async (
   patch: Partial<Pick<ProfileRow, 'display_name' | 'avatar_url' | 'country_code' | 'preferred_language'>>,
 ): Promise<void> => {
   if (shouldUseMock()) return;
-  const { error } = await supabase().from('profiles').update(patch).eq('id', userId);
+  const { error } = await supabase()
+    .from('profiles')
+    .upsert({ id: userId, ...patch }, { onConflict: 'id' });
   if (error) throw error;
 };
 
