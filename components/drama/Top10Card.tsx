@@ -15,7 +15,7 @@ type Props = {
 };
 
 const POSTER_W = theme.layout.cardWidth.md;
-const POSTER_H = Math.round(POSTER_W / theme.layout.posterAspect);
+const POSTER_H = Math.round(POSTER_W / theme.layout.posterVerticalAspect);
 
 export function Top10Card({ drama, rank }: Props) {
   const { colors } = useTheme();
@@ -69,7 +69,7 @@ export function Top10Card({ drama, rank }: Props) {
       style={({ pressed }) => [styles.wrap, pressed && { opacity: 0.85 }]}
     >
       <View style={styles.poster}>
-        <Image source={{ uri: drama.portraitUrl || drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={styles.rankBadge} pointerEvents="none">
           <Text style={styles.rankText}>{rank}</Text>
         </View>

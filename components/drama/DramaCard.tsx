@@ -111,9 +111,9 @@ export function DramaCard({
   const h =
     variant === 'wide' || variant === 'continue'
       ? Math.round(w / (16 / 9))
-      : Math.round(w / theme.layout.posterAspect);
+      : Math.round(w / theme.layout.posterVerticalAspect);
 
-  const imageUrl = variant === 'wide' || variant === 'continue' ? drama.backdropUrl : drama.portraitUrl || drama.posterUrl;
+  const imageUrl = variant === 'wide' || variant === 'continue' ? drama.backdropUrl : drama.posterUrl;
 
   return (
     <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
