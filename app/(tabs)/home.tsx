@@ -5,7 +5,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { TopBar } from '@/components/drama/TopBar';
-import { HeroBanner } from '@/components/drama/HeroBanner';
 import { RotatingHero } from '@/components/drama/RotatingHero';
 import { CarouselSection } from '@/components/drama/CarouselSection';
 import { SectionHeader } from '@/components/ui/SectionHeader';

@@ -14,6 +14,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMock } from '@/lib/env';
 import Video from 'react-native-video';
 import { useWarmupStore } from '@/services/playerWarmup';
+import { useOTAUpdate } from '@/hooks/useOTAUpdate';
+import { UpdateBanner } from '@/components/ui/UpdateBanner';
 
 // --- Debug: surface uncaught errors + unhandled promise rejections -----------
 // Remove once the crash is diagnosed.
@@ -256,6 +258,8 @@ export default function RootLayout() {
 // bar / backgrounds won't react to theme changes.
 function ThemedRoot() {
   const { colors: themed, resolvedMode } = useTheme();
+  const otaUpdate = useOTAUpdate();
+
   // Keep SystemUI (the native background behind React Native) in sync with
   // the theme so swipe-away areas / modal backdrops stay the right colour.
   useEffect(() => {
@@ -275,6 +279,7 @@ function ThemedRoot() {
   return (
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: themed.bg }}>
         <StatusBar style={resolvedMode === 'light' ? 'dark' : 'light'} />
+        <UpdateBanner update={otaUpdate} />
         {warmupUrl ? (
           <Video
             source={{

@@ -3,6 +3,13 @@
     "name": "Origin Max",
     "slug": "filmx",
     "version": "0.1.7",
+    "runtimeVersion": "0.1.7",
+    "updates": {
+      "url": "https://u.expo.dev/2be6d0a1-fa59-4fb5-8d9d-a7771127057d",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "scheme": "filmx",
     "userInterfaceStyle": "dark",

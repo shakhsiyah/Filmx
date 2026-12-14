@@ -1,102 +1,128 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, View, StyleSheet } from 'react-native';
-import { HeroBanner } from './HeroBanner';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Dimensions, FlatList, View, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Text } from '@/components/ui/Text';
+import { Button } from '@/components/ui/Button';
+import { useTheme } from '@/theme/ThemeContext';
+import { spacing } from '@/theme/spacing';
 import { Drama } from '@/data/types';
+import { prepareForPlayback } from '@/services/playerWarmup';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const HERO_HEIGHT = Math.round(SCREEN_WIDTH * (4 / 3));
 
 type Props = {
   dramas: Drama[];
-  /** ms between auto-advances. Default 6000 (Netflix-adjacent). */
+  /** ms between auto-advances. Default 6000. */
   intervalMs?: number;
-  /** ms for the crossfade. Default 400. */
-  fadeMs?: number;
 };
 
-/**
- * Home hero banner that cycles through the Featured-flagged dramas with a
- * crossfade. Single-drama lists render as a static HeroBanner (no timer).
- * Zero-length lists render nothing — caller should guard before mount.
- *
- * Only the `index` change triggers a fade. If the parent passes a new
- * `dramas` prop (e.g. because the catalog refetched with the same content)
- * we swap the visible drama silently — avoids the "hero reloads a few
- * times" flash you'd otherwise get on initial mount while the drama list
- * updates from cache → fresh fetch.
- */
-export function RotatingHero({ dramas, intervalMs = 6000, fadeMs = 400 }: Props) {
+export function RotatingHero({ dramas, intervalMs = 6000 }: Props) {
   const [index, setIndex] = useState(0);
-  const [visible, setVisible] = useState<Drama | undefined>(dramas[0]);
-  const opacity = useRef(new Animated.Value(1)).current;
+  const flatRef = useRef<FlatList<Drama>>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval>>();
+  const { colors } = useTheme();
 
-  // Keep a ref to the latest dramas so timers and animation callbacks
-  // always read the current list without re-subscribing on each update.
-  const dramasRef = useRef(dramas);
-  useEffect(() => { dramasRef.current = dramas; }, [dramas]);
-
-  // Serialised "which dramas are featured" fingerprint. Only true content
-  // changes cause this to flip — unrelated home re-renders don't.
-  const key = dramas.map((d) => d.id).join('|');
-
-  // When the featured set itself changes, reset to index 0 and swap the
-  // visible drama silently (no fade — it's not a rotation tick, it's a
-  // fresh content load).
-  useEffect(() => {
-    setIndex(0);
-    setVisible(dramasRef.current[0]);
-    opacity.setValue(1);
-  }, [key, opacity]);
-
-  // Auto-advance. Timer restarts only when the list length or interval
-  // changes, not when the dramas array reference changes.
-  useEffect(() => {
-    if (dramas.length <= 1) return;
-    const t = setInterval(() => {
-      setIndex((i) => (i + 1) % dramasRef.current.length);
-    }, intervalMs);
-    return () => clearInterval(t);
-  }, [dramas.length, intervalMs]);
-
-  // Crossfade on index changes ONLY. Not on dramas-reference changes.
-  // On the very first render index is 0 and visible already equals
-  // dramas[0], so the effect no-ops — no spurious fade on mount.
-  const firstRun = useRef(true);
-  useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
-    if (dramasRef.current.length <= 1) return;
-    Animated.timing(opacity, {
-      toValue: 0,
-      duration: fadeMs / 2,
-      useNativeDriver: true,
-    }).start(() => {
-      setVisible(dramasRef.current[index]);
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: fadeMs / 2,
-        useNativeDriver: true,
-      }).start();
+  const advance = useCallback(() => {
+    setIndex((i) => {
+      const next = (i + 1) % dramas.length;
+      flatRef.current?.scrollToIndex({ index: next, animated: true });
+      return next;
     });
-  }, [index, opacity, fadeMs]);
+  }, [dramas.length]);
+
+  const startTimer = useCallback(() => {
+    if (dramas.length <= 1) return;
+    clearInterval(intervalRef.current);
+    intervalRef.current = setInterval(advance, intervalMs);
+  }, [advance, dramas.length, intervalMs]);
+
+  useEffect(() => {
+    startTimer();
+    return () => clearInterval(intervalRef.current);
+  }, [startTimer]);
+
+  const onMomentumScrollEnd = useCallback(
+    (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+      const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+      setIndex(newIndex);
+      startTimer();
+    },
+    [startTimer],
+  );
 
   if (dramas.length === 0) return null;
 
-  if (dramas.length === 1) {
-    return <HeroBanner drama={dramas[0]} />;
-  }
+  const drama = dramas[index] ?? dramas[0];
+
+  const openDetails = () =>
+    router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
+  const play = () => {
+    prepareForPlayback(drama.id);
+    router.push({ pathname: '/player', params: { dramaId: drama.id, episodeNumber: '1' } });
+  };
 
   return (
     <View>
-      <Animated.View style={{ opacity }}>
-        <HeroBanner drama={visible ?? dramas[0]} />
-      </Animated.View>
-      <View style={styles.dotsRow} pointerEvents="none">
-        {dramas.map((d, i) => (
-          <View
-            key={d.id}
-            style={[styles.dot, i === index && styles.dotActive]}
+      {/* Swipeable image strip */}
+      <FlatList
+        ref={flatRef}
+        data={dramas}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        keyExtractor={(d) => d.id}
+        getItemLayout={(_, i) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * i, index: i })}
+        renderItem={({ item }) => (
+          <Image
+            source={{ uri: item.portraitUrl || item.backdropUrl }}
+            style={{ width: SCREEN_WIDTH, height: HERO_HEIGHT }}
+            contentFit="cover"
           />
-        ))}
+        )}
+      />
+
+      {/* Dots — below image, above meta */}
+      {dramas.length > 1 && (
+        <View style={styles.dotsRow}>
+          {dramas.map((d, i) => (
+            <View key={d.id} style={[styles.dot, i === index && styles.dotActive]} />
+          ))}
+        </View>
+      )}
+
+      {/* Meta + action buttons */}
+      <View style={[styles.content, { backgroundColor: colors.bg }]}>
+        <View style={styles.metaRow}>
+          <Text variant="caption" style={{ color: colors.textMuted }}>
+            {drama.genres.slice(0, 3).join(' · ')}
+          </Text>
+          <View style={[styles.metaDot, { backgroundColor: colors.textMuted }]} />
+          <Text variant="caption" style={{ color: colors.textMuted }}>
+            {drama.episodeCount} episode{drama.episodeCount === 1 ? '' : 's'}
+          </Text>
+        </View>
+        <View style={styles.buttonRow}>
+          <Button
+            title="Play"
+            icon="play"
+            variant="primary"
+            size="md"
+            onPress={play}
+            style={{ flex: 1, marginRight: spacing.sm }}
+          />
+          <Button
+            title="More Info"
+            icon="information-circle-outline"
+            variant="secondary"
+            size="md"
+            onPress={openDetails}
+            style={{ flex: 1 }}
+          />
+        </View>
       </View>
     </View>
   );
@@ -104,20 +130,39 @@ export function RotatingHero({ dramas, intervalMs = 6000, fadeMs = 400 }: Props)
 
 const styles = StyleSheet.create({
   dotsRow: {
-    position: 'absolute',
-    bottom: 12,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     gap: 6,
+    paddingVertical: 10,
   },
   dot: {
-    width: 6, height: 6, borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.4)',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.35)',
   },
   dotActive: {
     width: 18,
     backgroundColor: '#fff',
+  },
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.lg,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  metaDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    marginHorizontal: 6,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 });

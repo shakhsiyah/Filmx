@@ -11,19 +11,4 @@
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.facebook.react.turbomodule.** { *; }
 
-# WorkManager — R8 strips the Room-generated WorkDatabase_Impl class which
-# WorkManager looks up by reflection at startup, causing a fatal crash before
-# the JS bundle even loads.
--keep class androidx.work.** { *; }
--keep class * extends androidx.work.Worker
--keep class * extends androidx.work.ListenableWorker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
--keep class * extends androidx.room.RoomDatabase
--keep class * extends androidx.room.RoomDatabase_Impl
--keepclassmembers class * extends androidx.room.RoomDatabase {
-    public static *** create(...);
-    public static *** getDatabase(...);
-}
-
 # Add any project specific keep options here:
