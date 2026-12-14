@@ -25,9 +25,6 @@ import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletDramaDetails } from '@/components/tablet/TabletDramaDetails';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-// 3:4 portrait hero (width:height = 3:4 → height = width × 4/3) — matches
-// the CMS cover artwork's native aspect. The title is overlaid at the bottom;
-// everything else sits below in flow.
 const HERO_HEIGHT = Math.round(SCREEN_WIDTH * (4 / 3));
 
 // Ionicons name per genre — Ionicons is fully loaded at startup so it never
@@ -319,11 +316,11 @@ function DramaDetailsScreen() {
         <View style={{ height: insets.top, backgroundColor: '#000' }} />
 
         {/* ── HERO IMAGE ───────────────────────────────────────────── */}
-        <View style={{ height: HERO_HEIGHT }}>
+        <View style={{ width: SCREEN_WIDTH, aspectRatio: 3 / 4 }}>
           <Image
             source={{ uri: drama.portraitUrl || drama.backdropUrl }}
             style={StyleSheet.absoluteFill}
-            contentFit="cover"
+            contentFit="contain"
           />
           {/* Top bar — back button on the left, AirPlay + share on the right.
               ORIGIN MAX / ORIGINAL SERIES wordmark intentionally omitted so

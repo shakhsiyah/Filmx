@@ -118,7 +118,7 @@ export function DramaCard({
   return (
     <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
       <View style={[styles.imageWrapper, { width: w, height: h }]}>
-        <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
+        <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={160} />
 
         <View style={styles.badgeRow}>
           {drama.isExclusive ? <Badge tone="new" label="Original" /> : null}
