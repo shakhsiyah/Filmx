@@ -26,7 +26,7 @@ import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletHome } from '@/components/tablet/TabletHome';
 
-type ContinueItem = { drama: Drama; episode: Episode; progress: number };
+type ContinueItem = { drama: Drama; episode: Episode; progress: number; progressSeconds: number };
 
 function HomeScreen() {
   const { colors } = useTheme();
@@ -198,7 +198,7 @@ function HomeScreen() {
           access: knownEp?.access ?? 'free',
           releasedAt: v.ts,
         };
-        return { drama, episode, progress: v.progress };
+        return { drama, episode, progress: v.progress, progressSeconds: v.progressSeconds ?? 0 };
       })
       .filter(Boolean) as ContinueItem[];
   }, [dramas, watchProgressMap, continueEpMap]);
@@ -293,7 +293,7 @@ function HomeScreen() {
               data={continueItems}
               keyExtractor={(c) => `${c.drama.id}-${c.episode.id}`}
               renderItem={(c) => (
-                <ContinueWatchingCard drama={c.drama} episode={c.episode} progress={c.progress} />
+                <ContinueWatchingCard drama={c.drama} episode={c.episode} progress={c.progress} progressSeconds={c.progressSeconds} />
               )}
             />
           </View>

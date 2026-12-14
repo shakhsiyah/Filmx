@@ -6,7 +6,7 @@ import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import Video from 'react-native-video';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -30,51 +30,50 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 // everything else sits below in flow.
 const HERO_HEIGHT = Math.round(SCREEN_WIDTH * (4 / 3));
 
-// Semantic icon per genre — MaterialCommunityIcons has a wide icon set that
-// matches real genre concepts (crown for historical, drama masks for drama,
-// swords for action, etc.) which Ionicons can't provide.
-// Keys are lower-cased for case-insensitive lookup.
-const GENRE_ICONS: Record<string, string> = {
-  historical: 'crown',
-  romance: 'heart',
-  mystery: 'magnify',
-  action: 'sword-cross',
-  drama: 'drama-masks',
-  thriller: 'knife-military',
-  fantasy: 'auto-fix',
-  comedy: 'emoticon-happy-outline',
-  crime: 'police-badge',
-  horror: 'ghost',
-  'sci-fi': 'rocket-launch',
-  scifi: 'rocket-launch',
-  'science fiction': 'rocket-launch',
-  adventure: 'compass',
-  documentary: 'video-outline',
-  animation: 'palette',
-  family: 'account-group',
-  musical: 'music',
-  music: 'music',
-  war: 'shield-sword',
-  western: 'horse',
-  sport: 'soccer',
-  sports: 'soccer',
-  biography: 'account-tie',
-  supernatural: 'ghost-outline',
-  'martial arts': 'karate',
-  teen: 'school-outline',
-  medical: 'medical-bag',
-  legal: 'scale-balance',
-  political: 'bank',
-  spy: 'incognito',
-  kids: 'baby-face-outline',
-  reality: 'television',
-  variety: 'star-four-points',
+// Ionicons name per genre — Ionicons is fully loaded at startup so it never
+// throws on first render the way a lazily-loaded font can.
+const GENRE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  historical:         'diamond-outline',
+  romance:            'heart-outline',
+  mystery:            'search-outline',
+  action:             'flash-outline',
+  drama:              'film-outline',
+  thriller:           'warning-outline',
+  fantasy:            'sparkles-outline',
+  comedy:             'happy-outline',
+  crime:              'shield-outline',
+  horror:             'skull-outline',
+  'sci-fi':           'rocket-outline',
+  scifi:              'rocket-outline',
+  'science fiction':  'rocket-outline',
+  adventure:          'compass-outline',
+  documentary:        'videocam-outline',
+  animation:          'color-palette-outline',
+  family:             'people-outline',
+  musical:            'musical-notes-outline',
+  music:              'musical-notes-outline',
+  war:                'shield-half-outline',
+  western:            'sunny-outline',
+  sport:              'football-outline',
+  sports:             'football-outline',
+  biography:          'person-outline',
+  supernatural:       'eye-outline',
+  'martial arts':     'barbell-outline',
+  teen:               'school-outline',
+  medical:            'medkit-outline',
+  legal:              'briefcase-outline',
+  political:          'business-outline',
+  spy:                'glasses-outline',
+  kids:               'balloon-outline',
+  reality:            'tv-outline',
+  variety:            'grid-outline',
+  suspense:           'alert-circle-outline',
+  redemption:         'refresh-outline',
 };
 
 function GenreIcon({ genre, color, size = 14 }: { genre: string; color: string; size?: number }) {
-  const key = genre.trim().toLowerCase();
-  const name = GENRE_ICONS[key] ?? 'bookmark-outline';
-  return <MaterialCommunityIcons name={name as any} size={size} color={color} />;
+  const name = GENRE_ICONS[genre.trim().toLowerCase()] ?? 'bookmark-outline';
+  return <Ionicons name={name} size={size} color={color} />;
 }
 
 type Tab = 'episodes' | 'trailer' | 'more';

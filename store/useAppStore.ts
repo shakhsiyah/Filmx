@@ -23,6 +23,7 @@ type WatchProgressEntry = {
   dramaId: string;
   episodeNumber: number;
   progress: number; // 0-1 ratio
+  progressSeconds: number;
   ts: string; // ISO timestamp — used to sort and deduplicate
   completed: boolean;
 };
@@ -216,7 +217,7 @@ export const useAppStore = create<AppState>()(
       return {
         watchProgressMap: {
           ...s.watchProgressMap,
-          [episodeId]: { dramaId, episodeNumber, progress, ts: finalTs, completed },
+          [episodeId]: { dramaId, episodeNumber, progress, progressSeconds, ts: finalTs, completed },
         },
       };
     });
@@ -307,6 +308,7 @@ export const useAppStore = create<AppState>()(
             dramaId: row.drama_id,
             episodeNumber: row.episode_number,
             progress: row.progress_seconds / row.duration_seconds,
+            progressSeconds: row.progress_seconds,
             ts: row.last_watched_at,
             completed: row.completed,
           };

@@ -9,16 +9,19 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama, Episode } from '@/data/types';
 import { prepareForPlayback } from '@/services/playerWarmup';
+import { useVideoThumbnail } from '@/hooks/useVideoThumbnail';
 
 type Props = {
   drama: Drama;
   episode: Episode;
   progress: number;
+  progressSeconds?: number;
   width?: number;
 };
 
-export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: Props) {
+export function ContinueWatchingCard({ drama, episode, progress, progressSeconds = 0, width = 140 }: Props) {
   const { colors } = useTheme();
+  const generatedThumb = useVideoThumbnail(episode.videoUrl, episode.id, progressSeconds);
   // 9:16 portrait card — episode thumbnail is cropped to fill via contentFit="cover".
   const h = Math.round(width * (16 / 9));
   const styles = useMemo(() => StyleSheet.create({
@@ -74,7 +77,7 @@ export function ContinueWatchingCard({ drama, episode, progress, width = 140 }: 
     >
       <View style={[styles.imageWrap, { width, height: h }]}>
         <Image
-          source={{ uri: episode.thumbnailUrl || drama.backdropUrl || drama.portraitUrl }}
+          source={{ uri: generatedThumb || episode.thumbnailUrl || drama.backdropUrl || drama.portraitUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
         />
