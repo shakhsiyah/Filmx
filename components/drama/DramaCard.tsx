@@ -113,7 +113,7 @@ export function DramaCard({
       ? Math.round(w / (16 / 9))
       : Math.round(w / theme.layout.posterAspect);
 
-  const imageUrl = variant === 'wide' || variant === 'continue' ? drama.backdropUrl : drama.posterUrl;
+  const imageUrl = variant === 'wide' || variant === 'continue' ? drama.backdropUrl : drama.portraitUrl || drama.posterUrl;
 
   return (
     <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
