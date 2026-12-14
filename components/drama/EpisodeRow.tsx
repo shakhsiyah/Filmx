@@ -9,6 +9,7 @@ import { radius, spacing } from '@/theme/spacing';
 import { Episode } from '@/data/types';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
 import { DownloadProgressRing } from '@/components/drama/DownloadProgressRing';
+import { useVideoThumbnail } from '@/hooks/useVideoThumbnail';
 
 type Props = {
   episode: Episode;
@@ -26,6 +27,10 @@ function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownl
   const downloadState = useDownloadsStore((s) => s.states[episode.id]);
   const downloadProgress = useDownloadsStore((s) => s.progress[episode.id]);
   const { colors } = useTheme();
+  // Extract a frame at 15 s into the episode — past any title card, representative
+  // of the actual scene. Falls back to thumbnailUrl if the native module isn't
+  // linked or the URL isn't reachable.
+  const generatedThumb = useVideoThumbnail(episode.videoUrl, episode.id, 15);
   const styles = useMemo(() => StyleSheet.create({
     row: {
       flexDirection: 'row',
@@ -97,7 +102,7 @@ function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownl
       ]}
     >
       <View style={styles.thumbWrap}>
-        <Image source={{ uri: episode.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={{ uri: generatedThumb || episode.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
         {lockIcon && !isUnlocked ? (
           <View style={styles.lockOverlay}>
             <Ionicons name={lockIcon as any} size={20} color={colors.text} />

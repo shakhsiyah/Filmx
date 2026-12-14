@@ -168,6 +168,7 @@ function DramaDetailsScreen() {
   const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
   const startDownload = useDownloadsStore((s) => s.start);
   const removeDownload = useDownloadsStore((s) => s.remove);
+  const downloadStates = useDownloadsStore((s) => s.states);
   useEffect(() => { hydrateDownloads(); }, [hydrateDownloads]);
 
   const dramaIdForDownload = drama?.id ?? '';
@@ -179,6 +180,20 @@ function DramaDetailsScreen() {
     if (state === 'done') { removeDownload(ep.id); return; }
     startDownload({ episode: ep, dramaId: dramaIdForDownload, dramaTitle: dramaTitleForDownload, dramaPortraitUrl: drama?.portraitUrl, siblings: episodes });
   }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload, episodes]);
+
+  const handleDownloadAll = useCallback(() => {
+    const states = useDownloadsStore.getState().states;
+    const first = episodes.find((ep) => states[ep.id] !== 'done' && states[ep.id] !== 'downloading');
+    if (!first) return;
+    startDownload({
+      episode: first,
+      dramaId: dramaIdForDownload,
+      dramaTitle: dramaTitleForDownload,
+      dramaPortraitUrl: drama?.portraitUrl,
+      siblings: episodes,
+      forceChain: true,
+    });
+  }, [dramaIdForDownload, dramaTitleForDownload, drama, startDownload, episodes]);
 
   const handlePlayEpisode = useCallback((n: number) => {
     const target = episodes.find((e) => e.number === n);
@@ -432,6 +447,39 @@ function DramaDetailsScreen() {
         {/* ── TAB CONTENT ─────────────────────────────────────────── */}
         {activeTab === 'episodes' && (
           <View style={{ paddingHorizontal: spacing.lg }}>
+            {episodes.length > 0 && (() => {
+              const doneCount = episodes.filter((ep) => downloadStates[ep.id] === 'done').length;
+              const inProgress = episodes.some((ep) => downloadStates[ep.id] === 'downloading');
+              const allDone = doneCount === episodes.length;
+              return (
+                <Pressable
+                  onPress={allDone || inProgress ? undefined : handleDownloadAll}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.sm,
+                    paddingVertical: spacing.sm,
+                    marginBottom: spacing.sm,
+                    opacity: (allDone || inProgress) ? 0.5 : pressed ? 0.75 : 1,
+                  })}
+                >
+                  <Ionicons
+                    name={allDone ? 'checkmark-circle' : inProgress ? 'hourglass-outline' : 'download-outline'}
+                    size={18}
+                    color={GOLD.champagne}
+                  />
+                  <Text variant="caption" style={{ color: GOLD.champagne, fontWeight: '700' }}>
+                    {allDone
+                      ? 'All Episodes Downloaded'
+                      : inProgress
+                      ? `Downloading… (${doneCount}/${episodes.length})`
+                      : doneCount > 0
+                      ? `Download Remaining (${episodes.length - doneCount})`
+                      : `Download All Episodes (${episodes.length})`}
+                  </Text>
+                </Pressable>
+              );
+            })()}
             {episodes.slice(0, 20).map((ep) => (
               <EpisodeRow
                 key={ep.id}

@@ -44,6 +44,9 @@ type DownloadsState = {
     // enabled we use this to auto-queue the next undownloaded episode
     // after the current one finishes. Ignored when smart mode is off.
     siblings?: Episode[];
+    // When true, chaining to the next sibling happens regardless of the
+    // smart downloads preference — used by "Download All Episodes".
+    forceChain?: boolean;
   }) => Promise<void>;
   remove: (episodeId: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -67,7 +70,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
     });
   },
 
-  start: async ({ episode, dramaId, dramaTitle, dramaPortraitUrl, siblings }) => {
+  start: async ({ episode, dramaId, dramaTitle, dramaPortraitUrl, siblings, forceChain }) => {
     const current = get().states[episode.id];
     if (current === 'downloading') return;
     if (__DEV__) console.log('[downloads] start()', { id: episode.id, n: episode.number });
@@ -155,7 +158,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
       // start the first one that isn't already downloading or done.
       // Fire-and-forget — it starts a new independent download so this
       // call returns to the caller normally.
-      if (useAppStore.getState().smartDownloads && siblings?.length) {
+      if ((useAppStore.getState().smartDownloads || forceChain) && siblings?.length) {
         const nextIdx = siblings.findIndex((e) => e.id === episode.id) + 1;
         const nextEp = siblings.slice(nextIdx).find((e) => {
           const st = get().states[e.id];
@@ -163,8 +166,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
         });
         if (nextEp) {
           if (__DEV__) console.log('[downloads] smart: queueing next', { id: nextEp.id, n: nextEp.number });
-          // No await — orphan the chain so the UI isn't blocked.
-          void get().start({ episode: nextEp, dramaId, dramaTitle, dramaPortraitUrl, siblings });
+          void get().start({ episode: nextEp, dramaId, dramaTitle, dramaPortraitUrl, siblings, forceChain });
         }
       }
     } catch (e: any) {
