@@ -69,7 +69,7 @@ export function Top10Card({ drama, rank }: Props) {
       style={({ pressed }) => [styles.wrap, pressed && { opacity: 0.85 }]}
     >
       <View style={styles.poster}>
-        <Image source={{ uri: drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={{ uri: drama.portraitUrl || drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={styles.rankBadge} pointerEvents="none">
           <Text style={styles.rankText}>{rank}</Text>
         </View>
