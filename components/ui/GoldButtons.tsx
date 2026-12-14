@@ -229,7 +229,28 @@ type GoldChipProps = {
 export function GoldChip({ label, renderIcon, onPress, height = 38 }: GoldChipProps) {
   const radius = height / 2;
   const innerRadius = radius - BORDER_WIDTH;
-  const Body: any = onPress ? Pressable : View;
+  const innerStyle = {
+    height: height - BORDER_WIDTH * 2,
+    borderRadius: innerRadius,
+    backgroundColor: GOLD.darkBg,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    paddingHorizontal: 16,
+    gap: 7,
+    overflow: 'hidden' as const,
+  };
+  const content = (
+    <>
+      <LinearGradient
+        colors={['rgba(0,0,0,0)', 'rgba(255,241,208,0.10)']}
+        start={{ x: 0.5, y: 0.5 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFillObject}
+      />
+      {renderIcon ? renderIcon(GOLD.champagne, 15) : null}
+      <Text style={{ color: GOLD.whiteIcon, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+    </>
+  );
   return (
     <LinearGradient
       colors={BORDER_STOPS}
@@ -237,29 +258,11 @@ export function GoldChip({ label, renderIcon, onPress, height = 38 }: GoldChipPr
       end={{ x: 0.8, y: 1 }}
       style={{ borderRadius: radius, padding: BORDER_WIDTH }}
     >
-      <Body
-        onPress={onPress}
-        style={{
-          height: height - BORDER_WIDTH * 2,
-          borderRadius: innerRadius,
-          backgroundColor: GOLD.darkBg,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          gap: 7,
-          overflow: 'hidden',
-        }}
-      >
-        <LinearGradient
-          colors={['transparent', 'rgba(255,241,208,0.10)']}
-          start={{ x: 0.5, y: 0.5 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFillObject}
-          pointerEvents="none"
-        />
-        {renderIcon ? renderIcon(GOLD.champagne, 15) : null}
-        <Text style={{ color: GOLD.whiteIcon, fontWeight: '600', fontSize: 13 }}>{label}</Text>
-      </Body>
+      {onPress ? (
+        <Pressable onPress={onPress} style={innerStyle}>{content}</Pressable>
+      ) : (
+        <View style={innerStyle}>{content}</View>
+      )}
     </LinearGradient>
   );
 }

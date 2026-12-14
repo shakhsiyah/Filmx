@@ -35,7 +35,7 @@ const payloadDramaToDrama = (d: PayloadDrama): Drama => ({
   // render. shortDescription is a separate field used by poster subtitles.
   synopsis: (d.longDescription as string | undefined) ?? d.synopsis ?? '',
   shortDescription: (d.shortDescription as string | undefined) ?? undefined,
-  genres: (d.genres ?? []).map(toGenre).filter((g): g is string => g !== null),
+  genres: [...new Set((d.genres ?? []).map(toGenre).filter((g): g is string => g !== null))],
   language: toLanguage(d.languageOriginal),
   countryOfOrigin: d.countryOfOrigin?.trim() || undefined,
   releasedAt: d.releaseDate,

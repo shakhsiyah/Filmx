@@ -415,7 +415,7 @@ function DramaDetailsScreen() {
           contentContainerStyle={styles.genreRow}
           style={{ marginBottom: spacing.xl }}
         >
-          {drama.genres.map((g) => (
+          {[...new Set(drama.genres)].map((g) => (
             <GoldChip
               key={g}
               label={g}

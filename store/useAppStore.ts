@@ -521,6 +521,7 @@ export const useAppStore = create<AppState>()(
       }
     }
     set({ profiles, activeProfileId: chosenId });
+    if (chosenId) get().hydrateProfileData(chosenId).catch(() => {});
   },
 
   setActiveProfile: (profileId) => {

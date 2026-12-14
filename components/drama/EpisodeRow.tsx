@@ -109,6 +109,9 @@ function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownl
         )}
       </View>
       <View style={styles.meta}>
+        <Text variant="caption" muted style={{ marginBottom: 2 }}>
+          Episode {episode.number}
+        </Text>
         <View style={styles.titleRow}>
           <Text variant="bodyBold" numberOfLines={1} style={{ flex: 1 }}>
             {episode.title}
