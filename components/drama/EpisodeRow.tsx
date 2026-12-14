@@ -39,8 +39,8 @@ function EpisodeRowImpl({ episode, isUnlocked, isPlaying, onPress, onToggleDownl
       borderColor: colors.brand,
     },
     thumbWrap: {
-      width: 110,
-      aspectRatio: 16 / 9,
+      width: 72,
+      aspectRatio: 9 / 16,
       borderRadius: radius.sm,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt,

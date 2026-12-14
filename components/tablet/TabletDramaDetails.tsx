@@ -470,8 +470,8 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
             >
               <View
                 style={{
-                  width: 180,
-                  aspectRatio: 16 / 9,
+                  width: 110,
+                  aspectRatio: 9 / 16,
                   backgroundColor: '#000',
                   borderRadius: 10,
                   overflow: 'hidden',

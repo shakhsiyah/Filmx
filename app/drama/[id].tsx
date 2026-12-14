@@ -475,8 +475,8 @@ function DramaDetailsScreen() {
               >
                 <View
                   style={{
-                    width: 140,
-                    aspectRatio: 16 / 9,
+                    width: 90,
+                    aspectRatio: 9 / 16,
                     backgroundColor: '#000',
                     borderRadius: 8,
                     overflow: 'hidden',
