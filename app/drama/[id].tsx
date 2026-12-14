@@ -177,7 +177,7 @@ function DramaDetailsScreen() {
     const state = useDownloadsStore.getState().states[ep.id];
     if (state === 'downloading') return;
     if (state === 'done') { removeDownload(ep.id); return; }
-    startDownload({ episode: ep, dramaId: dramaIdForDownload, dramaTitle: dramaTitleForDownload, siblings: episodes });
+    startDownload({ episode: ep, dramaId: dramaIdForDownload, dramaTitle: dramaTitleForDownload, dramaPortraitUrl: drama?.portraitUrl, siblings: episodes });
   }, [dramaIdForDownload, dramaTitleForDownload, startDownload, removeDownload, episodes]);
 
   const handlePlayEpisode = useCallback((n: number) => {

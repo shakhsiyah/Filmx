@@ -180,12 +180,12 @@ export const useAppStore = create<AppState>()(
     // survives the reload and getSession() restores it on next cold start,
     // which the auth listener then flips back to authed:true.
     try { await auth.signOut(); } catch (e) { console.error('[auth] signOut failed', e); }
-    // Wipe downloaded episodes — they were encrypted-at-rest via sandbox
-    // only; without the owning user's session they shouldn't linger.
+    // Reset offline user scope to anonymous — the index is per-user so a
+    // different account logging in won't see this user's download list.
     try {
-      const offline = await import('@/services/offline');
-      await offline.clearAllDownloads();
-    } catch (e) { console.warn('[auth] clearAllDownloads failed', e); }
+      const offlineMod = await import('@/services/offline');
+      offlineMod.setCurrentUser('anonymous');
+    } catch {}
     // Drop hydrated per-user state so the next account doesn't briefly see
     // the previous user's favorites/watchlist/unlocks after sign-in.
     set({
@@ -239,6 +239,12 @@ export const useAppStore = create<AppState>()(
 
   hydrateFromServices: async (userId) => {
     if (shouldUseMock()) return;
+    // Scope the offline index to this user so their downloads survive
+    // logout/login — the same files on disk, a different index pointer.
+    try {
+      const offlineMod = await import('@/services/offline');
+      offlineMod.setCurrentUser(userId);
+    } catch {}
     // Fire-and-forget: write the device's current IANA timezone to
     // profiles.timezone so the server-side notification scheduler can
     // deliver "9:30pm bedtime" in the user's own local clock instead of

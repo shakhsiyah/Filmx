@@ -39,6 +39,7 @@ type DownloadsState = {
     episode: Episode;
     dramaId: string;
     dramaTitle: string;
+    dramaPortraitUrl?: string;
     // Full episode list of the drama, in order. When smart downloads is
     // enabled we use this to auto-queue the next undownloaded episode
     // after the current one finishes. Ignored when smart mode is off.
@@ -66,7 +67,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
     });
   },
 
-  start: async ({ episode, dramaId, dramaTitle, siblings }) => {
+  start: async ({ episode, dramaId, dramaTitle, dramaPortraitUrl, siblings }) => {
     const current = get().states[episode.id];
     if (current === 'downloading') return;
     if (__DEV__) console.log('[downloads] start()', { id: episode.id, n: episode.number });
@@ -128,6 +129,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
         episodeId: episode.id,
         dramaId,
         dramaTitle,
+        dramaPortraitUrl,
         episodeNumber: episode.number,
         videoUrl: url,
         episodeAccess: episode.access as any,
@@ -162,7 +164,7 @@ export const useDownloadsStore = create<DownloadsState>()((set, get) => ({
         if (nextEp) {
           if (__DEV__) console.log('[downloads] smart: queueing next', { id: nextEp.id, n: nextEp.number });
           // No await — orphan the chain so the UI isn't blocked.
-          void get().start({ episode: nextEp, dramaId, dramaTitle, siblings });
+          void get().start({ episode: nextEp, dramaId, dramaTitle, dramaPortraitUrl, siblings });
         }
       }
     } catch (e: any) {

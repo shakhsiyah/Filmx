@@ -6,11 +6,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
 import { DramaCard } from '@/components/drama/DramaCard';
+import { ContinueWatchingCard } from '@/components/drama/ContinueWatchingCard';
+import { Carousel } from '@/components/drama/Carousel';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
+import * as offline from '@/services/offline';
 import { useAppStore } from '@/store/useAppStore';
 import { getSession } from '@/services/auth';
 import { prepareForPlayback } from '@/services/playerWarmup';
@@ -28,7 +31,7 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS -
 // clips) while Series is drama-level (Netflix-style "add to my list").
 // Defaults to 'Series' so a bookmark tap in Discover shows up immediately
 // when the user opens this tab.
-const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
+const TABS = ['Series', 'Saved', 'Downloads', 'Continue', 'History', 'Purchased'] as const;
 type TabKey = typeof TABS[number];
 
 function MyListScreen() {
@@ -74,14 +77,21 @@ function MyListScreen() {
   const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
+  const [downloadEntries, setDownloadEntries] = useState<offline.OfflineEntry[]>([]);
   // Episode details for the saved rows, keyed by episodeId. Fetched per-drama.
   const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
+  // Full Episode objects for continue items — needed so ContinueWatchingCard
+  // has the real videoUrl to pass into useVideoThumbnail.
+  const [continueEpById, setContinueEpById] = useState<Record<string, import('@/data/types').Episode>>({});
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       (async () => {
         setLoading(true);
+        // Downloads live in AsyncStorage — always load them first, independent
+        // of any network call so the Downloads tab works in airplane mode.
+        offline.listDownloads().then((d) => { if (!cancelled) setDownloadEntries(d); }).catch(() => {});
         try {
           // History + Saved are per-profile (Phase 2/3). If no profile has
           // been picked yet, show empty rather than mixing accounts.
@@ -91,21 +101,66 @@ function MyListScreen() {
             activeProfileId ? viewing.listSavedEpisodes(activeProfileId) : Promise.resolve([]),
           ]);
           if (cancelled) return;
-          setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
+          const dramasByIdMap = Object.fromEntries(allDramas.map((d) => [d.id, d]));
+          setDramasById(dramasByIdMap);
           setHistoryRows(hist);
           setSavedRows(saved);
 
+          // Backfill portrait URLs for downloaded dramas that aren't in the
+          // bulk list (e.g. pre-dramaPortraitUrl downloads or dramas beyond
+          // the limit:200 result). Fetch individually and patch AsyncStorage so
+          // the card is visible next time the user is offline.
+          const currentDownloads = await offline.listDownloads();
+          if (!cancelled) setDownloadEntries(currentDownloads);
+          const unresolvedDramaIds = Array.from(new Set(
+            currentDownloads
+              .filter((e) => !dramasByIdMap[e.dramaId])
+              .map((e) => e.dramaId),
+          ));
+          if (unresolvedDramaIds.length > 0) {
+            const fetched = await Promise.all(
+              unresolvedDramaIds.map((id) => content.getDrama(id).catch(() => null)),
+            );
+            if (!cancelled) {
+              const patchMap: Record<string, import('@/data/types').Drama> = {};
+              for (const d of fetched) { if (d) patchMap[d.id] = d; }
+              setDramasById((prev) => ({ ...prev, ...patchMap }));
+              // Backfill portrait on the stored entry so it survives offline next time.
+              for (const e of currentDownloads) {
+                if (!e.dramaPortraitUrl && patchMap[e.dramaId]?.portraitUrl) {
+                  void offline.patchDownloadPortrait(e.episodeId, patchMap[e.dramaId].portraitUrl);
+                }
+              }
+            }
+          }
+
           // Fetch episodes for each distinct drama in the saved list so we can
           // render episode numbers/titles — one listEpisodes call per drama.
-          const dramaIds = Array.from(new Set(saved.map((r) => r.drama_id)));
-          if (dramaIds.length > 0) {
-            const lists = await Promise.all(dramaIds.map((id) => content.listEpisodes(id).catch(() => [])));
+          const savedDramaIds = Array.from(new Set(saved.map((r) => r.drama_id)));
+          // Fetch full Episode objects for continue dramas so ContinueWatchingCard
+          // gets the real videoUrl → useVideoThumbnail can generate a frame capture.
+          const continueDramaIds = Array.from(new Set(
+            Object.values(watchProgressMap)
+              .filter((v) => !v.completed && v.progress > 0)
+              .map((v) => v.dramaId),
+          ));
+          const allFetchIds = Array.from(new Set([...savedDramaIds, ...continueDramaIds]));
+          if (allFetchIds.length > 0) {
+            const lists = await Promise.all(allFetchIds.map((id) => content.listEpisodes(id).catch(() => [])));
             if (cancelled) return;
-            const map: Record<string, { number: number; title: string }> = {};
-            for (const list of lists) for (const ep of list) map[ep.id] = { number: ep.number, title: ep.title };
-            setEpisodeById(map);
+            const savedMap: Record<string, { number: number; title: string }> = {};
+            const continueMap: Record<string, import('@/data/types').Episode> = {};
+            for (const list of lists) {
+              for (const ep of list) {
+                savedMap[ep.id] = { number: ep.number, title: ep.title };
+                continueMap[ep.id] = ep;
+              }
+            }
+            setEpisodeById(savedMap);
+            setContinueEpById(continueMap);
           } else {
             setEpisodeById({});
+            setContinueEpById({});
           }
         } catch (e) {
           if (__DEV__) console.warn('MyList load failed', e);
@@ -212,28 +267,42 @@ function MyListScreen() {
       })
       .filter(Boolean) as GridItem[];
 
-  const gridFromContinue = (
-    items: { episodeId: string; dramaId: string; episodeNumber: number; progress: number; ts: string }[],
-    dramasByIdMap: Record<string, Drama>,
-  ): GridItem[] =>
-    items
-      .map((it): GridItem | null => {
-        const d = dramasByIdMap[it.dramaId];
-        if (!d) return null;
-        return {
-          key: it.episodeId,
-          drama: d,
-          caption: `Ep ${it.episodeNumber} · ${Math.round(it.progress * 100)}%`,
-          onPress: () => {
-            prepareForPlayback(d.id, it.episodeId);
-            router.push({
-              pathname: '/player',
-              params: { dramaId: d.id, episodeNumber: String(it.episodeNumber) },
-            });
-          },
-        };
-      })
-      .filter(Boolean) as GridItem[];
+  const gridFromDownloads = (entries: offline.OfflineEntry[], dramasByIdMap: Record<string, Drama>): GridItem[] => {
+    // Group episodes by drama, keeping the drama's most recent download order.
+    const byDrama = new Map<string, offline.OfflineEntry[]>();
+    for (const e of entries) {
+      const list = byDrama.get(e.dramaId) ?? [];
+      list.push(e);
+      byDrama.set(e.dramaId, list);
+    }
+    const items: GridItem[] = [];
+    for (const [dramaId, eps] of byDrama) {
+      // Use fetched drama when online; fall back to a stub built from the
+      // OfflineEntry so the Downloads tab stays visible in airplane mode.
+      const portraitUrl = eps[0].dramaPortraitUrl ?? '';
+      const d: Drama = dramasByIdMap[dramaId] ?? {
+        id: dramaId,
+        title: eps[0].dramaTitle,
+        synopsis: '',
+        genres: [],
+        language: 'English',
+        episodeCount: eps.length,
+        totalDurationMin: 0,
+        rating: 0,
+        popularity: 0,
+        portraitUrl,
+        backdropUrl: portraitUrl,
+        posterUrl: portraitUrl,
+        releasedAt: '',
+      } as unknown as Drama;
+      const epNums = eps.map((e) => e.episodeNumber).sort((a, b) => a - b);
+      const caption = epNums.length === 1
+        ? `Ep ${epNums[0]} · Downloaded`
+        : `${epNums.length} episodes downloaded`;
+      items.push({ key: dramaId, drama: d, caption });
+    }
+    return items;
+  };
 
   const gridFromHistory = (rows: viewing.WatchHistoryRow[]): GridItem[] =>
     rows
@@ -270,10 +339,48 @@ function MyListScreen() {
         return savedRows.length
           ? renderCardGrid(gridFromSaved(savedRows, dramasById, episodeById))
           : renderEmpty('Tap the bookmark on any episode to save it here.', 'bookmark-outline');
-      case 'Continue':
-        return continueItems.length
-          ? renderCardGrid(gridFromContinue(continueItems, dramasById))
-          : renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
+      case 'Continue': {
+        if (!continueItems.length) {
+          return renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
+        }
+        const CARD_W = 140;
+        const continueCards = continueItems
+          .map((it) => {
+            const drama = dramasById[it.dramaId];
+            if (!drama) return null;
+            const fetched = continueEpById[it.episodeId];
+            const episode: import('@/data/types').Episode = fetched ?? {
+              id: it.episodeId,
+              dramaId: it.dramaId,
+              number: it.episodeNumber,
+              title: `Episode ${it.episodeNumber}`,
+              synopsis: '',
+              durationSec: 0,
+              thumbnailUrl: drama.backdropUrl ?? drama.portraitUrl ?? '',
+              videoUrl: undefined,
+              posterUrl: drama.portraitUrl ?? '',
+              access: 'free' as const,
+              releasedAt: it.ts,
+            };
+            return { key: it.episodeId, drama, episode, progress: it.progress, progressSeconds: it.progressSeconds ?? 0 };
+          })
+          .filter(Boolean) as { key: string; drama: import('@/data/types').Drama; episode: import('@/data/types').Episode; progress: number; progressSeconds: number }[];
+        return (
+          <Carousel
+            data={continueCards}
+            keyExtractor={(c) => c.key}
+            renderItem={(c) => (
+              <ContinueWatchingCard
+                drama={c.drama}
+                episode={c.episode}
+                progress={c.progress}
+                progressSeconds={c.progressSeconds}
+                width={CARD_W}
+              />
+            )}
+          />
+        );
+      }
       case 'History':
         return historyRows.length
           ? renderCardGrid(gridFromHistory(historyRows))
@@ -282,6 +389,12 @@ function MyListScreen() {
         return purchasedDramas.length
           ? renderCardGrid(gridFromDramas(purchasedDramas))
           : renderEmpty('Episodes you unlock with coins will be here.', 'key-outline');
+      case 'Downloads': {
+        const dlItems = gridFromDownloads(downloadEntries, dramasById);
+        return dlItems.length
+          ? renderCardGrid(dlItems)
+          : renderEmpty('Downloaded episodes will appear here for offline viewing.', 'cloud-download-outline');
+      }
     }
   })();
 

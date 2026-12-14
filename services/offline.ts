@@ -28,12 +28,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { shouldUseMock } from '@/lib/env';
 import * as sync from '@/services/offline-sync';
-const INDEX_KEY = '@filmx/offline_index_v1';
+// Set once after login/hydration so every index read/write is scoped to the
+// signed-in user. Files on disk are shared (same offlineDir); only the index
+// pointer moves per account — so the same user's downloads survive logout.
+let _currentUserId = 'anonymous';
+export const setCurrentUser = (userId: string): void => {
+  _currentUserId = userId;
+};
+const indexKey = (): string => `@filmx/offline_index_v1:${_currentUserId}`;
 
 export type OfflineEntry = {
   episodeId: string;
   dramaId: string;
   dramaTitle: string;
+  dramaPortraitUrl?: string; // stored at download time so the card renders offline
   episodeNumber: number;
   localUri: string;        // file://… path in the app sandbox
   sizeBytes: number;       // for the "X MB" label
@@ -48,14 +56,14 @@ type Index = Record<string, OfflineEntry>;
 
 const readIndex = async (): Promise<Index> => {
   try {
-    const raw = await AsyncStorage.getItem(INDEX_KEY);
+    const raw = await AsyncStorage.getItem(indexKey());
     return raw ? (JSON.parse(raw) as Index) : {};
   } catch {
     return {};
   }
 };
 const writeIndex = async (idx: Index): Promise<void> => {
-  await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(idx));
+  await AsyncStorage.setItem(indexKey(), JSON.stringify(idx));
 };
 
 const offlineDir = (): Directory => new Directory(Paths.document, 'offline');
@@ -113,13 +121,14 @@ export const downloadEpisode = async (args: {
   episodeId: string;
   dramaId: string;
   dramaTitle: string;
+  dramaPortraitUrl?: string;
   episodeNumber: number;
   videoUrl: string;
   episodeAccess?: 'free' | 'coins' | 'vip';
   onProgress?: DownloadProgress;
 }): Promise<OfflineEntry> => {
   const {
-    episodeId, dramaId, dramaTitle, episodeNumber, videoUrl,
+    episodeId, dramaId, dramaTitle, dramaPortraitUrl, episodeNumber, videoUrl,
     episodeAccess = 'free', onProgress,
   } = args;
 
@@ -233,6 +242,7 @@ export const downloadEpisode = async (args: {
     episodeId,
     dramaId,
     dramaTitle,
+    dramaPortraitUrl,
     episodeNumber,
     localUri: downloaded.uri,
     sizeBytes,
@@ -264,6 +274,14 @@ export const downloadEpisode = async (args: {
     try { await task.acknowledgeBackgroundCompletionAsync(); } catch {}
   }
   return entry;
+};
+
+/** Backfills dramaPortraitUrl on an existing entry that was saved before the field existed. No-op if already set. */
+export const patchDownloadPortrait = async (episodeId: string, dramaPortraitUrl: string): Promise<void> => {
+  const idx = await readIndex();
+  if (!idx[episodeId] || idx[episodeId].dramaPortraitUrl) return;
+  idx[episodeId] = { ...idx[episodeId], dramaPortraitUrl };
+  await writeIndex(idx);
 };
 
 export const listDownloads = async (): Promise<OfflineEntry[]> => {
@@ -302,7 +320,7 @@ export const clearAllDownloads = async (): Promise<void> => {
     const dir = offlineDir();
     if (dir.exists) dir.delete();
   } catch {}
-  await AsyncStorage.removeItem(INDEX_KEY);
+  await AsyncStorage.removeItem(indexKey());
   void sync.forgetDevice();
 };
 
