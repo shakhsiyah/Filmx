@@ -123,7 +123,7 @@ export function PlayerOverlay({
     rail: {
       position: 'absolute',
       right: spacing.md,
-      bottom: 220 + bottomInset,
+      bottom: Math.max(0, 220 + bottomInset - height * 0.10),
       alignItems: 'center',
       gap: spacing.lg,
     },
@@ -160,7 +160,7 @@ export function PlayerOverlay({
       // (and keeps the existing 16pt breathing room on iOS).
       paddingBottom: spacing.lg + bottomInset,
     },
-  }), [colors, bottomInset]);
+  }), [colors, bottomInset, height]);
   const controlsAnimStyle = useAnimatedStyle(() => ({
     opacity: withTiming(controlsVisible ? 1 : 0, { duration: 200 }),
   }));

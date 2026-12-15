@@ -20,19 +20,16 @@ export function SubtitleOverlay({
   cues,
   positionSec,
   fontSize,
-  bottomInset = 56,
 }: {
   cues: VttCue[];
   positionSec: number;
   fontSize: number;
-  /** Lifted up from the video bottom edge so controls / seek bar don't cover captions. */
-  bottomInset?: number;
 }) {
   const cue = useMemo(() => findActiveCue(cues, positionSec), [cues, positionSec]);
   if (!cue) return null;
 
   return (
-    <View style={[styles.container, { bottom: bottomInset }]} pointerEvents="none">
+    <View style={styles.container} pointerEvents="none">
       <View style={styles.bg}>
         <Text style={[styles.text, { fontSize, lineHeight: Math.round(fontSize * 1.3) }]}>
           {cue.text}
@@ -45,7 +42,9 @@ export function SubtitleOverlay({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    left: 0, right: 0,
+    left: 0,
+    right: 0,
+    bottom: '23%',
     alignItems: 'center',
     paddingHorizontal: 20,
   },
