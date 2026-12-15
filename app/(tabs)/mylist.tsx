@@ -26,19 +26,16 @@ const GRID_GAP = 10;
 const GRID_COLUMNS = 3;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
-// 'Series' = dramas the user bookmarked (watchlist). Separate from
-// 'Saved' because Saved is episode-level (TikTok-style save on individual
-// clips) while Series is drama-level (Netflix-style "add to my list").
-// Defaults to 'Series' so a bookmark tap in Discover shows up immediately
-// when the user opens this tab.
-const TABS = ['Series', 'Saved', 'Downloads', 'Continue', 'History', 'Purchased'] as const;
+// Four chips, driven by the heart (Favourites), the download button,
+// in-player progress (Continue) and watch history. Everything else moved
+// into the drama detail screen where the relevant action lives.
+const TABS = ['Favourites', 'Downloaded', 'Continue', 'History'] as const;
 type TabKey = typeof TABS[number];
 
 function MyListScreen() {
   const { colors } = useTheme();
-  const [tab, setTab] = useState<TabKey>('Series');
-  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
-  const watchlist = useAppStore((s) => s.watchlist);
+  const [tab, setTab] = useState<TabKey>('Favourites');
+  const favorites = useAppStore((s) => s.favorites);
   const activeProfileId = useAppStore((s) => s.activeProfileId);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
@@ -78,7 +75,7 @@ function MyListScreen() {
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
   const [downloadEntries, setDownloadEntries] = useState<offline.OfflineEntry[]>([]);
-  // Episode details for the saved rows, keyed by episodeId. Fetched per-drama.
+  // Episode number/title for saved-episode cards shown under Favourites.
   const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
   // Full Episode objects for continue items — needed so ContinueWatchingCard
   // has the real videoUrl to pass into useVideoThumbnail.
@@ -93,8 +90,10 @@ function MyListScreen() {
         // of any network call so the Downloads tab works in airplane mode.
         offline.listDownloads().then((d) => { if (!cancelled) setDownloadEntries(d); }).catch(() => {});
         try {
-          // History + Saved are per-profile (Phase 2/3). If no profile has
-          // been picked yet, show empty rather than mixing accounts.
+          // History + saved episodes are per-profile (Phase 2/3). If no
+          // profile has been picked yet, show empty rather than mixing
+          // accounts. Saved episodes feed into the Favourites tab alongside
+          // drama-level favourites.
           const [allDramas, hist, saved] = await Promise.all([
             content.listDramas({ limit: 200 }),
             activeProfileId ? viewing.listWatchHistory(activeProfileId, 50) : Promise.resolve([]),
@@ -134,11 +133,10 @@ function MyListScreen() {
             }
           }
 
-          // Fetch episodes for each distinct drama in the saved list so we can
-          // render episode numbers/titles — one listEpisodes call per drama.
+          // One listEpisodes() per drama covers both Continue cards (need
+          // full Episode for videoUrl → useVideoThumbnail) and saved-episode
+          // cards shown under Favourites (need number + title).
           const savedDramaIds = Array.from(new Set(saved.map((r) => r.drama_id)));
-          // Fetch full Episode objects for continue dramas so ContinueWatchingCard
-          // gets the real videoUrl → useVideoThumbnail can generate a frame capture.
           const continueDramaIds = Array.from(new Set(
             Object.values(watchProgressMap)
               .filter((v) => !v.completed && v.progress > 0)
@@ -181,24 +179,10 @@ function MyListScreen() {
       .map(([episodeId, v]) => ({ episodeId, ...v }));
   }, [watchProgressMap]);
 
-  // Drama cards for the Series tab, in the order the user bookmarked them.
-  // Falls back silently when a drama id is in watchlist but hasn't been
-  // fetched into dramasById yet.
-  const seriesDramas = useMemo(() => {
-    return watchlist.map((id) => dramasById[id]).filter(Boolean) as Drama[];
-  }, [watchlist, dramasById]);
-
-  const purchasedDramas = useMemo(() => {
-    // Group unlocked episodes by drama and surface the drama cards.
-    const dramaIds = new Set<string>();
-    for (const epId of unlockedEpisodes) {
-      // Episode IDs may be formatted like `dr_xxx-ep-N` (mock) or opaque UUID (Payload).
-      // When they're opaque we can't infer the drama without a lookup — skip gracefully.
-      const [maybeDramaId] = epId.split('-ep-');
-      if (maybeDramaId && dramasById[maybeDramaId]) dramaIds.add(maybeDramaId);
-    }
-    return Array.from(dramaIds).map((id) => dramasById[id]).filter(Boolean) as Drama[];
-  }, [unlockedEpisodes, dramasById]);
+  // Drama cards for the Favourites tab, in the order the user hearted them.
+  const favoriteDramas = useMemo(() => {
+    return favorites.map((id) => dramasById[id]).filter(Boolean) as Drama[];
+  }, [favorites, dramasById]);
 
   const renderEmpty = (label: string, icon: keyof typeof Ionicons.glyphMap) => (
     <View style={styles.empty}>
@@ -242,7 +226,7 @@ function MyListScreen() {
   const gridFromDramas = (items: Drama[]): GridItem[] =>
     items.map((d) => ({ key: d.id, drama: d }));
 
-  const gridFromSaved = (
+  const gridFromSavedEpisodes = (
     rows: viewing.SavedEpisodeRow[],
     dramasByIdMap: Record<string, Drama>,
     epMap: Record<string, { number: number; title: string }>,
@@ -253,7 +237,7 @@ function MyListScreen() {
         if (!d) return null;
         const ep = epMap[r.episode_id];
         return {
-          key: r.episode_id,
+          key: `ep-${r.episode_id}`,
           drama: d,
           caption: ep ? `Ep ${ep.number}` : 'Episode',
           onPress: () => {
@@ -331,14 +315,18 @@ function MyListScreen() {
       return <View style={styles.empty}><ActivityIndicator color={colors.brand} /></View>;
     }
     switch (tab) {
-      case 'Series':
-        return seriesDramas.length
-          ? renderCardGrid(gridFromDramas(seriesDramas))
-          : renderEmpty('Tap the bookmark on any trailer or drama to add it here.', 'bookmark-outline');
-      case 'Saved':
-        return savedRows.length
-          ? renderCardGrid(gridFromSaved(savedRows, dramasById, episodeById))
-          : renderEmpty('Tap the bookmark on any episode to save it here.', 'bookmark-outline');
+      case 'Favourites': {
+        // Dramas (hearted on detail) first, then individual favourited
+        // episodes (hearted in the player). Same card layout, different key
+        // prefix + caption so the two kinds don't collide.
+        const items = [
+          ...gridFromDramas(favoriteDramas),
+          ...gridFromSavedEpisodes(savedRows, dramasById, episodeById),
+        ];
+        return items.length
+          ? renderCardGrid(items)
+          : renderEmpty('Tap the heart on any drama or episode to add it here.', 'heart-outline');
+      }
       case 'Continue': {
         if (!continueItems.length) {
           return renderEmpty('Start watching and we will track your progress.', 'play-circle-outline');
@@ -385,11 +373,7 @@ function MyListScreen() {
         return historyRows.length
           ? renderCardGrid(gridFromHistory(historyRows))
           : renderEmpty('Your watch history will appear here.', 'time-outline');
-      case 'Purchased':
-        return purchasedDramas.length
-          ? renderCardGrid(gridFromDramas(purchasedDramas))
-          : renderEmpty('Episodes you unlock with coins will be here.', 'key-outline');
-      case 'Downloads': {
+      case 'Downloaded': {
         const dlItems = gridFromDownloads(downloadEntries, dramasById);
         return dlItems.length
           ? renderCardGrid(dlItems)

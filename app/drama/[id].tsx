@@ -163,7 +163,6 @@ function DramaDetailsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const favorites = useAppStore((s) => s.favorites);
-  const watchlist = useAppStore((s) => s.watchlist);
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
   const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
   const startDownload = useDownloadsStore((s) => s.start);
@@ -203,7 +202,6 @@ function DramaDetailsScreen() {
 
   const unlockedSet = useMemo(() => new Set(unlockedEpisodes), [unlockedEpisodes]);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
-  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
 
   // Set to true once the initial API load for the current id completes.
   // Used by useFocusEffect below to skip the very first focus (which is already
@@ -294,7 +292,6 @@ function DramaDetailsScreen() {
   }
 
   const inFavorites = favorites.includes(drama.id);
-  const inWatchlist = watchlist.includes(drama.id);
 
   const play = (episodeNumber?: number) => {
     const n = episodeNumber ?? 1;
@@ -401,13 +398,6 @@ function DramaDetailsScreen() {
             iconColor={inFavorites ? GOLD.champagne : GOLD.whiteIcon}
             onPress={() => toggleFavorite(drama.id)}
             accessibilityLabel="Favorite"
-          />
-          <GoldCircleButton
-            icon={inWatchlist ? 'checkmark' : 'add'}
-            iconColor={inWatchlist ? GOLD.champagne : GOLD.whiteIcon}
-            iconSize={24}
-            onPress={() => toggleWatchlist(drama.id)}
-            accessibilityLabel="Watchlist"
           />
           <GoldCircleButton
             icon="download-outline"

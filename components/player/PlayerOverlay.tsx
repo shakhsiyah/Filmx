@@ -246,7 +246,7 @@ export function PlayerOverlay({
             downloadState={downloadState}
             onPress={onToggleDownload}
           />
-          <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Save" active={isSaved} onPress={onToggleSave} />
+          <RailButton colors={colors} styles={styles} icon={isSaved ? 'heart' : 'heart-outline'} label="Favourite" active={isSaved} onPress={onToggleSave} />
           <RailButton colors={colors} styles={styles} icon="share-social-outline" label="Share" />
           <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
         </View>

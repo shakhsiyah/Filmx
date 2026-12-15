@@ -86,9 +86,9 @@ export function DiscoverFeedItem({
   const [trackWidth, setTrackWidth] = useState(frameW);
 
   // Store-backed bookmark toggle so the state follows the user's My List.
-  const watchlist = useAppStore((s) => s.watchlist);
-  const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
-  const bookmarked = watchlist.includes(drama.id);
+  const favorites = useAppStore((s) => s.favorites);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const favorited = favorites.includes(drama.id);
 
   // Tab bar height — must match app/(tabs)/_layout.tsx so this overlay's
   // bottom-anchored elements clear the tab bar instead of hiding behind
@@ -325,13 +325,13 @@ export function DiscoverFeedItem({
 
       {/* Right rail actions. */}
       <View style={styles.rightRail}>
-        <Pressable onPress={() => toggleWatchlist(drama.id)} hitSlop={6} style={styles.railAction}>
+        <Pressable onPress={() => toggleFavorite(drama.id)} hitSlop={6} style={styles.railAction}>
           <Ionicons
-            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+            name={favorited ? 'heart' : 'heart-outline'}
             size={30}
-            color={bookmarked ? colors.brand : colors.onMedia}
+            color={favorited ? colors.brand : colors.onMedia}
           />
-          <Text style={styles.railCount}>{bookmarked ? 'Saved' : 'Save'}</Text>
+          <Text style={styles.railCount}>Favourite</Text>
         </Pressable>
         <Pressable onPress={share} hitSlop={6} style={styles.railAction}>
           <Ionicons name="arrow-redo" size={30} color={colors.onMedia} />
