@@ -34,6 +34,7 @@ import { useIsTablet } from '@/lib/useDeviceLayout';
 import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useVttSubtitles } from '@/hooks/useVttSubtitles';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as streaming from '@/services/streaming';
@@ -497,10 +498,26 @@ function PlayerScreenInner() {
   const [quality, setQuality] = useState<string>('Auto');
   const [availableQualityHeights, setAvailableQualityHeights] = useState<number[]>([]);
   // Subtitle state holds the ISO language code the user selected ('en', 'es',
-  // ...) or null for Off. Starts at null so a drama with no subtitles doesn't
-  // flash a non-existent "English" track selection — the Playback Settings
-  // sheet below filters the chip list to tracks the episode actually ships.
+  // ...) or null for Off. Persisted to AsyncStorage (`@filmx/subtitle_lang`)
+  // so the preference survives app restarts, episode swipes, and any
+  // intermediate re-mounts of the player screen. Netflix / Prime / YouTube
+  // all behave this way — "if I picked English last night, English should
+  // still be on tonight".
   const [subtitleCode, setSubtitleCode] = useState<string | null>(null);
+  // Load persisted preference once on mount. Fire-and-forget — before the
+  // read completes we show Off, then flip to the persisted value when it
+  // arrives. No subs flash since react-native-video just updates the picker.
+  useEffect(() => {
+    AsyncStorage.getItem('@filmx/subtitle_lang')
+      .then((v) => { if (v) setSubtitleCode(v); })
+      .catch(() => {});
+  }, []);
+  // Wrap the setter so every user choice is persisted immediately.
+  const persistSubtitleCode = useCallback((code: string | null) => {
+    setSubtitleCode(code);
+    if (code === null) AsyncStorage.removeItem('@filmx/subtitle_lang').catch(() => {});
+    else AsyncStorage.setItem('@filmx/subtitle_lang', code).catch(() => {});
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -888,6 +905,53 @@ function PlayerScreenInner() {
     });
   }, [playerBridge]);
 
+  // --- Memoised subtitle plumbing (MUST stay above the early returns
+  // below — Rules of Hooks). Previously these useMemo calls lived next to
+  // the Video render far lower in the component, so on the first render
+  // (isPlayerLoading=true) they were skipped and the second render tripped
+  // "Rendered more hooks than during the previous render". React counts
+  // hooks per render; every early return path must call the same set. ---
+  //
+  // iOS AVPlayer only renders VTT sideloaded tracks — SRT files are
+  // silently dropped despite TextTrackType.SUBRIP being accepted at the JS
+  // layer. The player screen's active episode's SRT URLs are run through
+  // useVttSubtitles, which downloads + converts + caches a local .vtt file
+  // and returns a Subtitle[] with `url` rewritten to the local path. For
+  // neighbour episodes we keep the raw URLs — they only render when swiped
+  // to, and useVttSubtitles will fire again from the new activeEpisode.
+  const activeEpisodeSubtitles = useVttSubtitles(episodes?.[activeIndex]?.subtitles);
+  const textTracksByEpisodeId = useMemo(() => {
+    const map: Record<string, { type: string; language: string; title: string; uri: string }[]> = {};
+    for (const ep of episodes ?? []) {
+      // Use the converted subtitle list for the active episode; raw URLs for
+      // others (safe because non-VTT tracks the Video can't render just don't
+      // display — they never crash).
+      const subs = ep.id === episodes?.[activeIndex]?.id ? activeEpisodeSubtitles : (ep.subtitles ?? []);
+      map[ep.id] = subs.map((s) => ({
+        // After useVttSubtitles the active episode's SRT urls have been
+        // rewritten to local file:// .vtt files, so VTT is correct. For
+        // neighbour episodes that still have raw .srt URLs, SUBRIP keeps
+        // the library happy — the tracks just won't render until the user
+        // swipes (then they become the active episode and get converted).
+        type: /\.vtt(\?|$)/i.test(s.url) ? TextTrackType.VTT
+            : /\.srt(\?|$)/i.test(s.url) ? TextTrackType.SUBRIP
+            : TextTrackType.VTT,
+        language: s.code,
+        title: s.label,
+        uri: s.url,
+      }));
+    }
+    return map;
+  }, [episodes, activeIndex, activeEpisodeSubtitles]);
+  const EMPTY_TRACKS = useMemo(() => [] as any[], []);
+  const selectedTextTrack = useMemo(
+    () => (subtitleCode
+      ? { type: SelectedTrackType.LANGUAGE, value: subtitleCode }
+      : { type: SelectedTrackType.DISABLED }
+    ),
+    [subtitleCode],
+  );
+
   if (isPlayerLoading) {
     return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
   }
@@ -1213,22 +1277,15 @@ function PlayerScreenInner() {
                 controls={false}
                 // Sideloaded WebVTT / SRT subtitle tracks from the CMS. Each
                 // track's `language` must match the `selectedTextTrack` value
-                // below for the picker to activate it. Only populated for
-                // episodes whose CMS record has one or more Subtitles rows.
-                textTracks={(ep.subtitles ?? []).map((s) => ({
-                  type: /\.srt(\?|$)/i.test(s.url) ? TextTrackType.SUBRIP : TextTrackType.VTT,
-                  language: s.code as any,
-                  title: s.label,
-                  uri: s.url,
-                }))}
-                // Off → DISABLED; otherwise match by ISO language code against
-                // the textTracks above. Fallback is silent-no-subs when the
-                // picked language doesn't exist on the current episode.
-                selectedTextTrack={
-                  subtitleCode
-                    ? { type: SelectedTrackType.LANGUAGE, value: subtitleCode }
-                    : { type: SelectedTrackType.DISABLED }
-                }
+                // below for the picker to activate it. The array is memoised
+                // in `textTracksByEpisodeId` above so iOS's AVPlayer doesn't
+                // re-register the tracks on every re-render — otherwise the
+                // chosen track flickers off every ~16ms.
+                textTracks={textTracksByEpisodeId[ep.id] ?? EMPTY_TRACKS}
+                // Off → DISABLED; otherwise match by ISO language code.
+                // Memoised above so a re-render with an unchanged selection
+                // passes the same object reference back to native.
+                selectedTextTrack={selectedTextTrack as any}
                 // Quality: AUTO = ABR; RESOLUTION forces a specific rendition
                 // height. HLS without matching rendition falls back to the
                 // closest available — safe for single-variant streams too.
@@ -1600,14 +1657,14 @@ function PlayerScreenInner() {
             <Chip
               label="Off"
               active={subtitleCode === null}
-              onPress={() => setSubtitleCode(null)}
+              onPress={() => persistSubtitleCode(null)}
             />
             {(activeEpisode.subtitles ?? []).map((s) => (
               <Chip
                 key={s.code}
                 label={s.label}
                 active={subtitleCode === s.code}
-                onPress={() => setSubtitleCode(s.code)}
+                onPress={() => persistSubtitleCode(s.code)}
               />
             ))}
           </View>
