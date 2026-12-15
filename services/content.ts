@@ -149,11 +149,23 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
         }
       : undefined;
 
-  // Map CMS subtitles array → mobile SubtitleTrack[]. Each entry pairs a
-  // populated Languages relation (gives us code + display name) with a Media
-  // upload (gives us the URL). Entries missing either side are dropped so
-  // the UI chip list only shows tracks the player can actually load.
-  const subtitles: Episode['subtitles'] = Array.isArray((e as any).subtitles)
+  // Subtitles come from two places in the CMS:
+  //   1. `subtitleTracks` — URL-based, populated by the publish-submission
+  //      route when a creator uploads SRT/VTT files in the submit form.
+  //   2. `subtitles` — Media-based, used by manually-authored admin episodes
+  //      (Languages relation + Media upload).
+  // Both feed the same mobile SubtitleTrack[] shape; de-duped by code.
+  const fromTracks = Array.isArray((e as any).subtitleTracks)
+    ? ((e as any).subtitleTracks as any[])
+        .map((row) => {
+          const code = String(row?.languageCode ?? '').trim();
+          const url = String(row?.url ?? '').trim();
+          if (!code || !url) return null;
+          return { code, label: String(row?.label || code), url };
+        })
+        .filter((s): s is NonNullable<typeof s> => s !== null)
+    : [];
+  const fromMedia = Array.isArray((e as any).subtitles)
     ? ((e as any).subtitles as any[])
         .map((row) => {
           const lang = row?.language;
@@ -164,7 +176,27 @@ const payloadEpisodeToEpisode = (e: PayloadEpisode, dramaId: string): Episode =>
           return { code, label: label || code, url };
         })
         .filter((s): s is NonNullable<typeof s> => s !== null)
-    : undefined;
+    : [];
+  const seen = new Set<string>();
+  const merged = [...fromTracks, ...fromMedia].filter((s) => {
+    if (seen.has(s.code)) return false;
+    seen.add(s.code);
+    return true;
+  });
+  const subtitles: Episode['subtitles'] = merged.length ? merged : undefined;
+
+  if (__DEV__) {
+    // eslint-disable-next-line no-console
+    console.log('[episode-map]', {
+      id: e.id,
+      number: e.number,
+      subtitleTracksRaw: (e as any).subtitleTracks,
+      subtitlesRaw: (e as any).subtitles,
+      fromTracks,
+      fromMedia,
+      merged,
+    });
+  }
 
   return {
     id: String(e.id),

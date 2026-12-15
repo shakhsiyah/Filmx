@@ -130,6 +130,14 @@ export type PayloadEpisode = {
     file: PayloadMedia | string;
     isDefault?: boolean;
   }>;
+  // URL-based subtitle tracks (populated by publish-submission). Preferred
+  // over the Media-based `subtitles` above since no Languages/Media lookup
+  // is needed to resolve them.
+  subtitleTracks?: Array<{
+    languageCode: string;
+    label?: string;
+    url: string;
+  }>;
   status: 'draft' | 'scheduled' | 'published' | 'archived';
   publishAt?: string;
   scrubSpriteUrl?: string;
