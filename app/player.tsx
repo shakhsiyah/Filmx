@@ -35,6 +35,8 @@ import { radius, spacing } from '@/theme/spacing';
 import type { Drama, Episode } from '@/data/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVttSubtitles } from '@/hooks/useVttSubtitles';
+import { useParsedVtt } from '@/hooks/useParsedVtt';
+import { SubtitleOverlay } from '@/components/player/SubtitleOverlay';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as streaming from '@/services/streaming';
@@ -196,6 +198,10 @@ function PlayerScreenInner() {
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
       padding: spacing.lg,
+      // Cap at 80% so long chip lists (Quality + Speed + Subtitles + Size)
+      // don't push Done off-screen on short phones. The inner ScrollView
+      // handles overflow.
+      maxHeight: '80%',
     },
     sheetHandle: {
       width: 42, height: 4, borderRadius: 2,
@@ -518,6 +524,32 @@ function PlayerScreenInner() {
     if (code === null) AsyncStorage.removeItem('@filmx/subtitle_lang').catch(() => {});
     else AsyncStorage.setItem('@filmx/subtitle_lang', code).catch(() => {});
   }, []);
+
+  // Playback speed — react-native-video `rate` prop. 1.0 = normal. Persisted
+  // so bingers who always watch at 1.5x don't have to re-pick every session.
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  useEffect(() => {
+    AsyncStorage.getItem('@filmx/playback_rate')
+      .then((v) => { const n = v ? parseFloat(v) : NaN; if (Number.isFinite(n) && n > 0) setPlaybackRate(n); })
+      .catch(() => {});
+  }, []);
+  const persistPlaybackRate = useCallback((n: number) => {
+    setPlaybackRate(n);
+    AsyncStorage.setItem('@filmx/playback_rate', String(n)).catch(() => {});
+  }, []);
+
+  // Subtitle font size (pt). Fed into react-native-video `subtitleStyle.fontSize`.
+  // Options are coarse presets — users rarely want anything between "S" and "M".
+  const [subtitleSize, setSubtitleSize] = useState<number>(16);
+  useEffect(() => {
+    AsyncStorage.getItem('@filmx/subtitle_size')
+      .then((v) => { const n = v ? parseInt(v, 10) : NaN; if (Number.isFinite(n) && n > 0) setSubtitleSize(n); })
+      .catch(() => {});
+  }, []);
+  const persistSubtitleSize = useCallback((n: number) => {
+    setSubtitleSize(n);
+    AsyncStorage.setItem('@filmx/subtitle_size', String(n)).catch(() => {});
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -526,6 +558,11 @@ function PlayerScreenInner() {
   // FlatList only reacts to prop changes.
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [progress, setProgress] = useState(0);
+  // Playback position in seconds — kept in React state so the SubtitleOverlay
+  // re-renders every ~250ms with the cue active at the current timestamp.
+  // Separate from `progress` (fraction) because custom subtitle rendering
+  // needs absolute seconds, not a 0..1 ratio.
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
 
   // ---- Auto-hide controls --------------------------------------------------
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -944,13 +981,26 @@ function PlayerScreenInner() {
     return map;
   }, [episodes, activeIndex, activeEpisodeSubtitles]);
   const EMPTY_TRACKS = useMemo(() => [] as any[], []);
+  // Native text track is always DISABLED — we render our own overlay via
+  // SubtitleOverlay below. react-native-video's native renderer ignores
+  // `subtitleStyle.fontSize` on iOS (it defers to the system CC prefs), so
+  // the only way to honour the user's size chip is to handle rendering
+  // ourselves.
   const selectedTextTrack = useMemo(
-    () => (subtitleCode
-      ? { type: SelectedTrackType.LANGUAGE, value: subtitleCode }
-      : { type: SelectedTrackType.DISABLED }
-    ),
-    [subtitleCode],
+    () => ({ type: SelectedTrackType.DISABLED }),
+    [],
   );
+
+  // Resolve the subtitle URL for the active episode + chosen language, then
+  // parse it into cues. useVttSubtitles has already converted SRT → VTT and
+  // cached the file locally, so this reads from disk.
+  const activeSubtitleUrl = useMemo(() => {
+    const code = subtitleCode;
+    if (!code) return null;
+    const track = activeEpisodeSubtitles.find((s) => s.code === code);
+    return track?.url ?? null;
+  }, [subtitleCode, activeEpisodeSubtitles]);
+  const parsedCues = useParsedVtt(activeSubtitleUrl);
 
   if (isPlayerLoading) {
     return <View style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /></View>;
@@ -1286,6 +1336,9 @@ function PlayerScreenInner() {
                 // Memoised above so a re-render with an unchanged selection
                 // passes the same object reference back to native.
                 selectedTextTrack={selectedTextTrack as any}
+                // Playback speed — 1.0 = normal. Persisted per-user in
+                // AsyncStorage above.
+                rate={playbackRate}
                 // Quality: AUTO = ABR; RESOLUTION forces a specific rendition
                 // height. HLS without matching rendition falls back to the
                 // closest available — safe for single-variant streams too.
@@ -1335,7 +1388,10 @@ function PlayerScreenInner() {
                     // Scrubber component is driving `progress` from the drag
                     // position, and we don't want the video's current time to
                     // yank the thumb back under the finger.
-                    if (!isScrubbingRef.current) setProgress(currentTime / d);
+                    if (!isScrubbingRef.current) {
+                      setProgress(currentTime / d);
+                      setCurrentTimeSec(currentTime);
+                    }
                     if (!endedRef.current && currentTime >= d - 0.3) {
                       endedRef.current = true;
                       // Same guard as onEnd — don't auto-advance when the
@@ -1395,6 +1451,16 @@ function PlayerScreenInner() {
                 progressUpdateInterval={300}
                 ignoreSilentSwitch="ignore"
               />
+              {/* Custom subtitle overlay — only renders on the active player
+                  to avoid wasting work on preloaded neighbours. iOS AVPlayer
+                  ignores per-app subtitle font size, so we render our own. */}
+              {isActive && parsedCues.length > 0 && (
+                <SubtitleOverlay
+                  cues={parsedCues}
+                  positionSec={currentTimeSec}
+                  fontSize={subtitleSize}
+                />
+              )}
             </RNAnimated.View>
           );
         })}
@@ -1624,6 +1690,10 @@ function PlayerScreenInner() {
         <Pressable style={styles.modalBackdrop} onPress={() => setSettingsOpen(false)} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.sheetHandle} />
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: spacing.sm }}
+          >
           <Text variant="h3" style={{ marginBottom: spacing.lg }}>Playback settings</Text>
 
           <Text variant="caption" muted>QUALITY</Text>
@@ -1649,6 +1719,21 @@ function PlayerScreenInner() {
             })}
           </View>
 
+          <Text variant="caption" muted style={{ marginTop: spacing.lg }}>SPEED</Text>
+          <View style={styles.chipsRow}>
+            {/* 0.5–3.0x range matches DramaWave / ReelShort. Chip highlights
+                when the active rate matches exactly — small floating-point
+                tolerance not needed since values come from the chip itself. */}
+            {[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((r) => (
+              <Chip
+                key={r}
+                label={r === 1 ? 'Normal' : `${r}x`}
+                active={playbackRate === r}
+                onPress={() => persistPlaybackRate(r)}
+              />
+            ))}
+          </View>
+
           <Text variant="caption" muted style={{ marginTop: spacing.lg }}>SUBTITLES</Text>
           <View style={styles.chipsRow}>
             {/* "Off" is always present. Language chips come from the active
@@ -1669,7 +1754,31 @@ function PlayerScreenInner() {
             ))}
           </View>
 
+          {/* Font size row only when a subtitle is actually selected — hides
+              a redundant control when captions are off. */}
+          {subtitleCode !== null && (
+            <>
+              <Text variant="caption" muted style={{ marginTop: spacing.lg }}>SUBTITLE SIZE</Text>
+              <View style={styles.chipsRow}>
+                {[
+                  { label: 'Small', px: 12 },
+                  { label: 'Default', px: 16 },
+                  { label: 'Large', px: 22 },
+                  { label: 'Extra Large', px: 28 },
+                ].map((s) => (
+                  <Chip
+                    key={s.px}
+                    label={s.label}
+                    active={subtitleSize === s.px}
+                    onPress={() => persistSubtitleSize(s.px)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
           <Button title="Done" variant="primary" fullWidth size="md" onPress={() => setSettingsOpen(false)} style={{ marginTop: spacing.xl }} />
+          </ScrollView>
         </View>
       </Modal>
 
