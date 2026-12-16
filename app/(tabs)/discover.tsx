@@ -93,9 +93,6 @@ function DiscoverScreen() {
       return () => setScreenFocused(false);
     }, []),
   );
-  // Search icon position mirrors the app's existing patterns.
-  const openSearch = () => router.push('/search');
-
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -199,16 +196,10 @@ function DiscoverScreen() {
     emptyText: { color: colors.onMediaMuted, marginTop: spacing.md, textAlign: 'center' },
   }), [colors]);
 
-  // Search button floats top-right; brand mark removed — the active tab
-  // highlight at the bottom already labels the screen.
-  const topBar = (
-    <SafeAreaView edges={['top']} style={styles.topBar}>
-      <View />
-      <Pressable onPress={openSearch} hitSlop={10} style={styles.searchBtn}>
-        <Ionicons name="search" size={20} color={colors.onMedia} />
-      </Pressable>
-    </SafeAreaView>
-  );
+  // Top bar deliberately empty — the Discover feed is immersive full-bleed
+  // video (TikTok-style) so a persistent search affordance up top competes
+  // with the content. Search lives on the Home tab + the dedicated route.
+  const topBar = null;
 
   if (loading) {
     return (

@@ -246,8 +246,11 @@ export function PlayerOverlay({
             downloadState={downloadState}
             onPress={onToggleDownload}
           />
-          <RailButton colors={colors} styles={styles} icon={isSaved ? 'heart' : 'heart-outline'} label="Favourite" active={isSaved} onPress={onToggleSave} />
-          <RailButton colors={colors} styles={styles} icon="share-social-outline" label="Share" />
+          {/* TikTok-style bookmark (saved toggle) + curved-arrow share. The
+              Discover feed already uses `arrow-redo` for share, so the player
+              rail now matches. */}
+          <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Favourite" active={isSaved} onPress={onToggleSave} />
+          <RailButton colors={colors} styles={styles} icon="arrow-redo" label="Share" />
           <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
         </View>
 

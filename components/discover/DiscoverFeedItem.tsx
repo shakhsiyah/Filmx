@@ -325,9 +325,10 @@ export function DiscoverFeedItem({
 
       {/* Right rail actions. */}
       <View style={styles.rightRail}>
+        {/* TikTok-style bookmark (saved toggle) — matches the player rail. */}
         <Pressable onPress={() => toggleFavorite(drama.id)} hitSlop={6} style={styles.railAction}>
           <Ionicons
-            name={favorited ? 'heart' : 'heart-outline'}
+            name={favorited ? 'bookmark' : 'bookmark-outline'}
             size={30}
             color={favorited ? colors.brand : colors.onMedia}
           />
