@@ -25,6 +25,9 @@ import { useAppStore } from '@/store/useAppStore';
 import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletHome } from '@/components/tablet/TabletHome';
+import { ForYouModal } from '@/components/home/ForYouModal';
+import { pickForYouDrama } from '@/services/recommendation';
+import { useAccountSettings } from '@/services/accountSettings';
 
 type ContinueItem = { drama: Drama; episode: Episode; progress: number; progressSeconds: number };
 
@@ -227,6 +230,51 @@ function HomeScreen() {
     [dramasWithViews],
   );
 
+  // ── "Your Next Favourite" daily interstitial ──────────────────────────────
+  // Picks the top-viewed drama the user hasn't started yet (not in watch
+  // progress, not already favorited). Fires once per calendar day — the
+  // AsyncStorage key is suffixed with today's date so it auto-rotates to a
+  // fresh pick each morning without any cleanup.
+  const favorites = useAppStore((s) => s.favorites);
+  const [forYouDrama, setForYouDrama] = useState<Drama | null>(null);
+  const [forYouOpen, setForYouOpen] = useState(false);
+  // Strategy ('trending' | 'genres' | 'off') comes from the CMS
+  // account-settings global, so ops can A/B or kill-switch without a release.
+  const { forYouStrategy } = useAccountSettings();
+  const forYouPick = useMemo(
+    () => pickForYouDrama({ dramas: dramasWithViews, watchProgressMap, favorites, strategy: forYouStrategy }),
+    [dramasWithViews, watchProgressMap, favorites, forYouStrategy],
+  );
+  useEffect(() => {
+    if (!forYouPick) return;
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD, UTC
+    const key = `@filmx/foryou_shown_${today}`;
+    let cancelled = false;
+    AsyncStorage.getItem(key).then((v) => {
+      if (cancelled || v) return;
+      setForYouDrama(forYouPick);
+      // 400ms delay so the home screen has visually settled before the modal
+      // appears — otherwise it feels like a cold-start popup, not a
+      // recommendation. Matches ReelShort's timing.
+      const t = setTimeout(() => { if (!cancelled) setForYouOpen(true); }, 400);
+      return () => clearTimeout(t);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [forYouPick]);
+  const markForYouShown = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    AsyncStorage.setItem(`@filmx/foryou_shown_${today}`, '1').catch(() => {});
+  };
+  const closeForYou = () => {
+    setForYouOpen(false);
+    markForYouShown();
+  };
+  const startForYou = (d: Drama) => {
+    markForYouShown();
+    setForYouOpen(false);
+    router.push({ pathname: '/drama/[id]', params: { id: d.id } });
+  };
+
   // Still loading and nothing cached yet — show a plain black screen so the
   // transition from the splash (same background) is seamless with no spinner.
   if (isLoading && dramas.length === 0) {
@@ -321,6 +369,13 @@ function HomeScreen() {
           <CarouselSection title="Origin Max Originals" subtitle="Exclusive only on Origin Max" dramas={exclusives} variant="posterLarge" />
         )}
       </ScrollView>
+
+      <ForYouModal
+        drama={forYouDrama}
+        visible={forYouOpen}
+        onClose={closeForYou}
+        onStartWatching={startForYou}
+      />
     </View>
   );
 }

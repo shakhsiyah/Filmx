@@ -9,12 +9,17 @@ import { shouldUseMockContent } from '@/lib/env';
  * fails, we fall back to the historical Netflix default of 5 — the server
  * still enforces the real value, so the UI just over-promises briefly.
  */
+export type ForYouStrategy = 'trending' | 'genres' | 'off';
+
 export type AccountSettings = {
   maxProfilesPerAccount: number;
+  /** Which picker the home "Your Next Favourite" interstitial uses. */
+  forYouStrategy: ForYouStrategy;
 };
 
 const DEFAULTS: AccountSettings = {
   maxProfilesPerAccount: 5,
+  forYouStrategy: 'trending',
 };
 
 let cached: AccountSettings | null = null;
@@ -27,8 +32,13 @@ export const getAccountSettings = async (): Promise<AccountSettings> => {
   try {
     const data = await payload.findGlobal<any>('account-settings');
     const raw = Number(data?.maxProfilesPerAccount);
+    const strategy = data?.forYouStrategy as ForYouStrategy | undefined;
     cached = {
       maxProfilesPerAccount: Number.isFinite(raw) && raw >= 1 ? Math.trunc(raw) : DEFAULTS.maxProfilesPerAccount,
+      forYouStrategy:
+        strategy === 'trending' || strategy === 'genres' || strategy === 'off'
+          ? strategy
+          : DEFAULTS.forYouStrategy,
     };
     cachedAt = Date.now();
     return cached;
