@@ -234,6 +234,8 @@ PODS:
     - ExpoModulesCore
   - ExpoStatusBar (58.0.5):
     - ExpoModulesCore
+  - ExpoStoreReview (58.0.3):
+    - ExpoModulesCore
   - ExpoSystemUI (58.0.7):
     - ExpoModulesCore
   - EXStructuredHeaders (58.0.1)
@@ -2651,6 +2653,7 @@ DEPENDENCIES:
   - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
   - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
   - ExpoStatusBar (from `../node_modules/expo-status-bar/ios`)
+  - ExpoStoreReview (from `../node_modules/expo-store-review/ios`)
   - ExpoSystemUI (from `../node_modules/expo-system-ui/ios`)
   - EXStructuredHeaders (from `../node_modules/expo-structured-headers/ios`)
   - EXUpdates (from `../node_modules/expo-updates/ios`)
@@ -2861,6 +2864,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-splash-screen/ios"
   ExpoStatusBar:
     :path: "../node_modules/expo-status-bar/ios"
+  ExpoStoreReview:
+    :path: "../node_modules/expo-store-review/ios"
   ExpoSystemUI:
     :path: "../node_modules/expo-system-ui/ios"
   EXStructuredHeaders:
@@ -3111,6 +3116,7 @@ SPEC CHECKSUMS:
   ExpoSecureStore: c4863083d099780f6dbd4888bd3a578b05054fc1
   ExpoSplashScreen: 7f0bb54c1197425ac10c8219bdc0b3a89b58085f
   ExpoStatusBar: a712d0eb1f57dd6eec1585e34e426fe32ea6056d
+  ExpoStoreReview: 2b9d1d591b2d58ab190c3f9586ae88ed2191ebe7
   ExpoSystemUI: e6dd3e396d64cbeeffb7a702ba9fce1d4eb763ea
   EXStructuredHeaders: d38b81fb2ff838c15bf28135deb247e76293d2b9
   EXUpdates: cdd25888d16f9d671b23f8539d8b2f45aa682087

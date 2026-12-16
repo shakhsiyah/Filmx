@@ -20,6 +20,7 @@ import { shouldUseMock } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletCentered } from '@/components/tablet/TabletParts';
 import { DiscountOfferModal } from '@/components/paywall/DiscountOfferModal';
+import { rateApp } from '@/services/rateApp';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -379,7 +380,7 @@ function ProfileScreen() {
         <View style={styles.section}>
           <Text variant="overline" muted style={styles.sectionTitle}>SUPPORT</Text>
           <SettingsRow colors={colors} styles={styles} icon="chatbubble-ellipses-outline" label="Customer support" hint="We reply within 24 hours" onPress={() => router.push('/legal/customer-support')} />
-          <SettingsRow colors={colors} styles={styles} icon="star-outline" label={`Rate ${branding.appDisplayName}`} />
+          <SettingsRow colors={colors} styles={styles} icon="star-outline" label={`Rate ${branding.appDisplayName}`} onPress={rateApp} />
           <SettingsRow colors={colors} styles={styles} icon="warning-outline" label="DMCA / Copyright" onPress={() => router.push('/legal/dmca')} />
           <SettingsRow colors={colors} styles={styles} icon="document-text-outline" label="User policy" onPress={() => router.push('/legal/user-policy')} />
           <SettingsRow colors={colors} styles={styles} icon="lock-closed-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy-policy')} />
