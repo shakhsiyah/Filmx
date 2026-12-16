@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: '23%',
+    bottom: '26%',
     alignItems: 'center',
     paddingHorizontal: 20,
   },
