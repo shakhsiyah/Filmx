@@ -19,6 +19,7 @@ import { getSession } from '@/services/auth';
 import { shouldUseMock } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletCentered } from '@/components/tablet/TabletParts';
+import { DiscountOfferModal } from '@/components/paywall/DiscountOfferModal';
 
 type RowProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -73,6 +74,9 @@ function ProfileScreen() {
   const headerAvatarUrl = activeProfile?.avatar_url || user.avatarUrl || null;
   const vipActive = user.vipStatus === 'active';
   const [restoring, setRestoring] = React.useState(false);
+  // Discount paywall preview (manual trigger for now — will later be opened
+  // automatically by RevenueCat eligibility rules).
+  const [discountOpen, setDiscountOpen] = React.useState(false);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     hero: {
@@ -342,6 +346,19 @@ function ProfileScreen() {
           <SettingsRow colors={colors} styles={styles} icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="card-outline" label="Purchase history" hint="Coins, episodes, subscriptions" onPress={() => router.push('/purchase-history')} />
           <SettingsRow colors={colors} styles={styles} icon="star-outline" label="Manage subscription" hint={vipActive ? 'VIP active' : 'Not a VIP member'} onPress={() => router.push('/vip')} />
+          {/* Manual trigger for the discount paywall preview. Temporary — the
+              real surface for this will be RevenueCat's eligibility signal
+              (first-open after N days, cart abandonment, etc.). */}
+          {!vipActive && (
+            <SettingsRow
+              colors={colors}
+              styles={styles}
+              icon="pricetag-outline"
+              label="View special offer"
+              hint="Limited-time discount preview"
+              onPress={() => setDiscountOpen(true)}
+            />
+          )}
           <SettingsRow
             colors={colors}
             styles={styles}
@@ -446,6 +463,18 @@ function ProfileScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <DiscountOfferModal
+        visible={discountOpen}
+        onClose={() => setDiscountOpen(false)}
+        onSubscribe={() => {
+          // Placeholder — RevenueCat `purchasePackage(weeklyDiscounted)`
+          // goes here. For now, close + route to /vip so the flow looks
+          // plausible to the previewer.
+          setDiscountOpen(false);
+          router.push('/vip');
+        }}
+      />
     </SafeAreaView>
   );
 }
