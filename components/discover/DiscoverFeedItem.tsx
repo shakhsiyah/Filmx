@@ -150,7 +150,10 @@ export function DiscoverFeedItem({
     },
     synopsisRow: { flexDirection: 'row', flexWrap: 'wrap' },
     cta: {
-      position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: TAB_BAR_HEIGHT + 20,
+      // Centred, auto-width — no longer stretches the full screen so the
+      // button hugs its label instead of reading like a page footer.
+      position: 'absolute', left: 0, right: 0, bottom: TAB_BAR_HEIGHT + 20,
+      alignItems: 'center',
     },
     // Invisible wider hit zone wrapping the thin visual track — 2px is
     // untappable, 28px vertical touch area makes scrubbing feel natural
@@ -379,9 +382,18 @@ export function DiscoverFeedItem({
         </Pressable>
       </View>
 
-      {/* CTA. */}
+      {/* CTA — gold variant = dark text on champagne gradient, matches the
+          Play Now button used elsewhere. Content-sized (no fullWidth) so it
+          doesn't span the whole viewport. `alignSelf: center` overrides the
+          Button's default `flex-start` so it sits in the middle of the row. */}
       <View style={styles.cta}>
-        <Button title="Watch Full Series" onPress={play} fullWidth size="lg" />
+        <Button
+          title="Watch Full Series"
+          onPress={play}
+          variant="gold"
+          size="md"
+          style={{ alignSelf: 'center' }}
+        />
       </View>
 
       {/* Center play icon — only when the user has paused the active
