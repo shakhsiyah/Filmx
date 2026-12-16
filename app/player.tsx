@@ -43,6 +43,7 @@ import * as streaming from '@/services/streaming';
 import * as analytics from '@/services/analytics';
 import * as offline from '@/services/offline';
 import * as rewardedAds from '@/services/rewardedAds';
+import * as widgetStore from '@/services/sharedWidgetStore';
 import { getMonetizationSettings, useMonetizationSettings } from '@/services/monetizationSettings';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
@@ -853,6 +854,14 @@ function PlayerScreenInner() {
       episodeNumber: ep.number,
       event: 'playback_started',
       durationSeconds: Math.floor(durationRef.current),
+    });
+    // Push Continue Watching state to the iOS widget's shared App Group.
+    // Fires once per episode activation — same cadence as analytics.
+    widgetStore.setLastWatched({
+      dramaId: drama.id,
+      title: drama.title,
+      posterUrl: drama.portraitUrl || drama.posterUrl,
+      episodeNumber: ep.number,
     });
   }, [activeIndex, activeReady, episodes, drama]);
 

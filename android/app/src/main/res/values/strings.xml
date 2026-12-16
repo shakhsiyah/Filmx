@@ -6,4 +6,7 @@
   <string name="facebook_client_token">c1a5da57487c489c53557796f53d9dc0</string>
   <string name="fb_login_protocol_scheme">fb1427798472877888</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="widget_continue_watching_desc">Pick up right where you left off.</string>
+  <string name="widget_my_list_desc">All your saved favourites in one place.</string>
+  <string name="widget_quick_access_desc">Launch your favourite features in one tap.</string>
 </resources>

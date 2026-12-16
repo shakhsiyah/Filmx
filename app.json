@@ -26,15 +26,29 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSPhotoLibraryUsageDescription": "Origin Max needs photo library access so you can set your profile picture."
+        "NSPhotoLibraryUsageDescription": "Origin Max needs photo library access so you can set your profile picture.",
+        "SKAdNetworkItems": [
+          {
+            "SKAdNetworkIdentifier": "v9wttpbfk9.skadnetwork"
+          },
+          {
+            "SKAdNetworkIdentifier": "n38lu8286q.skadnetwork"
+          }
+        ]
       },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true
-      }
+      },
+      "appleTeamId": "D5HQW35AHV"
     },
     "android": {
       "package": "com.originmax1.app",
-      "permissions": [],
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.INTERNET"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
@@ -46,6 +60,9 @@
     },
     "plugins": [
       "./plugins/withFilmXLiveActivity",
+      "./plugins/withFilmXWidgets",
+      "./plugins/withWidgetStoreBridge",
+      "./plugins/withFilmXWidgetsAndroid",
       "./plugins/withTabletRotation",
       "expo-router",
       "expo-font",

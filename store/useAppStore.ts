@@ -94,7 +94,10 @@ type AppState = {
   /** Record a watch-progress update locally (home screen reads this; Supabase write is async). */
   cacheWatchProgress: (episodeId: string, dramaId: string, episodeNumber: number, progressSeconds: number, durationSeconds: number, ts?: string) => void;
 
-  toggleFavorite: (dramaId: string) => Promise<void>;
+  toggleFavorite: (
+    dramaId: string,
+    meta?: { title: string; posterUrl?: string },
+  ) => Promise<void>;
   toggleWatchlist: (dramaId: string) => Promise<void>;
   toggleLikeEpisode: (episodeId: string) => Promise<void>;
   toggleSaveEpisode: (episodeId: string, dramaId: string) => Promise<void>;
@@ -338,11 +341,27 @@ export const useAppStore = create<AppState>()(
   // background. If the service call fails, roll back. All four toggle actions
   // require an active profile — without one we fall back to an optimistic
   // local update so the UI stays responsive even before the picker completes.
-  toggleFavorite: async (dramaId) => {
+  toggleFavorite: async (dramaId, meta) => {
     const s = get();
     const prev = s.favorites;
     const nowFaved = !prev.includes(dramaId);
     set({ favorites: nowFaved ? [dramaId, ...prev] : prev.filter((x) => x !== dramaId) });
+
+    // Sync the iOS My List widget. Only possible when the caller provided
+    // drama metadata (title / poster) — the favorites array itself is just
+    // IDs, so we can't recover it on restart without a separate cache.
+    if (meta) {
+      // Lazy import to avoid pulling the native module into unrelated code
+      // paths (and to keep this store SSR-safe on web).
+      import('@/services/sharedWidgetStore').then((widgetStore) => {
+        if (nowFaved) {
+          widgetStore.setMyListTop({ dramaId, title: meta.title, posterUrl: meta.posterUrl });
+        } else {
+          widgetStore.clearMyList();
+        }
+      });
+    }
+
     if (!s.activeProfileId) return;
     try {
       if (nowFaved) await viewing.likeDrama(dramaId, s.activeProfileId);

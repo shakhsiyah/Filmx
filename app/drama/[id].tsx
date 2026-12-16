@@ -396,7 +396,10 @@ function DramaDetailsScreen() {
           <GoldCircleButton
             icon={inFavorites ? 'heart' : 'heart-outline'}
             iconColor={inFavorites ? GOLD.champagne : GOLD.whiteIcon}
-            onPress={() => toggleFavorite(drama.id)}
+            onPress={() => toggleFavorite(drama.id, {
+              title: drama.title,
+              posterUrl: drama.portraitUrl || drama.posterUrl,
+            })}
             accessibilityLabel="Favorite"
           />
           <GoldCircleButton

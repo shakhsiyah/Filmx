@@ -61,5 +61,24 @@
         <data android:scheme="@string/fb_login_protocol_scheme"/>
       </intent-filter>
     </activity>
+    <!-- Home-screen widgets. Each provider gets its own <receiver> + widget-provider XML. -->
+    <receiver android:name=".widgets.ContinueWatchingWidget" android:exported="true" android:label="Continue Watching">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_continue_watching_info"/>
+    </receiver>
+    <receiver android:name=".widgets.MyListWidget" android:exported="true" android:label="My List">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_my_list_info"/>
+    </receiver>
+    <receiver android:name=".widgets.QuickAccessWidget" android:exported="true" android:label="Quick Access">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_access_info"/>
+    </receiver>
   </application>
 </manifest>

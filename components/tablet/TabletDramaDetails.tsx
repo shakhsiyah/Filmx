@@ -386,7 +386,10 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
           iconColor={inFavorites ? GOLD.champagne : GOLD.whiteIcon}
           iconSize={24}
           size={54}
-          onPress={() => toggleFavorite(drama.id)}
+          onPress={() => toggleFavorite(drama.id, {
+            title: drama.title,
+            posterUrl: drama.portraitUrl || drama.posterUrl,
+          })}
           accessibilityLabel="Favorite"
         />
         <GoldCircleButton
