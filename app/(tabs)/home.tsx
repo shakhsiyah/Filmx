@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import { shouldUseMockContent, shouldUseMockUser, env } from '@/lib/env';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletHome } from '@/components/tablet/TabletHome';
 import { ForYouModal } from '@/components/home/ForYouModal';
+import { DiscountOfferModal } from '@/components/paywall/DiscountOfferModal';
 import { pickForYouDrama } from '@/services/recommendation';
 import { useAccountSettings } from '@/services/accountSettings';
 
@@ -230,14 +231,20 @@ function HomeScreen() {
     [dramasWithViews],
   );
 
-  // ── "Your Next Favourite" daily interstitial ──────────────────────────────
+  // ── "Your Next Favourite" interstitial — every 2nd launch ────────────────
   // Picks the top-viewed drama the user hasn't started yet (not in watch
-  // progress, not already favorited). Fires once per calendar day — the
-  // AsyncStorage key is suffixed with today's date so it auto-rotates to a
-  // fresh pick each morning without any cleanup.
+  // progress, not already favorited). Shows on launches 2, 4, 6, 8…
+  // Launch 1 is kept clear so brand-new users aren't paywalled on their
+  // very first open. A persistent AsyncStorage counter tracks launches;
+  // home mounts once per app session (tab screens stay mounted), so
+  // mount-time increment maps cleanly to cold-launch counting.
   const favorites = useAppStore((s) => s.favorites);
   const [forYouDrama, setForYouDrama] = useState<Drama | null>(null);
   const [forYouOpen, setForYouOpen] = useState(false);
+  // True from mount until the ForYou decision has fully resolved (shown or
+  // skipped). Discount modal watches this to avoid racing the ForYou open.
+  const [forYouPending, setForYouPending] = useState(true);
+  const launchCountedRef = useRef(false);
   // Strategy ('trending' | 'genres' | 'off') comes from the CMS
   // account-settings global, so ops can A/B or kill-switch without a release.
   const { forYouStrategy } = useAccountSettings();
@@ -245,30 +252,130 @@ function HomeScreen() {
     () => pickForYouDrama({ dramas: dramasWithViews, watchProgressMap, favorites, strategy: forYouStrategy }),
     [dramasWithViews, watchProgressMap, favorites, forYouStrategy],
   );
+  // Track the latest pick in a ref so the "show" step inside the mount
+  // effect's async closure can read the current value when it finally runs
+  // — otherwise the closure captures the initial null value.
+  const forYouPickRef = useRef<Drama | null>(null);
+  useEffect(() => { forYouPickRef.current = forYouPick; }, [forYouPick]);
+
   useEffect(() => {
-    if (!forYouPick) return;
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD, UTC
-    const key = `@filmx/foryou_shown_${today}`;
+    // Guard against double-increment inside the same session (React strict
+    // mode, re-renders, etc.) — the counter should bump exactly once per
+    // cold launch, regardless of whether forYouPick is ready yet.
+    if (launchCountedRef.current) return;
+    launchCountedRef.current = true;
+
+    const COUNTER_KEY = '@filmx/foryou_launch_count';
+    // One-shot reset so existing installs start from a clean counter when
+    // this build's new launch-cadence logic ships. Idempotent — the sentinel
+    // key stops a repeat reset on subsequent launches. Safe to remove in a
+    // future release once all users have migrated.
+    const RESET_SENTINEL = '@filmx/foryou_reset_v1';
     let cancelled = false;
-    AsyncStorage.getItem(key).then((v) => {
-      if (cancelled || v) return;
-      setForYouDrama(forYouPick);
-      // 400ms delay so the home screen has visually settled before the modal
-      // appears — otherwise it feels like a cold-start popup, not a
-      // recommendation. Matches ReelShort's timing.
-      const t = setTimeout(() => { if (!cancelled) setForYouOpen(true); }, 400);
-      return () => clearTimeout(t);
-    }).catch(() => {});
+    (async () => {
+      try {
+        if (!(await AsyncStorage.getItem(RESET_SENTINEL))) {
+          await AsyncStorage.removeItem(COUNTER_KEY);
+          await AsyncStorage.setItem(RESET_SENTINEL, '1');
+        }
+        const prev = parseInt((await AsyncStorage.getItem(COUNTER_KEY)) ?? '0', 10) || 0;
+        const next = prev + 1;
+        await AsyncStorage.setItem(COUNTER_KEY, String(next));
+        if (cancelled) return;
+        if (__DEV__) console.log('[ForYou] launch #', next);
+        // Show on even launches (2, 4, 6, 8, 10, 12…). Launch 1 is kept
+        // clear so first-time users aren't paywalled on their very first
+        // open. Pairs cleanly with the Discount modal which fires on odd
+        // launches from 3 onwards (3, 5, 7…) — zero overlap.
+        if (next % 2 !== 0) { setForYouPending(false); return; }
+
+        // Wait up to 2 s for forYouPick to resolve (dramas list + CMS
+        // settings land async). Poll every 200 ms. If still nothing, skip
+        // the show but the counter stays ticked so cadence is preserved.
+        const start = Date.now();
+        while (!forYouPickRef.current && Date.now() - start < 2000) {
+          await new Promise((r) => setTimeout(r, 200));
+          if (cancelled) return;
+        }
+        const pick = forYouPickRef.current;
+        if (__DEV__) console.log('[ForYou] pick=', pick?.title ?? 'none (skipping show)');
+        if (!pick) { setForYouPending(false); return; }
+
+        setForYouDrama(pick);
+        setTimeout(() => {
+          if (!cancelled) setForYouOpen(true);
+          setForYouPending(false);
+        }, 400);
+      } catch (err) {
+        if (__DEV__) console.warn('[ForYou] effect failed', err);
+        setForYouPending(false);
+      }
+    })();
     return () => { cancelled = true; };
-  }, [forYouPick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const markForYouShown = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    AsyncStorage.setItem(`@filmx/foryou_shown_${today}`, '1').catch(() => {});
+    // No-op kept so the close handler signature stays stable. The launch
+    // counter does the gating; no per-show flag needed.
   };
   const closeForYou = () => {
     setForYouOpen(false);
     markForYouShown();
   };
+
+  // ── "Special Offer" discount interstitial — every 3rd launch ─────────────
+  // Shows on launches 3, 6, 9… Skips for existing VIPs since the discount
+  // is upgrade-focused. Yields to the ForYou modal: if ForYou is scheduled
+  // this launch, the discount waits until it's dismissed (or closes itself)
+  // so we never stack two paywall-style modals at once.
+  const vipActive = useAppStore((s) => s.user?.vipStatus === 'active');
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountEligible, setDiscountEligible] = useState(false);
+  const discountCountedRef = useRef(false);
+
+  // Step 1: increment counter once per cold launch, flip state if eligible.
+  // State (not ref) so the dependent effect below re-runs when eligibility
+  // flips after the async read.
+  useEffect(() => {
+    if (discountCountedRef.current) return;
+    discountCountedRef.current = true;
+    if (vipActive) return;
+
+    const COUNTER_KEY = '@filmx/discount_launch_count';
+    let cancelled = false;
+    (async () => {
+      try {
+        const prev = parseInt((await AsyncStorage.getItem(COUNTER_KEY)) ?? '0', 10) || 0;
+        const next = prev + 1;
+        await AsyncStorage.setItem(COUNTER_KEY, String(next));
+        if (cancelled) return;
+        if (__DEV__) console.log('[Discount] launch #', next);
+        // Show on odd launches from 3 onward: 3, 5, 7, 9, 11, 13…
+        // Launches 1 and 2 are kept clear so the first impression is just
+        // the ForYou interstitial, not two paywall-style modals back-to-back.
+        if (next < 3 || next % 2 === 0) return;
+        setDiscountEligible(true);
+      } catch (err) {
+        if (__DEV__) console.warn('[Discount] counter failed', err);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Step 2: once eligible AND ForYou has made its decision AND it's not
+  // open, show the discount after a small delay. The forYouPending gate
+  // closes the race where both async effects complete in quick succession
+  // and the discount schedules a show before ForYou has flipped its own
+  // open-state to true.
+  useEffect(() => {
+    if (!discountEligible) return;
+    if (discountOpen) return;
+    if (forYouPending) return;
+    if (forYouOpen) return;
+    const t = setTimeout(() => setDiscountOpen(true), 600);
+    return () => clearTimeout(t);
+  }, [discountEligible, forYouPending, forYouOpen, discountOpen]);
   const startForYou = (d: Drama) => {
     markForYouShown();
     setForYouOpen(false);
@@ -375,6 +482,15 @@ function HomeScreen() {
         visible={forYouOpen}
         onClose={closeForYou}
         onStartWatching={startForYou}
+      />
+
+      <DiscountOfferModal
+        visible={discountOpen}
+        onClose={() => setDiscountOpen(false)}
+        onSubscribe={() => {
+          setDiscountOpen(false);
+          router.push('/vip');
+        }}
       />
     </View>
   );
