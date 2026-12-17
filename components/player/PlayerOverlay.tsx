@@ -123,7 +123,11 @@ export function PlayerOverlay({
     rail: {
       position: 'absolute',
       right: spacing.md,
-      bottom: Math.max(0, 220 + bottomInset - height * 0.10),
+      // Lifted up by ~50pt so the rail sits clear of the bottom CTA /
+      // scrubber gradient. The eye/view row is gone, so the stack needed
+      // to move up by roughly the height one icon used to occupy to feel
+      // balanced.
+      bottom: Math.max(0, 270 + bottomInset - height * 0.10),
       alignItems: 'center',
       gap: spacing.lg,
     },
@@ -225,16 +229,10 @@ export function PlayerOverlay({
           </Pressable>
         ) : null}
 
-        {/* Right-side action rail */}
+        {/* Right-side action rail. View-count row was removed so the stack
+            reads as action buttons only — Download sits where the eye used
+            to live, pushing Favourite / Share / Episodes up with it. */}
         <View style={styles.rail}>
-          {viewCount > 0 ? (
-            <View style={styles.railBtn}>
-              <View style={styles.railIcon}>
-                <Ionicons name="eye-outline" size={22} color={colors.onMedia} />
-              </View>
-              <Text variant="small" style={{ fontWeight: '700' }}>{formatCount(viewCount)}</Text>
-            </View>
-          ) : null}
           {/* Download — mirrors the EpisodeRow icon on the drama-detail
               screen. While downloading, swap the icon for a circular
               progress ring (same component drama-detail uses) so the
