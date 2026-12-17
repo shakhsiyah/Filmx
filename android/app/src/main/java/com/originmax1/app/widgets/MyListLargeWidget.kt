@@ -32,11 +32,16 @@ class MyListLargeWidget : AppWidgetProvider() {
             }
         }
 
-        val uri = list.firstOrNull()?.resolvedDeepLink() ?: Uri.parse("filmx://mylist")
-        views.setOnClickPendingIntent(
-            R.id.widget_root,
-            ContinueWatchingWidget.openAppIntent(context, uri),
-        )
+        // Per-cell click intents so each poster deep-links to its own
+        // drama. Empty cells fall back to the My List tab.
+        val fallback = Uri.parse("filmx://mylist")
+        for (i in 0 until 4) {
+            val uri = list.getOrNull(i)?.resolvedDeepLink() ?: fallback
+            views.setOnClickPendingIntent(
+                cellIds[i],
+                ContinueWatchingWidget.openAppIntent(context, uri),
+            )
+        }
 
         mgr.updateAppWidget(id, views)
 

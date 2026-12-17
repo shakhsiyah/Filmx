@@ -14,15 +14,27 @@ struct PosterStripTile: View {
     /// A nil entry falls back to the branded placeholder cell.
     let posters: [Data?]
 
+    /// Fallback URL for empty cells (user tapped a slot with no drama yet)
+    /// and for the top header. Set per-widget — Continue Watching uses
+    /// filmx://home, My List uses filmx://mylist.
+    let fallbackURL: URL
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header
+            // Header tap → fallback (opens the list section).
+            Link(destination: fallbackURL) { header }
+
             HStack(spacing: 6) {
                 ForEach(0..<4, id: \.self) { i in
-                    PosterCell(
-                        data: i < posters.count ? posters[i] : nil,
-                        drama: i < dramas.count ? dramas[i] : nil
-                    )
+                    let drama: WidgetDrama? = i < dramas.count ? dramas[i] : nil
+                    let data: Data? = i < posters.count ? posters[i] : nil
+                    // Per-cell Link — widgetURL only accepts ONE URL for the
+                    // whole widget, so with .widgetURL on the root every cell
+                    // routed to the first drama. Link views on each cell give
+                    // WidgetKit the per-zone tap targets it needs.
+                    Link(destination: drama?.resolvedURL ?? fallbackURL) {
+                        PosterCell(data: data, drama: drama)
+                    }
                 }
             }
             .frame(maxHeight: .infinity)

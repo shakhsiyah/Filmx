@@ -78,8 +78,31 @@ type Tab = 'episodes' | 'trailer' | 'more';
 function DramaDetailsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, autoplay, episodeId, episodeNumber } = useLocalSearchParams<{
+    id: string;
+    autoplay?: string;
+    episodeId?: string;
+    episodeNumber?: string;
+  }>();
   const [activeTab, setActiveTab] = useState<Tab>('episodes');
+  // Auto-forward to player when the route carries ?autoplay=1 (used by the
+  // Continue Watching widget tap). The drama detail screen stays mounted
+  // in the nav stack, so the back button inside the player returns here
+  // instead of jumping all the way to Home.
+  const autoplayedRef = useRef(false);
+  useEffect(() => {
+    if (autoplayedRef.current) return;
+    if (autoplay !== '1' || !id) return;
+    autoplayedRef.current = true;
+    router.push({
+      pathname: '/player',
+      params: {
+        dramaId: id,
+        ...(episodeId ? { episodeId } : {}),
+        ...(episodeNumber ? { episodeNumber } : {}),
+      },
+    });
+  }, [autoplay, id, episodeId, episodeNumber]);
   // Modal trailer-player: null = closed, otherwise the index of the trailer
   // being played from the Trailer tab's thumbnail grid.
   const [playingTrailer, setPlayingTrailer] = useState<number | null>(null);

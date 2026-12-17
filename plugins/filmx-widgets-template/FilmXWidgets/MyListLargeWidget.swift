@@ -56,14 +56,15 @@ struct MyListLargeView: View {
     let entry: MyListLargeEntry
 
     var body: some View {
+        // Per-cell Link views inside PosterStripTile route each poster to
+        // its own drama; widgetURL would collapse all taps to a single
+        // destination, so it's intentionally omitted here.
         PosterStripTile(
             topBadgeText: "My List",
             dramas: entry.dramas,
-            posters: entry.posters
+            posters: entry.posters,
+            fallbackURL: URL(string: "filmx://mylist")!
         )
-        // Tap → the newest saved drama. If empty, opens the My List tab
-        // so the user can start saving.
-        .widgetURL(entry.dramas.first?.resolvedURL ?? URL(string: "filmx://mylist")!)
     }
 }
 

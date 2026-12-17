@@ -36,12 +36,17 @@ class ContinueWatchingLargeWidget : AppWidgetProvider() {
             }
         }
 
-        // Full-widget tap → newest drama (or home if list is empty).
-        val uri = list.firstOrNull()?.resolvedDeepLink() ?: Uri.parse("filmx://home")
-        views.setOnClickPendingIntent(
-            R.id.widget_root,
-            ContinueWatchingWidget.openAppIntent(context, uri),
-        )
+        // Per-cell click intents so each poster deep-links to its own
+        // drama. Empty cells fall back to filmx://home. Setting a root
+        // click intent would override the per-cell ones, so skip it.
+        val fallback = Uri.parse("filmx://home")
+        for (i in 0 until 4) {
+            val uri = list.getOrNull(i)?.resolvedDeepLink() ?: fallback
+            views.setOnClickPendingIntent(
+                cellIds[i],
+                ContinueWatchingWidget.openAppIntent(context, uri),
+            )
+        }
 
         mgr.updateAppWidget(id, views)
 

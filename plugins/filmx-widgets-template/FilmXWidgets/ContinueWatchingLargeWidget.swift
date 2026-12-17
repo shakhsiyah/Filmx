@@ -59,12 +59,15 @@ struct ContinueWatchingLargeView: View {
     let entry: ContinueWatchingLargeEntry
 
     var body: some View {
+        // Per-cell Link views inside PosterStripTile handle individual
+        // taps; no outer widgetURL so the first-drama default doesn't
+        // override them.
         PosterStripTile(
             topBadgeText: "Continue",
             dramas: entry.dramas,
-            posters: entry.posters
+            posters: entry.posters,
+            fallbackURL: WidgetAppGroup.fallbackURL
         )
-        .widgetURL(entry.dramas.first?.resolvedURL ?? WidgetAppGroup.fallbackURL)
     }
 }
 

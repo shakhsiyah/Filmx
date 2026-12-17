@@ -857,15 +857,20 @@ function PlayerScreenInner() {
     });
     // Push Continue Watching state to the home-screen widget store (iOS
     // App Group / Android SharedPreferences). Fires once per episode
-    // activation — same cadence as analytics. The deepLink opens the player
-    // directly at this episode so tapping the widget resumes playback
-    // instead of bouncing through the drama detail page.
+    // activation — same cadence as analytics.
+    //
+    // Deep-link routes to the drama DETAIL screen WITH an autoplay flag.
+    // Detail mounts first (so it sits on the nav stack), then immediately
+    // forwards to the player at the specified episode. Result: the back
+    // button inside the player returns to the detail screen, not Home.
     widgetStore.setLastWatched({
       dramaId: drama.id,
       title: drama.title,
       posterUrl: drama.portraitUrl || drama.posterUrl,
       episodeNumber: ep.number,
-      deepLink: `filmx://player?dramaId=${encodeURIComponent(drama.id)}&episodeId=${encodeURIComponent(ep.id)}&episodeNumber=${ep.number}`,
+      deepLink:
+        `filmx://drama/${encodeURIComponent(drama.id)}` +
+        `?autoplay=1&episodeId=${encodeURIComponent(ep.id)}&episodeNumber=${ep.number}`,
     });
   }, [activeIndex, activeReady, episodes, drama]);
 
