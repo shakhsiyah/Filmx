@@ -24,7 +24,19 @@ struct MyListProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MyListEntry) -> Void) {
-        completion(MyListEntry(date: Date(), drama: AppGroupStore.readMyListTop(), posterData: nil))
+        // Gallery picker — bundled demo poster for the "add widget" sheet
+        // so it looks like a real saved drama instead of an empty slot.
+        if context.isPreview && AppGroupStore.readMyListTop() == nil {
+            let demo = WidgetDemoData.single()
+            completion(MyListEntry(date: Date(), drama: demo.drama, posterData: demo.poster))
+            return
+        }
+        let drama = AppGroupStore.readMyListTop()
+        completion(MyListEntry(
+            date: Date(),
+            drama: drama,
+            posterData: PosterCache.cached(drama?.posterUrl),
+        ))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MyListEntry>) -> Void) {

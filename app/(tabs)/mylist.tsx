@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
@@ -32,9 +32,31 @@ const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS -
 const TABS = ['Favourites', 'Downloaded', 'Continue', 'History'] as const;
 type TabKey = typeof TABS[number];
 
+// Deep link `filmx://mylist?tab=history` from the Quick Access widget
+// opens this screen with the given tab pre-selected. Map of accepted
+// param → canonical tab name, case-insensitive.
+const TAB_FROM_PARAM: Record<string, TabKey> = {
+  favourites: 'Favourites',
+  favorites: 'Favourites',
+  downloaded: 'Downloaded',
+  continue: 'Continue',
+  history: 'History',
+};
+
 function MyListScreen() {
   const { colors } = useTheme();
-  const [tab, setTab] = useState<TabKey>('Favourites');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const initialTab = (params.tab && TAB_FROM_PARAM[params.tab.toLowerCase()]) || 'Favourites';
+  const [tab, setTab] = useState<TabKey>(initialTab);
+
+  // Re-apply the deep-link tab when params change while the screen is
+  // already mounted (e.g. user taps History on the Quick Access widget
+  // while the Favourites tab is open — without this, the first mount wins
+  // and subsequent taps would be no-ops).
+  useEffect(() => {
+    const t = params.tab ? TAB_FROM_PARAM[params.tab.toLowerCase()] : undefined;
+    if (t) setTab(t);
+  }, [params.tab]);
   const favorites = useAppStore((s) => s.favorites);
   const activeProfileId = useAppStore((s) => s.activeProfileId);
   const styles = useMemo(() => StyleSheet.create({

@@ -21,7 +21,7 @@ class WidgetStoreModule(private val ctx: ReactApplicationContext) :
     @ReactMethod
     fun setLastWatched(payload: ReadableMap, promise: Promise) {
         try {
-            WidgetStoreData.writeLastWatched(ctx, mapToJson(payload).toString())
+            WidgetStoreData.prependLastWatched(ctx, mapToJson(payload).toString())
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("encode_failed", e.localizedMessage, e)
@@ -31,11 +31,17 @@ class WidgetStoreModule(private val ctx: ReactApplicationContext) :
     @ReactMethod
     fun setMyListTop(payload: ReadableMap, promise: Promise) {
         try {
-            WidgetStoreData.writeMyListTop(ctx, mapToJson(payload).toString())
+            WidgetStoreData.prependMyList(ctx, mapToJson(payload).toString())
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("encode_failed", e.localizedMessage, e)
         }
+    }
+
+    @ReactMethod
+    fun removeFromMyList(dramaId: String, promise: Promise) {
+        WidgetStoreData.removeFromMyList(ctx, dramaId)
+        promise.resolve(null)
     }
 
     @ReactMethod

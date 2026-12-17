@@ -80,5 +80,17 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_access_info"/>
     </receiver>
+    <receiver android:name=".widgets.ContinueWatchingLargeWidget" android:exported="true" android:label="Continue Watching · 4-up">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_continue_watching_large_info"/>
+    </receiver>
+    <receiver android:name=".widgets.MyListLargeWidget" android:exported="true" android:label="My List · 4-up">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_my_list_large_info"/>
+    </receiver>
   </application>
 </manifest>

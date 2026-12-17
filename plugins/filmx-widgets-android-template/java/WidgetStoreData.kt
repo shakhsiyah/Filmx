@@ -30,6 +30,9 @@ object WidgetStoreData {
     private const val KEY_LAST_WATCHED = "lastWatched"
     private const val KEY_MY_LIST = "myList"
     private const val POSTER_CACHE_DIR = "widget_posters"
+    /** Max entries kept in each LRU list — single-poster widgets read index
+     *  0, 4-up widgets read the first 4. Match ios/OriginMax/WidgetStore.swift. */
+    const val MAX_ENTRIES = 4
 
     // --- Model ---------------------------------------------------------------
 
@@ -60,38 +63,46 @@ object WidgetStoreData {
 
     // --- Readers -------------------------------------------------------------
 
-    fun readLastWatched(context: Context): WidgetDrama? {
-        val raw = prefs(context).getString(KEY_LAST_WATCHED, null) ?: return null
-        return try {
-            WidgetDrama.fromJson(JSONObject(raw))
-        } catch (_: Exception) {
-            null
-        }
-    }
+    fun readLastWatched(context: Context): WidgetDrama? = readList(context, KEY_LAST_WATCHED).firstOrNull()
+    fun readLastWatchedList(context: Context, limit: Int = MAX_ENTRIES): List<WidgetDrama> =
+        readList(context, KEY_LAST_WATCHED).take(limit)
 
-    /** Returns the top (most-recently-saved) entry from the My List array. */
-    fun readMyListTop(context: Context): WidgetDrama? {
-        val raw = prefs(context).getString(KEY_MY_LIST, null) ?: return null
+    fun readMyListTop(context: Context): WidgetDrama? = readList(context, KEY_MY_LIST).firstOrNull()
+    fun readMyList(context: Context, limit: Int = MAX_ENTRIES): List<WidgetDrama> =
+        readList(context, KEY_MY_LIST).take(limit)
+
+    /** Tolerant reader — accepts both the new array shape and the legacy
+     *  single-object shape so a user upgrading mid-session keeps state. */
+    private fun readList(context: Context, key: String): List<WidgetDrama> {
+        val raw = prefs(context).getString(key, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
-            if (arr.length() == 0) null
-            else WidgetDrama.fromJson(arr.getJSONObject(0))
+            (0 until arr.length()).map { WidgetDrama.fromJson(arr.getJSONObject(it)) }
         } catch (_: Exception) {
-            null
+            try {
+                listOf(WidgetDrama.fromJson(JSONObject(raw)))
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
     }
 
     // --- Writers (used by the RN bridge) ------------------------------------
 
-    fun writeLastWatched(context: Context, json: String) {
-        prefs(context).edit().putString(KEY_LAST_WATCHED, json).apply()
-        reloadAllWidgets(context)
-    }
+    /** LRU prepend: drop any prior entry with the same dramaId, insert the
+     *  new one at index 0, cap the array at [MAX_ENTRIES]. */
+    fun prependLastWatched(context: Context, dramaJson: String) =
+        prepend(context, KEY_LAST_WATCHED, dramaJson)
 
-    /** RN passes a single drama object; we wrap it in a 1-element array so
-     *  the storage shape matches a future horizontal-carousel widget. */
-    fun writeMyListTop(context: Context, drama: String) {
-        val arr = JSONArray().apply { put(JSONObject(drama)) }
+    fun prependMyList(context: Context, dramaJson: String) =
+        prepend(context, KEY_MY_LIST, dramaJson)
+
+    fun removeFromMyList(context: Context, dramaId: String) {
+        val current = readList(context, KEY_MY_LIST).toMutableList()
+        current.removeAll { it.dramaId == dramaId }
+        val arr = JSONArray().apply {
+            current.forEach { put(toJson(it)) }
+        }
         prefs(context).edit().putString(KEY_MY_LIST, arr.toString()).apply()
         reloadAllWidgets(context)
     }
@@ -104,6 +115,31 @@ object WidgetStoreData {
     fun clearAll(context: Context) {
         prefs(context).edit().remove(KEY_LAST_WATCHED).remove(KEY_MY_LIST).apply()
         reloadAllWidgets(context)
+    }
+
+    private fun prepend(context: Context, key: String, dramaJson: String) {
+        val obj = JSONObject(dramaJson)
+        val dramaId = obj.optString("dramaId")
+        if (dramaId.isEmpty()) return
+
+        val existing = readList(context, key).toMutableList()
+        existing.removeAll { it.dramaId == dramaId }
+
+        val merged = mutableListOf(obj)
+        existing.forEach { merged.add(toJson(it)) }
+        val capped = merged.take(MAX_ENTRIES)
+
+        val arr = JSONArray().apply { capped.forEach { put(it) } }
+        prefs(context).edit().putString(key, arr.toString()).apply()
+        reloadAllWidgets(context)
+    }
+
+    private fun toJson(d: WidgetDrama): JSONObject = JSONObject().apply {
+        put("dramaId", d.dramaId)
+        put("title", d.title)
+        d.posterUrl?.let { put("posterUrl", it) }
+        d.episodeNumber?.let { put("episodeNumber", it) }
+        d.deepLink?.let { put("deepLink", it) }
     }
 
     // --- Poster cache -------------------------------------------------------
@@ -158,6 +194,8 @@ object WidgetStoreData {
             ContinueWatchingWidget::class.java,
             MyListWidget::class.java,
             QuickAccessWidget::class.java,
+            ContinueWatchingLargeWidget::class.java,
+            MyListLargeWidget::class.java,
         ).forEach { cls ->
             val ids = mgr.getAppWidgetIds(ComponentName(context, cls))
             if (ids.isNotEmpty()) {

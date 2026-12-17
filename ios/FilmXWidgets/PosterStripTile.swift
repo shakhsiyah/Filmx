@@ -1,0 +1,99 @@
+// Shared 4-up poster-strip layout for the "large" Continue Watching + My
+// List widgets. Mirrors the DramaWave / ReelShort large tile:
+//   top:    small brand mark + section title with chevron
+//   bottom: horizontal row of up to 4 poster thumbnails
+// If fewer than 4 dramas are present we pad the row with placeholders so
+// the grid shape stays stable and the widget never looks "half empty".
+
+import SwiftUI
+
+struct PosterStripTile: View {
+    let topBadgeText: String   // e.g. "Continue", "My List"
+    let dramas: [WidgetDrama]
+    /// Pre-downloaded bitmap bytes for each drama, matched by index.
+    /// A nil entry falls back to the branded placeholder cell.
+    let posters: [Data?]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            HStack(spacing: 6) {
+                ForEach(0..<4, id: \.self) { i in
+                    PosterCell(
+                        data: i < posters.count ? posters[i] : nil,
+                        drama: i < dramas.count ? dramas[i] : nil
+                    )
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.black)
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            // Brand pill — small Origin Max mark.
+            Image(systemName: "play.rectangle.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(FilmXBrand.gold)
+            Text("Origin Max")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+            Spacer()
+            Text(topBadgeText)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.75))
+        }
+    }
+}
+
+// MARK: - Cell
+
+private struct PosterCell: View {
+    let data: Data?
+    let drama: WidgetDrama?
+
+    var body: some View {
+        ZStack {
+            if let bytes = data, let img = UIImage(data: bytes) {
+                Image(uiImage: img)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                // Branded placeholder — subtle to keep focus on the real
+                // poster cells. Burgundy → black diagonal with a gold spark.
+                ZStack {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.14, green: 0.04, blue: 0.09),
+                            .black,
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    if drama == nil {
+                        // Truly empty cell (fewer than 4 dramas available) —
+                        // render a dimmer background so filled cells pop.
+                        Color.black.opacity(0.35)
+                    }
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(FilmXBrand.gold.opacity(drama == nil ? 0.25 : 0.7))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            // Subtle 1px gold outline on populated cells to nudge the eye.
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(FilmXBrand.gold.opacity(drama != nil ? 0.15 : 0), lineWidth: 1)
+        )
+    }
+}

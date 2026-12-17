@@ -24,9 +24,19 @@ struct ContinueWatchingProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ContinueWatchingEntry) -> Void) {
-        // Gallery snapshot — show user state without the network round-trip
-        // so the picker tile paints instantly.
-        completion(ContinueWatchingEntry(date: Date(), drama: AppGroupStore.readLastWatched(), posterData: nil))
+        // Gallery picker — bundled demo poster so the hero tile looks
+        // populated at first sight. Home-screen path uses the real LRU.
+        if context.isPreview && AppGroupStore.readLastWatched() == nil {
+            let demo = WidgetDemoData.single()
+            completion(ContinueWatchingEntry(date: Date(), drama: demo.drama, posterData: demo.poster))
+            return
+        }
+        let drama = AppGroupStore.readLastWatched()
+        completion(ContinueWatchingEntry(
+            date: Date(),
+            drama: drama,
+            posterData: PosterCache.cached(drama?.posterUrl),
+        ))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ContinueWatchingEntry>) -> Void) {

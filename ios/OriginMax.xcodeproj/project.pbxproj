@@ -14,6 +14,14 @@
 		BB01020304050607080900BB /* PosterHeroTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB01020304050607080900AA /* PosterHeroTile.swift */; };
 		CC01020304050607080900BB /* ContinueWatchingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01020304050607080900AA /* ContinueWatchingWidget.swift */; };
 		DD01020304050607080900BB /* MyListWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD01020304050607080900AA /* MyListWidget.swift */; };
+		EE01020304050607080900BB /* PosterStripTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE01020304050607080900AA /* PosterStripTile.swift */; };
+		FF01020304050607080900BB /* ContinueWatchingLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */; };
+		1101020304050607080900BB /* MyListLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1101020304050607080900AA /* MyListLargeWidget.swift */; };
+		2101020304050607080900BB /* WidgetDemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2101020304050607080900AA /* WidgetDemoData.swift */; };
+		3101020304050607080900BB /* demo_01.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3101020304050607080900AA /* demo_01.jpg */; };
+		3201020304050607080900BB /* demo_04.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3201020304050607080900AA /* demo_04.jpg */; };
+		3301020304050607080900BB /* demo_08.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3301020304050607080900AA /* demo_08.jpg */; };
+		3401020304050607080900BB /* demo_12.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3401020304050607080900AA /* demo_12.jpg */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		4CB7C28CF02F45F7B32D2106 /* FilmXWidgetsExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */; };
 		6604BD4691F843FFB4D1E88D /* FilmXLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B0F5ECAE30E4D9FB50DCF35 /* FilmXLiveActivityBundle.swift */; };
@@ -80,6 +88,14 @@
 		BB01020304050607080900AA /* PosterHeroTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PosterHeroTile.swift; path = PosterHeroTile.swift; sourceTree = "<group>"; };
 		CC01020304050607080900AA /* ContinueWatchingWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ContinueWatchingWidget.swift; path = ContinueWatchingWidget.swift; sourceTree = "<group>"; };
 		DD01020304050607080900AA /* MyListWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = MyListWidget.swift; path = MyListWidget.swift; sourceTree = "<group>"; };
+		EE01020304050607080900AA /* PosterStripTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PosterStripTile.swift; path = PosterStripTile.swift; sourceTree = "<group>"; };
+		FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ContinueWatchingLargeWidget.swift; path = ContinueWatchingLargeWidget.swift; sourceTree = "<group>"; };
+		1101020304050607080900AA /* MyListLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = MyListLargeWidget.swift; path = MyListLargeWidget.swift; sourceTree = "<group>"; };
+		2101020304050607080900AA /* WidgetDemoData.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = WidgetDemoData.swift; path = WidgetDemoData.swift; sourceTree = "<group>"; };
+		3101020304050607080900AA /* demo_01.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_01.jpg; path = DemoPosters/demo_01.jpg; sourceTree = "<group>"; };
+		3201020304050607080900AA /* demo_04.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_04.jpg; path = DemoPosters/demo_04.jpg; sourceTree = "<group>"; };
+		3301020304050607080900AA /* demo_08.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_08.jpg; path = DemoPosters/demo_08.jpg; sourceTree = "<group>"; };
+		3401020304050607080900AA /* demo_12.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_12.jpg; path = DemoPosters/demo_12.jpg; sourceTree = "<group>"; };
 		D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = FilmXWidgetsExtension.appex; path = FilmXWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D9DF74B1F21343AF8F290F92 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
 		D9DF74B2F21343AF8F290F93 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -216,9 +232,17 @@
 				296502A9B64D4B78BEBF87DD /* FilmXWidgetsBundle.swift */,
 				AA01020304050607080900AA /* WidgetShared.swift */,
 				BB01020304050607080900AA /* PosterHeroTile.swift */,
+				EE01020304050607080900AA /* PosterStripTile.swift */,
 				C5D6229191FC409BB172674D /* QuickAccessWidget.swift */,
 				CC01020304050607080900AA /* ContinueWatchingWidget.swift */,
 				DD01020304050607080900AA /* MyListWidget.swift */,
+				FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */,
+				1101020304050607080900AA /* MyListLargeWidget.swift */,
+				2101020304050607080900AA /* WidgetDemoData.swift */,
+				3101020304050607080900AA /* demo_01.jpg */,
+				3201020304050607080900AA /* demo_04.jpg */,
+				3301020304050607080900AA /* demo_08.jpg */,
+				3401020304050607080900AA /* demo_12.jpg */,
 				D9DF74B2F21343AF8F290F93 /* Info.plist */,
 				F379A59AE8C84A6984E15B0B /* FilmXWidgetsExtension.entitlements */,
 			);
@@ -374,6 +398,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3101020304050607080900BB /* demo_01.jpg in Resources */,
+				3201020304050607080900BB /* demo_04.jpg in Resources */,
+				3301020304050607080900BB /* demo_08.jpg in Resources */,
+				3401020304050607080900BB /* demo_12.jpg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -621,9 +649,13 @@
 				FCC90FDC8DD24A2783BA2CA3 /* FilmXWidgetsBundle.swift in Sources */,
 				AA01020304050607080900BB /* WidgetShared.swift in Sources */,
 				BB01020304050607080900BB /* PosterHeroTile.swift in Sources */,
+				EE01020304050607080900BB /* PosterStripTile.swift in Sources */,
 				3C01788703114E41845687B7 /* QuickAccessWidget.swift in Sources */,
 				CC01020304050607080900BB /* ContinueWatchingWidget.swift in Sources */,
 				DD01020304050607080900BB /* MyListWidget.swift in Sources */,
+				FF01020304050607080900BB /* ContinueWatchingLargeWidget.swift in Sources */,
+				1101020304050607080900BB /* MyListLargeWidget.swift in Sources */,
+				2101020304050607080900BB /* WidgetDemoData.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

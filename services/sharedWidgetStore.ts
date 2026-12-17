@@ -10,6 +10,7 @@ import { NativeModules } from 'react-native';
 type WidgetModule = {
   setLastWatched(payload: Record<string, unknown>): Promise<void>;
   setMyListTop(payload: Record<string, unknown>): Promise<void>;
+  removeFromMyList(dramaId: string): Promise<void>;
   clearMyList(): Promise<void>;
   clearAll(): Promise<void>;
 };
@@ -57,6 +58,18 @@ export async function setMyListTop(drama: WidgetDrama): Promise<void> {
     await WidgetStore!.setMyListTop(compact(drama));
   } catch (err) {
     console.warn('[widgetStore] setMyListTop failed:', err);
+  }
+}
+
+/** Drop a single drama from the My List LRU (called when the user
+ *  un-favourites). Leaves the rest of the list intact so the widget keeps
+ *  showing the next saved drama. */
+export async function removeFromMyList(dramaId: string): Promise<void> {
+  if (!available()) return;
+  try {
+    await WidgetStore!.removeFromMyList(dramaId);
+  } catch (err) {
+    console.warn('[widgetStore] removeFromMyList failed:', err);
   }
 }
 

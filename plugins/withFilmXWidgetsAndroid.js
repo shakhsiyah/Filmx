@@ -27,18 +27,22 @@ const {
 } = require('@expo/config-plugins');
 
 const JAVA_PKG_DIR = 'java/com/originmax1/app/widgets';
-const RES_SUBDIRS = ['xml', 'layout', 'drawable'];
+const RES_SUBDIRS = ['xml', 'layout', 'drawable', 'drawable-nodpi'];
 
 const RECEIVER_ENTRIES = [
-  { name: '.widgets.ContinueWatchingWidget', label: 'Continue Watching', meta: '@xml/widget_continue_watching_info' },
-  { name: '.widgets.MyListWidget',           label: 'My List',           meta: '@xml/widget_my_list_info' },
-  { name: '.widgets.QuickAccessWidget',      label: 'Quick Access',      meta: '@xml/widget_quick_access_info' },
+  { name: '.widgets.ContinueWatchingWidget',      label: 'Continue Watching',        meta: '@xml/widget_continue_watching_info' },
+  { name: '.widgets.MyListWidget',                label: 'My List',                  meta: '@xml/widget_my_list_info' },
+  { name: '.widgets.QuickAccessWidget',           label: 'Quick Access',             meta: '@xml/widget_quick_access_info' },
+  { name: '.widgets.ContinueWatchingLargeWidget', label: 'Continue Watching · 4-up', meta: '@xml/widget_continue_watching_large_info' },
+  { name: '.widgets.MyListLargeWidget',           label: 'My List · 4-up',           meta: '@xml/widget_my_list_large_info' },
 ];
 
 const STRINGS = [
-  ['widget_continue_watching_desc', 'Pick up right where you left off.'],
-  ['widget_my_list_desc',           'All your saved favourites in one place.'],
-  ['widget_quick_access_desc',      'Launch your favourite features in one tap.'],
+  ['widget_continue_watching_desc',       'Pick up right where you left off.'],
+  ['widget_my_list_desc',                 'All your saved favourites in one place.'],
+  ['widget_quick_access_desc',            'Launch your favourite features in one tap.'],
+  ['widget_continue_watching_large_desc', 'Your four most recent dramas at a glance.'],
+  ['widget_my_list_large_desc',           'Your four most-recently saved dramas.'],
 ];
 
 // --- Step 1: Restore wiped source + resource files ---------------------------

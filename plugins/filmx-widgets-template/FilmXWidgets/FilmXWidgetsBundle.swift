@@ -15,5 +15,7 @@ struct FilmXWidgetsBundle: WidgetBundle {
         QuickAccessWidget()
         ContinueWatchingWidget()
         MyListWidget()
+        ContinueWatchingLargeWidget()
+        MyListLargeWidget()
     }
 }

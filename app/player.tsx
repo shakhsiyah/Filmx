@@ -855,13 +855,17 @@ function PlayerScreenInner() {
       event: 'playback_started',
       durationSeconds: Math.floor(durationRef.current),
     });
-    // Push Continue Watching state to the iOS widget's shared App Group.
-    // Fires once per episode activation — same cadence as analytics.
+    // Push Continue Watching state to the home-screen widget store (iOS
+    // App Group / Android SharedPreferences). Fires once per episode
+    // activation — same cadence as analytics. The deepLink opens the player
+    // directly at this episode so tapping the widget resumes playback
+    // instead of bouncing through the drama detail page.
     widgetStore.setLastWatched({
       dramaId: drama.id,
       title: drama.title,
       posterUrl: drama.portraitUrl || drama.posterUrl,
       episodeNumber: ep.number,
+      deepLink: `filmx://player?dramaId=${encodeURIComponent(drama.id)}&episodeId=${encodeURIComponent(ep.id)}&episodeNumber=${ep.number}`,
     });
   }, [activeIndex, activeReady, episodes, drama]);
 

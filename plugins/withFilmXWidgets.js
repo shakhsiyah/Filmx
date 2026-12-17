@@ -54,9 +54,13 @@ const EXTENSION_SOURCES = [
   'FilmXWidgetsBundle.swift',
   'WidgetShared.swift',
   'PosterHeroTile.swift',
+  'PosterStripTile.swift',
   'QuickAccessWidget.swift',
   'ContinueWatchingWidget.swift',
   'MyListWidget.swift',
+  'ContinueWatchingLargeWidget.swift',
+  'MyListLargeWidget.swift',
+  'WidgetDemoData.swift',
 ];
 
 function copyRecursive(fromDir, toDir) {

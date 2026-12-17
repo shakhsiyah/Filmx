@@ -30,19 +30,24 @@ private struct ShortcutTile: View {
     let url: URL
 
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+        // Link (not widgetURL) is required for per-zone taps on .systemMedium.
+        // widgetURL only accepts ONE URL for the whole widget — with four on
+        // child views iOS picks the first one in the view tree (History)
+        // and every tap route there.
+        Link(destination: url) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.white.opacity(0.18))
+            .cornerRadius(14)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white.opacity(0.18))
-        .cornerRadius(14)
-        .widgetURL(url)
     }
 }
 

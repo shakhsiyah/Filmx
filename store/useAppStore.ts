@@ -183,6 +183,12 @@ export const useAppStore = create<AppState>()(
     // survives the reload and getSession() restores it on next cold start,
     // which the auth listener then flips back to authed:true.
     try { await auth.signOut(); } catch (e) { console.error('[auth] signOut failed', e); }
+    // Wipe the home-screen widget's App Group / SharedPreferences so the
+    // next account doesn't see this user's Continue Watching / My List.
+    try {
+      const widgetStore = await import('@/services/sharedWidgetStore');
+      await widgetStore.clearWidgetStore();
+    } catch {}
     // Reset offline user scope to anonymous — the index is per-user so a
     // different account logging in won't see this user's download list.
     try {
@@ -332,6 +338,34 @@ export const useAppStore = create<AppState>()(
         themeMode: prefs?.theme_mode ?? s.themeMode,
         watchProgressMap: progressMap,
       }));
+
+      // Sync top 4 favourites to the iOS/Android home-screen widget. The
+      // favourites array is just IDs — resolve each to a full drama so we
+      // can push title + posterUrl across the native bridge. Pushed in
+      // reverse order so setMyListTop's prepend semantics end up with
+      // favourites[0] at index 0. Fire-and-forget: a failure here must
+      // never block viewing-list hydration.
+      void (async () => {
+        try {
+          const top = favorites.slice(0, 4);
+          if (top.length === 0) return;
+          const widgetStore = await import('@/services/sharedWidgetStore');
+          const content = await import('@/services/content');
+          const dramas = await Promise.all(top.map((id) => content.getDrama(id).catch(() => null)));
+          // Reverse so the newest (favourites[0]) lands at the top after
+          // successive prepends by setMyListTop.
+          for (const d of dramas.slice().reverse()) {
+            if (!d) continue;
+            widgetStore.setMyListTop({
+              dramaId: d.id,
+              title: d.title,
+              posterUrl: d.portraitUrl || d.posterUrl,
+            });
+          }
+        } catch (err) {
+          if (__DEV__) console.warn('[widgetStore] favourites sync failed', err);
+        }
+      })();
     } catch (err) {
       if (__DEV__) console.warn('hydrateProfileData failed', err);
     }
@@ -350,17 +384,17 @@ export const useAppStore = create<AppState>()(
     // Sync the iOS My List widget. Only possible when the caller provided
     // drama metadata (title / poster) — the favorites array itself is just
     // IDs, so we can't recover it on restart without a separate cache.
-    if (meta) {
-      // Lazy import to avoid pulling the native module into unrelated code
-      // paths (and to keep this store SSR-safe on web).
-      import('@/services/sharedWidgetStore').then((widgetStore) => {
-        if (nowFaved) {
-          widgetStore.setMyListTop({ dramaId, title: meta.title, posterUrl: meta.posterUrl });
-        } else {
-          widgetStore.clearMyList();
-        }
-      });
-    }
+    // Lazy import to avoid pulling the native module into unrelated code
+    // paths (and to keep this store SSR-safe on web). Remove-by-id works
+    // without `meta` since we only need the drama ID; add-by-top needs the
+    // title + poster so we can only do it when the caller supplied meta.
+    import('@/services/sharedWidgetStore').then((widgetStore) => {
+      if (nowFaved && meta) {
+        widgetStore.setMyListTop({ dramaId, title: meta.title, posterUrl: meta.posterUrl });
+      } else if (!nowFaved) {
+        widgetStore.removeFromMyList(dramaId);
+      }
+    });
 
     if (!s.activeProfileId) return;
     try {
