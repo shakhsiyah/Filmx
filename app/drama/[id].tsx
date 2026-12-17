@@ -102,6 +102,11 @@ function DramaDetailsScreen() {
         ...(episodeNumber ? { episodeNumber } : {}),
       },
     });
+    // Clear the autoplay flag from the URL after firing. Belt-and-braces:
+    // if the drama detail ever UNMOUNTS and remounts (crash recovery, dev
+    // reload, etc.) the URL won't still carry ?autoplay=1 and re-trigger
+    // a second player push.
+    router.setParams({ autoplay: undefined });
   }, [autoplay, id, episodeId, episodeNumber]);
   // Modal trailer-player: null = closed, otherwise the index of the trailer
   // being played from the Trailer tab's thumbnail grid.

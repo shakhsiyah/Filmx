@@ -368,12 +368,22 @@ function HomeScreen() {
   // closes the race where both async effects complete in quick succession
   // and the discount schedules a show before ForYou has flipped its own
   // open-state to true.
+  //
+  // Guard with a ref so the modal fires at most once per session — without
+  // it, closing the modal flips `discountOpen` back to false, the effect
+  // re-runs with all guards satisfied, and the 600 ms timer re-opens it
+  // immediately (infinite loop).
+  const discountShownRef = useRef(false);
   useEffect(() => {
+    if (discountShownRef.current) return;
     if (!discountEligible) return;
     if (discountOpen) return;
     if (forYouPending) return;
     if (forYouOpen) return;
-    const t = setTimeout(() => setDiscountOpen(true), 600);
+    const t = setTimeout(() => {
+      discountShownRef.current = true;
+      setDiscountOpen(true);
+    }, 600);
     return () => clearTimeout(t);
   }, [discountEligible, forYouPending, forYouOpen, discountOpen]);
   const startForYou = (d: Drama) => {
