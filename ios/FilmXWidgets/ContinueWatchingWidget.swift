@@ -20,23 +20,43 @@ struct ContinueWatchingEntry: TimelineEntry {
 
 struct ContinueWatchingProvider: TimelineProvider {
     func placeholder(in context: Context) -> ContinueWatchingEntry {
-        ContinueWatchingEntry(date: Date(), drama: nil, posterData: nil)
+        // Lightweight demo entry — WidgetKit calls placeholder very
+        // frequently and expects it to return in microseconds. Loading
+        // 276KB of bitmap bytes here made the extension unresponsive and
+        // iPadOS fell back to its redacted skeleton view. Use a stub
+        // drama with nil posterData; PosterHeroTile falls back to the
+        // branded placeholder gradient (still demo-looking, no disk I/O).
+        let stub = WidgetDrama(
+            dramaId: "demo-placeholder",
+            title: "The Romano Mafia",
+            posterUrl: nil,
+            episodeNumber: 5,
+            deepLink: nil
+        )
+        return ContinueWatchingEntry(date: Date(), drama: stub, posterData: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ContinueWatchingEntry) -> Void) {
-        // Gallery picker — bundled demo poster so the hero tile looks
-        // populated at first sight. Home-screen path uses the real LRU.
-        if context.isPreview && AppGroupStore.readLastWatched() == nil {
+        // Gallery picker always renders demo content — it's a marketing
+        // surface, not user state. The old `isPreview && empty` gate
+        // skipped demos once the App Group had any entry, which combined
+        // with an un-downloaded poster cache left the preview blank.
+        if context.isPreview {
             let demo = WidgetDemoData.single()
             completion(ContinueWatchingEntry(date: Date(), drama: demo.drama, posterData: demo.poster))
             return
         }
         let drama = AppGroupStore.readLastWatched()
-        completion(ContinueWatchingEntry(
-            date: Date(),
-            drama: drama,
-            posterData: PosterCache.cached(drama?.posterUrl),
-        ))
+        let cached = PosterCache.cached(drama?.posterUrl)
+        // Home-screen fallback — if the poster cache is empty, show demo
+        // bytes so the tile never looks dead. Swaps for the real poster
+        // the moment getTimeline downloads it.
+        if cached == nil {
+            let demo = WidgetDemoData.single()
+            completion(ContinueWatchingEntry(date: Date(), drama: drama ?? demo.drama, posterData: demo.poster))
+            return
+        }
+        completion(ContinueWatchingEntry(date: Date(), drama: drama, posterData: cached))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ContinueWatchingEntry>) -> Void) {
@@ -45,6 +65,19 @@ struct ContinueWatchingProvider: TimelineProvider {
             ?? Date().addingTimeInterval(1800)
 
         PosterFetcher.fetch(drama?.posterUrl) { data in
+            // Demo fallback on the home screen too — if the user hasn't
+            // watched anything on this device, substitute the bundled demo
+            // drama + poster so the tile never looks empty.
+            if drama == nil || data == nil {
+                let demo = WidgetDemoData.single()
+                let entry = ContinueWatchingEntry(
+                    date: Date(),
+                    drama: drama ?? demo.drama,
+                    posterData: data ?? demo.poster
+                )
+                completion(Timeline(entries: [entry], policy: .after(next)))
+                return
+            }
             let entry = ContinueWatchingEntry(date: Date(), drama: drama, posterData: data)
             completion(Timeline(entries: [entry], policy: .after(next)))
         }
@@ -79,7 +112,7 @@ struct ContinueWatchingWidget: Widget {
         StaticConfiguration(kind: kind, provider: ContinueWatchingProvider()) { entry in
             if #available(iOS 17.0, *) {
                 ContinueWatchingView(entry: entry)
-                    .containerBackground(.clear, for: .widget)
+                    .containerBackground(Color.white, for: .widget)
             } else {
                 ContinueWatchingView(entry: entry)
             }

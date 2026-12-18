@@ -6,6 +6,7 @@
 // the grid shape stays stable and the widget never looks "half empty".
 
 import SwiftUI
+import UIKit
 
 struct PosterStripTile: View {
     let topBadgeText: String   // e.g. "Continue", "My List"
@@ -14,10 +15,14 @@ struct PosterStripTile: View {
     /// A nil entry falls back to the branded placeholder cell.
     let posters: [Data?]
 
-    /// Fallback URL for empty cells (user tapped a slot with no drama yet)
-    /// and for the top header. Set per-widget — Continue Watching uses
-    /// filmx://home, My List uses filmx://mylist.
+    /// Fallback URL for empty cells and the header. Set per-widget —
+    /// Continue Watching uses filmx://home, My List uses filmx://mylist.
     let fallbackURL: URL
+
+    /// When non-nil every poster cell navigates here instead of the
+    /// drama's own deep link. Used by My List so all cells open the
+    /// My List screen rather than individual drama pages.
+    var cellURL: URL? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -32,7 +37,8 @@ struct PosterStripTile: View {
                     // whole widget, so with .widgetURL on the root every cell
                     // routed to the first drama. Link views on each cell give
                     // WidgetKit the per-zone tap targets it needs.
-                    Link(destination: drama?.resolvedURL ?? fallbackURL) {
+                    // cellURL overrides per-drama routing (used for My List).
+                    Link(destination: cellURL ?? drama?.resolvedURL ?? fallbackURL) {
                         PosterCell(data: data, drama: drama)
                     }
                 }
@@ -42,6 +48,8 @@ struct PosterStripTile: View {
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(8)
     }
 
     private var header: some View {
@@ -73,7 +81,7 @@ private struct PosterCell: View {
 
     var body: some View {
         ZStack {
-            if let bytes = data, let img = UIImage(data: bytes) {
+            if let bytes = data, let img = Self.downsample(bytes, maxPixels: 400) {
                 Image(uiImage: img)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -107,5 +115,22 @@ private struct PosterCell: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(FilmXBrand.gold.opacity(drama != nil ? 0.15 : 0), lineWidth: 1)
         )
+    }
+
+    /// Decode a poster JPEG at reduced resolution — same approach as
+    /// PosterHeroTile.downsample. Caps the uncompressed bitmap at ~500 KB
+    /// for small strip cells, well within widget-extension memory budget.
+    private static func downsample(_ data: Data, maxPixels: Int) -> UIImage? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary)
+        else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 }

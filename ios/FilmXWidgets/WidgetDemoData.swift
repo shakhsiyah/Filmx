@@ -1,10 +1,11 @@
-// Demo content shown only in the widget gallery picker (when the user is
-// browsing widgets to add). The provider branches on `context.isPreview` —
-// gallery renders this fake data, home-screen renders the real LRU.
+// Demo content shown in the widget gallery picker and as a home-screen
+// fallback when the App Group has no real data yet. The provider branches
+// on `context.isPreview` for gallery; getTimeline falls back to this when
+// drama == nil or no poster is cached.
 //
-// Four JPEGs are bundled as loose files in the widget extension (see
-// ios/FilmXWidgets/DemoPosters/). Loaded via Bundle.main because the
-// widget extension owns its own bundle.
+// Images live in Assets.xcassets inside the widget extension. UIImage(named:)
+// loads from the compiled Assets.car — the most reliable path in widget
+// extension sandboxes across iOS / iPadOS 16+.
 
 import Foundation
 import UIKit
@@ -20,13 +21,41 @@ enum WidgetDemoData {
         (title: "Dragon Kung Fu",        image: "demo_12", episode: 2),
     ]
 
-    /// Load a demo poster's bytes from the extension bundle. Nil on miss
-    /// (which triggers the branded placeholder fallback — benign).
+    /// Load a demo poster's bytes from the extension bundle.
+    ///
+    /// Primary path: NSDataAsset — loads the JPEG bytes directly from the
+    /// compiled Assets.car without going through UIImage decoding. More
+    /// reliable than UIImage(named:) in widget-extension sandboxes.
+    /// Falls back to loose-file loading and UIImage(named:) for resilience.
     static func posterData(_ name: String) -> Data? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "jpg") else {
-            return nil
+        // NSDataAsset reads raw bytes from Assets.car (.dataset entries).
+        if let asset = NSDataAsset(name: name) {
+            return asset.data
         }
-        return try? Data(contentsOf: url)
+        // UIImage(named:) fallback for .imageset entries.
+        let img = UIImage(named: name) ?? UIImage(named: name, in: .main, compatibleWith: nil)
+        if let img {
+            return img.jpegData(compressionQuality: 0.95)
+        }
+        // Loose-file fallbacks.
+        if let url = Bundle.main.url(forResource: name, withExtension: "jpg") {
+            if let data = try? Data(contentsOf: url) { return data }
+        }
+        if let url = Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "DemoPosters") {
+            if let data = try? Data(contentsOf: url) { return data }
+        }
+        let fm = FileManager.default
+        let rootURL = Bundle.main.bundleURL.appendingPathComponent("\(name).jpg")
+        if fm.fileExists(atPath: rootURL.path) {
+            if let data = try? Data(contentsOf: rootURL) { return data }
+        }
+        let subURL = Bundle.main.bundleURL
+            .appendingPathComponent("DemoPosters", isDirectory: true)
+            .appendingPathComponent("\(name).jpg")
+        if fm.fileExists(atPath: subURL.path) {
+            return try? Data(contentsOf: subURL)
+        }
+        return nil
     }
 
     // MARK: - Convenience builders

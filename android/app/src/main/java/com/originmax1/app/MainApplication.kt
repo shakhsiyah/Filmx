@@ -3,6 +3,8 @@ package com.originmax1.app
 import android.app.Application
 import android.content.res.Configuration
 
+import com.originmax1.app.widgets.WidgetStorePackage
+
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
@@ -13,8 +15,6 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint
 
 import expo.modules.ApplicationLifecycleDispatcher
 import expo.modules.ExpoReactHostFactory
-
-import com.originmax1.app.widgets.WidgetStorePackage
 
 class MainApplication : Application(), ReactApplication {
 

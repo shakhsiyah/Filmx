@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View, ScrollView } from 'react-native';
+import { Linking, Text, View, ScrollView } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -167,6 +167,69 @@ export default function RootLayout() {
   useEffect(() => {
     const unsub = onNotificationTapped((data) => setPendingTap(data));
     return unsub;
+  }, []);
+
+  // Widget deep-link handler — cold start only.
+  //
+  // On a cold start, expo-router sees the initial filmx://drama/{id}?autoplay=1
+  // URL and tries to navigate to the drama detail screen. But splash.tsx calls
+  // router.replace('/(tabs)/home') after its animation, wiping that navigation
+  // before the autoplay useEffect in drama detail ever fires.
+  //
+  // Fix: intercept the initial URL here with Linking.getInitialURL(), extract
+  // the dramaId/episodeId, and store it as a pendingTap using the same guard
+  // the notification handler uses (waits for authed + activeProfileId + past
+  // splash). The existing 'episode' case then pushes directly to /player after
+  // the splash hand-off, same as the continue_watching notification type.
+  //
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => {
+      if (!url) return;
+      const m = url.match(/^filmx:\/\/drama\/([^?#]+)\?(.*)$/);
+      if (!m) return;
+      const qs = m[2];
+      const get = (key: string) => {
+        const hit = qs.match(new RegExp(`(?:^|&)${key}=([^&]*)`));
+        return hit ? decodeURIComponent(hit[1]) : undefined;
+      };
+      if (get('autoplay') !== '1') return;
+      const dramaId = decodeURIComponent(m[1]);
+      const episodeId = get('episodeId');
+      const episodeNumber = get('episodeNumber');
+      setPendingTap({
+        kind: 'episode',
+        dramaId,
+        ...(episodeId && { episodeId }),
+        ...(episodeNumber && { episodeNumber }),
+      });
+    });
+  }, []); // run once on mount — cold start only
+
+  // Warm start: app already running in background or foreground when widget
+  // is tapped. expo-router routes to drama detail but autoplayedRef persists
+  // across the component's lifetime, blocking the autoplay guard from
+  // re-firing. Intercept here and go straight to /player via pendingTap.
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const m = url.match(/^filmx:\/\/drama\/([^?#]+)\?(.*)$/);
+      if (!m) return;
+      const qs = m[2];
+      const get = (key: string) => {
+        const hit = qs.match(new RegExp(`(?:^|&)${key}=([^&]*)`));
+        return hit ? decodeURIComponent(hit[1]) : undefined;
+      };
+      if (get('autoplay') !== '1') return;
+      const dramaId = decodeURIComponent(m[1]);
+      const episodeId = get('episodeId');
+      const episodeNumber = get('episodeNumber');
+      setPendingTap({
+        kind: 'episode',
+        dramaId,
+        ...(episodeId && { episodeId }),
+        ...(episodeNumber && { episodeNumber }),
+      });
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {

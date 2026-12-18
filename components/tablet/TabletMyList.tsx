@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,12 +10,21 @@ import { radius, spacing } from '@/theme/spacing';
 import type { Drama } from '@/data/types';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
+import * as offline from '@/services/offline';
 import { useAppStore } from '@/store/useAppStore';
 import { tablet } from './tokens';
 import { useTabletFrame, openDrama, playDrama } from './TabletParts';
 
-const TABS = ['Series', 'Saved', 'Continue', 'History', 'Purchased'] as const;
+const TABS = ['Favourites', 'Downloaded', 'Continue', 'History'] as const;
 type TabKey = typeof TABS[number];
+
+const TAB_FROM_PARAM: Record<string, TabKey> = {
+  favourites: 'Favourites',
+  favorites: 'Favourites',
+  downloaded: 'Downloaded',
+  continue: 'Continue',
+  history: 'History',
+};
 
 type Item = {
   key: string;
@@ -27,11 +36,10 @@ type Item = {
 };
 
 const EMPTY: Record<TabKey, string> = {
-  Series: 'Tap the bookmark on any trailer or drama to add it here.',
-  Saved: 'Tap the bookmark on any episode to save it here.',
+  Favourites: 'Tap the heart on any drama or episode to add it here.',
+  Downloaded: 'Downloaded episodes will appear here for offline viewing.',
   Continue: 'Start watching and we will track your progress.',
   History: 'Your watch history will appear here.',
-  Purchased: 'Episodes you unlock with coins will be here.',
 };
 
 /**
@@ -41,46 +49,41 @@ const EMPTY: Record<TabKey, string> = {
 export function TabletMyList() {
   const { colors } = useTheme();
   const { topInset } = useTabletFrame();
-  const [tab, setTab] = useState<TabKey>('Series');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const initialTab = (params.tab && TAB_FROM_PARAM[params.tab.toLowerCase()]) || 'Favourites';
+  const [tab, setTab] = useState<TabKey>(initialTab);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const watchlist = useAppStore((s) => s.watchlist);
-  const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  useEffect(() => {
+    const t = params.tab ? TAB_FROM_PARAM[params.tab.toLowerCase()] : undefined;
+    if (t) setTab(t);
+  }, [params.tab]);
+
+  const favorites = useAppStore((s) => s.favorites);
   const activeProfileId = useAppStore((s) => s.activeProfileId);
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
+  const watchlist = useAppStore((s) => s.watchlist);
 
   const [loading, setLoading] = useState(true);
   const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
-  const [savedRows, setSavedRows] = useState<viewing.SavedEpisodeRow[]>([]);
-  const [episodeById, setEpisodeById] = useState<Record<string, { number: number; title: string }>>({});
+  const [downloadEntries, setDownloadEntries] = useState<offline.OfflineEntry[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       (async () => {
         setLoading(true);
+        offline.listDownloads().then((d) => { if (!cancelled) setDownloadEntries(d); }).catch(() => {});
         try {
-          const [allDramas, hist, saved] = await Promise.all([
+          const [allDramas, hist] = await Promise.all([
             content.listDramas({ limit: 200 }),
             activeProfileId ? viewing.listWatchHistory(activeProfileId, 50) : Promise.resolve([]),
-            activeProfileId ? viewing.listSavedEpisodes(activeProfileId) : Promise.resolve([]),
           ]);
           if (cancelled) return;
           setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
           setHistoryRows(hist);
-          setSavedRows(saved);
-          const ids = Array.from(new Set(saved.map((r) => r.drama_id)));
-          if (ids.length > 0) {
-            const lists = await Promise.all(ids.map((id) => content.listEpisodes(id).catch(() => [])));
-            if (cancelled) return;
-            const map: Record<string, { number: number; title: string }> = {};
-            for (const list of lists) for (const ep of list) map[ep.id] = { number: ep.number, title: ep.title };
-            setEpisodeById(map);
-          } else {
-            setEpisodeById({});
-          }
         } catch (e) {
           if (__DEV__) console.warn('Tablet MyList load failed', e);
         } finally {
@@ -93,20 +96,39 @@ export function TabletMyList() {
 
   const items = useMemo<Item[]>(() => {
     switch (tab) {
-      case 'Series':
-        return watchlist
+      case 'Favourites':
+        return favorites
           .map((id) => dramasById[id])
           .filter(Boolean)
           .map((d) => ({ key: d.id, drama: d, caption: `${d.episodeCount} episodes` }));
-      case 'Saved':
-        return savedRows
-          .map((r): Item | null => {
-            const d = dramasById[r.drama_id];
-            if (!d) return null;
-            const ep = episodeById[r.episode_id];
-            return { key: r.episode_id, drama: d, caption: ep ? `Ep ${ep.number} · ${ep.title}` : 'Episode', episodeNumber: ep?.number, episodeId: r.episode_id };
-          })
-          .filter(Boolean) as Item[];
+      case 'Downloaded': {
+        const byDrama = new Map<string, offline.OfflineEntry[]>();
+        for (const e of downloadEntries) {
+          const list = byDrama.get(e.dramaId) ?? [];
+          list.push(e);
+          byDrama.set(e.dramaId, list);
+        }
+        return Array.from(byDrama.entries()).map(([dramaId, eps]) => {
+          const portraitUrl = eps[0].dramaPortraitUrl ?? '';
+          const d: Drama = dramasById[dramaId] ?? {
+            id: dramaId,
+            title: eps[0].dramaTitle,
+            synopsis: '',
+            genres: [],
+            language: 'English',
+            episodeCount: eps.length,
+            totalDurationMin: 0,
+            rating: 0,
+            popularity: 0,
+            portraitUrl,
+            backdropUrl: portraitUrl,
+            posterUrl: portraitUrl,
+            releasedAt: '',
+          } as unknown as Drama;
+          const count = eps.length;
+          return { key: dramaId, drama: d, caption: count === 1 ? `Ep ${eps[0].episodeNumber} · Downloaded` : `${count} episodes downloaded` };
+        });
+      }
       case 'Continue':
         return Object.entries(watchProgressMap)
           .filter(([, v]) => !v.completed && v.progress > 0)
@@ -140,16 +162,8 @@ export function TabletMyList() {
             };
           })
           .filter(Boolean) as Item[];
-      case 'Purchased': {
-        const ids = new Set<string>();
-        for (const epId of unlockedEpisodes) {
-          const [maybeDramaId] = epId.split('-ep-');
-          if (maybeDramaId && dramasById[maybeDramaId]) ids.add(maybeDramaId);
-        }
-        return Array.from(ids).map((id) => ({ key: id, drama: dramasById[id], caption: 'Unlocked episodes' }));
-      }
     }
-  }, [tab, watchlist, dramasById, savedRows, episodeById, watchProgressMap, historyRows, unlockedEpisodes]);
+  }, [tab, favorites, dramasById, downloadEntries, watchProgressMap, historyRows]);
 
   // Keep a valid selection: default to the first row of the current tab.
   useEffect(() => {
@@ -197,8 +211,12 @@ export function TabletMyList() {
                     { backgroundColor: on ? colors.surfaceAlt : 'transparent', borderColor: on ? 'rgba(245,182,58,0.45)' : 'transparent' },
                   ]}
                 >
-                  <View style={[styles.thumb, { backgroundColor: colors.surface }]}>
-                    <Image source={{ uri: it.drama.backdropUrl || it.drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <View style={[styles.thumbPortrait, { backgroundColor: colors.surface }]}>
+                    <Image
+                      source={{ uri: it.drama.posterUrl || it.drama.portraitUrl || it.drama.backdropUrl }}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                    />
                     {it.progress !== undefined ? (
                       <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.round(it.progress * 100)}%`, backgroundColor: colors.brand }} />
                     ) : null}
@@ -296,6 +314,7 @@ const styles = StyleSheet.create({
   segmentBtn: { height: 34, paddingHorizontal: 14, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 10, borderRadius: radius.lg, borderWidth: 1 },
   thumb: { width: 104, height: 62, borderRadius: radius.md, overflow: 'hidden' },
+  thumbPortrait: { width: 62, height: 110, borderRadius: radius.md, overflow: 'hidden' },
   primary: { flex: 1, height: 48, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   square: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

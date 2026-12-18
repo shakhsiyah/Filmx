@@ -63,6 +63,21 @@ const EXTENSION_SOURCES = [
   'WidgetDemoData.swift',
 ];
 
+/** Resource files bundled into the .appex at build time.
+ *
+ *  Assets.xcassets is listed first — Xcode compiles it into Assets.car,
+ *  which UIImage(named:) loads reliably in widget-extension sandboxes.
+ *  The loose DemoPosters JPGs are kept as a fallback for older builds.
+ *
+ *  Paths are relative to the Xcode project root (ios/). */
+const EXTENSION_RESOURCES = [
+  `${EXTENSION_DIR}/Assets.xcassets`,
+  `${EXTENSION_DIR}/DemoPosters/demo_01.jpg`,
+  `${EXTENSION_DIR}/DemoPosters/demo_04.jpg`,
+  `${EXTENSION_DIR}/DemoPosters/demo_08.jpg`,
+  `${EXTENSION_DIR}/DemoPosters/demo_12.jpg`,
+];
+
 function copyRecursive(fromDir, toDir) {
   if (!fs.existsSync(fromDir)) return;
   fs.mkdirSync(toDir, { recursive: true });
@@ -75,14 +90,55 @@ function copyRecursive(fromDir, toDir) {
 }
 
 function targetExists(pbxProject, name) {
+  return findTargetUuid(pbxProject, name) !== null;
+}
+
+/** Return the UUID of the native target whose name matches `name`, or
+ *  null if no such target is registered. */
+function findTargetUuid(pbxProject, name) {
   const section = pbxProject.pbxNativeTargetSection();
   for (const key of Object.keys(section)) {
     const t = section[key];
     if (typeof t !== 'object') continue;
     const n = (t.name || '').replace(/^"(.*)"$/, '$1');
-    if (n === name) return true;
+    if (n === name) return key;
+  }
+  return null;
+}
+
+/** Check whether a given relative resource path is already wired into the
+ *  target's PBXResourcesBuildPhase. Match by basename so slight path
+ *  differences (e.g. "demo_01.jpg" vs "DemoPosters/demo_01.jpg") don't
+ *  trigger duplicate entries. */
+function targetHasResource(pbxProject, targetUuid, relPath) {
+  const phase = pbxProject.pbxResourcesBuildPhaseObj(targetUuid);
+  if (!phase || !Array.isArray(phase.files)) return false;
+  const buildFileSection = pbxProject.pbxBuildFileSection();
+  const fileRefSection = pbxProject.pbxFileReferenceSection();
+  const wanted = path.basename(relPath);
+  for (const entry of phase.files) {
+    const bf = buildFileSection[entry.value];
+    if (!bf || typeof bf !== 'object') continue;
+    const ref = fileRefSection[bf.fileRef];
+    if (!ref || typeof ref !== 'object') continue;
+    const refPath = String(ref.path || '').replace(/^"(.*)"$/, '$1');
+    if (path.basename(refPath) === wanted) return true;
   }
   return false;
+}
+
+/** Idempotently add each resource in `resources` to the target's Resources
+ *  build phase. Used when the plugin re-runs against an existing widget
+ *  target that was created by an earlier plugin version with an empty
+ *  Resources phase — the JPGs then land in the .appex without the user
+ *  needing to delete and recreate the target. */
+function ensureResourcesBundled(pbxProject, targetName, resources) {
+  const targetUuid = findTargetUuid(pbxProject, targetName);
+  if (!targetUuid) return;
+  for (const relPath of resources) {
+    if (targetHasResource(pbxProject, targetUuid, relPath)) continue;
+    pbxProject.addResourceFile(relPath, { target: targetUuid });
+  }
 }
 
 // --- Step 1: Main-app entitlements (App Group) -------------------------------
@@ -143,7 +199,13 @@ function withWidgetsXcodeTarget(config) {
     const pbx = cfg.modResults;
 
     if (targetExists(pbx, EXTENSION_NAME)) {
-      // Already registered — no-op. Supports committed-pbxproj workflows too.
+      // Target was created by an earlier plugin run. The earliest versions
+      // produced an empty Resources build phase, which left the demo JPGs
+      // out of the .appex and made every widget gallery preview render the
+      // branded placeholder instead of a real poster. Patch over that here
+      // so the next build picks up the resources without the user having
+      // to delete and recreate the target.
+      ensureResourcesBundled(pbx, EXTENSION_NAME, EXTENSION_RESOURCES);
       return cfg;
     }
 
@@ -195,8 +257,11 @@ function withWidgetsXcodeTarget(config) {
       }
     }
 
-    // 3c. Sources phase — compiles the Swift files. Empty Frameworks and
-    // Resources phases keep Xcode happy; WidgetKit + SwiftUI auto-link via SDK.
+    // 3c. Sources phase — compiles the Swift files. Resources phase bundles
+    // the DemoPosters JPGs so the widget gallery can render demo content
+    // without network access. Earlier versions created an empty Resources
+    // phase and the JPGs were never copied into the .appex, which showed as
+    // the branded placeholder gradient instead of a real poster bitmap.
     pbx.addBuildPhase(
       EXTENSION_SOURCES,
       'PBXSourcesBuildPhase',
@@ -204,7 +269,12 @@ function withWidgetsXcodeTarget(config) {
       target.uuid,
     );
     pbx.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
-    pbx.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
+    pbx.addBuildPhase(
+      EXTENSION_RESOURCES,
+      'PBXResourcesBuildPhase',
+      'Resources',
+      target.uuid,
+    );
 
     // 3d. Patch the auto-generated build settings on the extension's Debug
     // and Release configs. `addTarget` writes a nested-dir INFOPLIST_FILE

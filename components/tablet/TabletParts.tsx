@@ -285,8 +285,8 @@ export function ContinueRow({ item, selected, onPress }: { item: ContinueItem; s
         pressed && { opacity: 0.85 },
       ]}
     >
-      <View style={{ width: 104, height: 62, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
-        <Image source={{ uri: item.drama.backdropUrl || item.drama.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={{ width: 62, height: 110, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
+        <Image source={{ uri: item.drama.posterUrl || item.drama.portraitUrl || item.drama.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.2)' }}>
           <View style={{ height: 3, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
         </View>

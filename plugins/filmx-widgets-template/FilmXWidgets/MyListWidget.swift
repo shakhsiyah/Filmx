@@ -20,23 +20,33 @@ struct MyListEntry: TimelineEntry {
 
 struct MyListProvider: TimelineProvider {
     func placeholder(in context: Context) -> MyListEntry {
-        MyListEntry(date: Date(), drama: nil, posterData: nil)
+        // Lightweight stub — see notes in ContinueWatchingWidget.
+        let stub = WidgetDrama(
+            dramaId: "demo-placeholder",
+            title: "The Romano Mafia",
+            posterUrl: nil,
+            episodeNumber: nil,
+            deepLink: nil
+        )
+        return MyListEntry(date: Date(), drama: stub, posterData: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MyListEntry) -> Void) {
-        // Gallery picker — bundled demo poster for the "add widget" sheet
-        // so it looks like a real saved drama instead of an empty slot.
-        if context.isPreview && AppGroupStore.readMyListTop() == nil {
+        // Gallery picker always renders demo content — see the matching
+        // notes in ContinueWatchingWidget.
+        if context.isPreview {
             let demo = WidgetDemoData.single()
             completion(MyListEntry(date: Date(), drama: demo.drama, posterData: demo.poster))
             return
         }
         let drama = AppGroupStore.readMyListTop()
-        completion(MyListEntry(
-            date: Date(),
-            drama: drama,
-            posterData: PosterCache.cached(drama?.posterUrl),
-        ))
+        let cached = PosterCache.cached(drama?.posterUrl)
+        if cached == nil {
+            let demo = WidgetDemoData.single()
+            completion(MyListEntry(date: Date(), drama: drama ?? demo.drama, posterData: demo.poster))
+            return
+        }
+        completion(MyListEntry(date: Date(), drama: drama, posterData: cached))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MyListEntry>) -> Void) {
@@ -45,6 +55,16 @@ struct MyListProvider: TimelineProvider {
             ?? Date().addingTimeInterval(1800)
 
         PosterFetcher.fetch(drama?.posterUrl) { data in
+            if drama == nil || data == nil {
+                let demo = WidgetDemoData.single()
+                let entry = MyListEntry(
+                    date: Date(),
+                    drama: drama ?? demo.drama,
+                    posterData: data ?? demo.poster
+                )
+                completion(Timeline(entries: [entry], policy: .after(next)))
+                return
+            }
             let entry = MyListEntry(date: Date(), drama: drama, posterData: data)
             completion(Timeline(entries: [entry], policy: .after(next)))
         }
@@ -67,8 +87,8 @@ struct MyListView: View {
                 : "From your saved list",
             ctaLabel: entry.drama == nil ? "Open" : "Watch Now"
         )
-        // Full-widget tap → the drama if we have one, else the My List tab.
-        .widgetURL(entry.drama?.resolvedURL ?? URL(string: "filmx://mylist")!)
+        // Full-widget tap opens My List → History tab.
+        .widgetURL(URL(string: "filmx://mylist?tab=history")!)
     }
 }
 
@@ -80,7 +100,7 @@ struct MyListWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: MyListProvider()) { entry in
             if #available(iOS 17.0, *) {
-                MyListView(entry: entry).containerBackground(.clear, for: .widget)
+                MyListView(entry: entry).containerBackground(Color.white, for: .widget)
             } else {
                 MyListView(entry: entry)
             }

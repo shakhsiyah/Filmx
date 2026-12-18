@@ -5,6 +5,7 @@
 // portrait drama covers from being stretched into a landscape hole.
 
 import SwiftUI
+import UIKit
 
 struct PosterHeroTile: View {
     let posterData: Data?
@@ -16,38 +17,50 @@ struct PosterHeroTile: View {
     let ctaLabel: String
 
     var body: some View {
-        // Dark backing so the right side has guaranteed contrast even
-        // before the gradient + content stack paints over it.
-        ZStack {
-            Color.black
-
-            HStack(spacing: 0) {
-                posterColumn
-                contentColumn
-            }
+        // Poster column is capped at 140pt so it stays at ~37% of iPhone
+        // systemMedium (364pt wide) — matching the After the Bell reference
+        // layout. On wider iPad tiles the content column absorbs the extra
+        // space; on smaller iPhones the HStack naturally caps the poster at
+        // whatever half-width it gets (which is already < 140pt).
+        // No GeometryReader (unreliable in widget contexts on iPadOS 26).
+        HStack(spacing: 0) {
+            posterImage
+                .frame(maxWidth: 140, maxHeight: .infinity)
+                .clipped()
+            contentColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    // MARK: - Left: poster column
-
-    @ViewBuilder private var posterColumn: some View {
-        posterImage
-            // Fixed 2:3 portrait feel — GeometryReader-free so widget
-            // render cost stays low. Width will be ~40% of systemMedium.
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            .layoutPriority(0.45)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(8)
     }
 
     @ViewBuilder private var posterImage: some View {
-        if let data = posterData, let img = UIImage(data: data) {
+        if let data = posterData, let img = Self.downsample(data, maxPixels: 600) {
             Image(uiImage: img)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
         } else {
-            // Branded placeholder — cinematic 3-light setup.
             placeholderPoster
         }
+    }
+
+    /// Decode a JPEG/PNG at reduced resolution using CGImageSource thumbnail
+    /// mode — this caps the uncompressed bitmap at ~1 MB regardless of
+    /// source size, preventing OOM in widget-extension memory budget when
+    /// the poster URL resolves to a 2–4 MB high-res image.
+    private static func downsample(_ data: Data, maxPixels: Int) -> UIImage? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     private var placeholderPoster: some View {

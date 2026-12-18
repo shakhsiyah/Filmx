@@ -13,19 +13,29 @@ struct MyListLargeEntry: TimelineEntry {
 
 struct MyListLargeProvider: TimelineProvider {
     func placeholder(in context: Context) -> MyListLargeEntry {
+        // Lightweight — see ContinueWatchingWidget placeholder notes.
         MyListLargeEntry(date: Date(), dramas: [], posters: [])
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MyListLargeEntry) -> Void) {
-        // Gallery picker — bundled demo posters so the tile markets itself
-        // instead of showing 4 empty placeholder cells.
-        if context.isPreview && AppGroupStore.readMyList(limit: 1).isEmpty {
+        // Gallery picker always renders demo content — see the matching
+        // notes in ContinueWatchingLargeWidget.
+        if context.isPreview {
             let demo = WidgetDemoData.fourUp()
             completion(MyListLargeEntry(date: Date(), dramas: demo.dramas, posters: demo.posters))
             return
         }
         let list = AppGroupStore.readMyList(limit: 4)
         let cached = list.map { PosterCache.cached($0.posterUrl) }
+        if list.isEmpty || cached.allSatisfy({ $0 == nil }) {
+            let demo = WidgetDemoData.fourUp()
+            completion(MyListLargeEntry(
+                date: Date(),
+                dramas: list.isEmpty ? demo.dramas : list,
+                posters: demo.posters
+            ))
+            return
+        }
         completion(MyListLargeEntry(date: Date(), dramas: list, posters: cached))
     }
 
@@ -44,6 +54,18 @@ struct MyListLargeProvider: TimelineProvider {
             }
         }
         group.notify(queue: .main) {
+            if list.isEmpty || results.allSatisfy({ $0 == nil }) {
+                let demo = WidgetDemoData.fourUp()
+                completion(Timeline(
+                    entries: [MyListLargeEntry(
+                        date: Date(),
+                        dramas: list.isEmpty ? demo.dramas : list,
+                        posters: demo.posters
+                    )],
+                    policy: .after(next)
+                ))
+                return
+            }
             completion(Timeline(
                 entries: [MyListLargeEntry(date: Date(), dramas: list, posters: results)],
                 policy: .after(next)
@@ -63,7 +85,8 @@ struct MyListLargeView: View {
             topBadgeText: "My List",
             dramas: entry.dramas,
             posters: entry.posters,
-            fallbackURL: URL(string: "filmx://mylist")!
+            fallbackURL: URL(string: "filmx://mylist?tab=history")!,
+            cellURL: URL(string: "filmx://mylist?tab=history")!
         )
     }
 }
@@ -75,7 +98,7 @@ struct MyListLargeWidget: Widget {
         StaticConfiguration(kind: kind, provider: MyListLargeProvider()) { entry in
             if #available(iOS 17.0, *) {
                 MyListLargeView(entry: entry)
-                    .containerBackground(.clear, for: .widget)
+                    .containerBackground(Color.white, for: .widget)
             } else {
                 MyListLargeView(entry: entry)
             }

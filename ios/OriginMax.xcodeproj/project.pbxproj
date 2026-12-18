@@ -7,53 +7,55 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0EAA572D3A39483431E9FF75 /* libPods-OriginMax.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B9E018B266E6D08B8A61E5A9 /* libPods-OriginMax.a */; };
+		067CEEE459B24089B7161F8E /* demo_08.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 6B4CFE5FB85244C2AE194666 /* demo_08.jpg */; };
+		0AF75E1130D5B6CC0039484A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0AF75E1030D5B6CC0039484A /* Assets.xcassets */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		3C01788703114E41845687B7 /* QuickAccessWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5D6229191FC409BB172674D /* QuickAccessWidget.swift */; };
-		AA01020304050607080900BB /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01020304050607080900AA /* WidgetShared.swift */; };
-		BB01020304050607080900BB /* PosterHeroTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB01020304050607080900AA /* PosterHeroTile.swift */; };
-		CC01020304050607080900BB /* ContinueWatchingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01020304050607080900AA /* ContinueWatchingWidget.swift */; };
-		DD01020304050607080900BB /* MyListWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD01020304050607080900AA /* MyListWidget.swift */; };
-		EE01020304050607080900BB /* PosterStripTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE01020304050607080900AA /* PosterStripTile.swift */; };
-		FF01020304050607080900BB /* ContinueWatchingLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */; };
-		1101020304050607080900BB /* MyListLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1101020304050607080900AA /* MyListLargeWidget.swift */; };
-		2101020304050607080900BB /* WidgetDemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2101020304050607080900AA /* WidgetDemoData.swift */; };
-		3101020304050607080900BB /* demo_01.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3101020304050607080900AA /* demo_01.jpg */; };
-		3201020304050607080900BB /* demo_04.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3201020304050607080900AA /* demo_04.jpg */; };
-		3301020304050607080900BB /* demo_08.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3301020304050607080900AA /* demo_08.jpg */; };
-		3401020304050607080900BB /* demo_12.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3401020304050607080900AA /* demo_12.jpg */; };
+		1988468CB21F4C06B9730689 /* FilmXLiveActivityExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = DEF0EBD8E9C548FC96D8134A /* FilmXLiveActivityExtension.appex */; };
+		1C8DEC2941EC47159D23DCF9 /* FilmXPlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FB1E63FDA24F2A9A375AE3 /* FilmXPlaybackLiveActivity.swift */; };
+		2DD45C14A4414008AA94D34C /* WidgetDemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7975F3EC0BEE48ADBC05E4C0 /* WidgetDemoData.swift */; };
+		2E4AC7CA84DF439DAD26CF95 /* PosterHeroTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC15029D85D941F4AFD6412A /* PosterHeroTile.swift */; };
+		3B268F6849FFD55FF33FA47D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A15F0962B3E9A728B5807D5B /* PrivacyInfo.xcprivacy */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		4CB7C28CF02F45F7B32D2106 /* FilmXWidgetsExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */; };
-		6604BD4691F843FFB4D1E88D /* FilmXLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B0F5ECAE30E4D9FB50DCF35 /* FilmXLiveActivityBundle.swift */; };
-		676C3206B24A4D2B813B1018 /* FilmXLiveActivityExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = 7D9DF864DBCE40C583B6DCAF /* FilmXLiveActivityExtension.appex */; };
-		6D1CCD5FB2ED1EE9C3E72C81 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5B540EFE7E7583D5692500F6 /* PrivacyInfo.xcprivacy */; };
-		A4CA88FEF12268E88204F802 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711E6FD3BF0D1B599AE9AF8C /* ExpoModulesProvider.swift */; };
-		A9A5DB2CB252450990A14463 /* SharedCommandQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8329E9D9F3E54A3AA9E85408 /* SharedCommandQueue.swift */; };
-		AA8BDD1DF0A1451A98664318 /* FilmXPlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A456601A09534D58AE546BC1 /* FilmXPlaybackLiveActivity.swift */; };
-		AF030903B84F410A92838CC6 /* PlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DFBD0884B2A4B4DA2E5B3C6 /* PlaybackAttributes.swift */; };
+		4B0B57DF7D2D482699C3BB61 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F280C7AFBAA4860AD5C1F4D /* WidgetStore.swift */; };
+		50CB441E96074BEAADA2604E /* ContinueWatchingLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F18618007F418998A9C9D5 /* ContinueWatchingLargeWidget.swift */; };
+		52C687EF8B614E93B4C3A323 /* WidgetStore.m in Sources */ = {isa = PBXBuildFile; fileRef = DDC42E4161C54CFE92A3E8FD /* WidgetStore.m */; };
+		66D77AE5603C4C15B8FFFF2B /* PosterStripTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1830BDB0C146480C8F569F12 /* PosterStripTile.swift */; };
+		6B741076008E4027A47AA4A7 /* SharedCommandQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1ACA0696CC84762AE9ABCB1 /* SharedCommandQueue.swift */; };
+		7861E6D45E7C4E21832526C7 /* FilmXLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C185B683360F486196D02858 /* FilmXLiveActivityBundle.swift */; };
+		7A0DACFA352B4EE7AF1BA965 /* PlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A338681E3D4E42C2BB78677C /* PlaybackAttributes.swift */; };
+		84586B188C674F9F8053CDFD /* MyListLargeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 062DB2DF5A1C47E1A68819D9 /* MyListLargeWidget.swift */; };
+		9D0A7A4170CC4044A789E752 /* ContinueWatchingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5970D0225F4F446BA6320536 /* ContinueWatchingWidget.swift */; };
+		AF1371304F1C467B88430941 /* demo_01.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 4734456F007D419DAFE88A7C /* demo_01.jpg */; };
+		AFFD3C96EF5B49AE9C0D5C87 /* demo_12.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 675AF14619B04A53B9546928 /* demo_12.jpg */; };
+		B37BEE12BBCD4EDB868A79F9 /* FilmXWidgetsExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = 49A971B9A3B349F687952A18 /* FilmXWidgetsExtension.appex */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		CF62D15719E64F8498AB404E /* PlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B432ADB09D4D8BAE3AF210 /* PlaybackIntents.swift */; };
+		C9EE378F34C46A56DA3AAC54 /* libPods-OriginMax.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 998D420C83FC7D194FC22A4E /* libPods-OriginMax.a */; };
+		E51218B983784218984C9E8F /* MyListWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E66F76D3394D8D873E7DB4 /* MyListWidget.swift */; };
+		E6E0583771364A778788E8C2 /* demo_04.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5AC6515EE2C040239C43646F /* demo_04.jpg */; };
+		EF3E8E3E042B4332BD7EC393 /* PlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8F7506188E74879969EB15A /* PlaybackIntents.swift */; };
+		EFCA2302476346658982897B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4CDC9928F9484012A7F3FD99 /* Assets.xcassets */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
-		E101020304050607080900BB /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E101020304050607080900AA /* WidgetStore.swift */; };
-		E201020304050607080900BB /* WidgetStore.m in Sources */ = {isa = PBXBuildFile; fileRef = E201020304050607080900AA /* WidgetStore.m */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
-		FCC90FDC8DD24A2783BA2CA3 /* FilmXWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 296502A9B64D4B78BEBF87DD /* FilmXWidgetsBundle.swift */; };
+		FAFCBEBB39A24A4FAE07FC5F /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78463C34FA884C52B9DDEA02 /* WidgetShared.swift */; };
+		FC3A0FC2842D4F69B2D308A8 /* FilmXWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15FB7D4E1F3B41AB8E7B8C42 /* FilmXWidgetsBundle.swift */; };
+		FD1BD54D7A954C0B87C8FD5A /* QuickAccessWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EBA2284ED549CCA585DF37 /* QuickAccessWidget.swift */; };
+		FE26B9860F051E247654FBC1 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BB9AFFECEC3F64F2B43D7F /* ExpoModulesProvider.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		657C54C6328F4D61BDA5D1A7 /* Copy Files */ = {
+		64FB8B198D6D4B74881EEA93 /* Copy Files */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				4CB7C28CF02F45F7B32D2106 /* FilmXWidgetsExtension.appex in Copy Files */,
-				676C3206B24A4D2B813B1018 /* FilmXLiveActivityExtension.appex in Copy Files */,
+				B37BEE12BBCD4EDB868A79F9 /* FilmXWidgetsExtension.appex in Copy Files */,
+				1988468CB21F4C06B9730689 /* FilmXLiveActivityExtension.appex in Copy Files */,
 			);
 			name = "Copy Files";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AC0F21A61F21440BBCFF2E20 /* Copy Files */ = {
+		FC2EDBAE981E4997824BE959 /* Copy Files */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
@@ -66,47 +68,47 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0DFBD0884B2A4B4DA2E5B3C6 /* PlaybackAttributes.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PlaybackAttributes.swift; path = Shared/PlaybackAttributes.swift; sourceTree = "<group>"; };
+		062DB2DF5A1C47E1A68819D9 /* MyListLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = MyListLargeWidget.swift; sourceTree = "<group>"; };
+		0AF75E1030D5B6CC0039484A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* OriginMax.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OriginMax.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = OriginMax/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = OriginMax/Info.plist; sourceTree = "<group>"; };
-		296502A9B64D4B78BEBF87DD /* FilmXWidgetsBundle.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = FilmXWidgetsBundle.swift; path = FilmXWidgetsBundle.swift; sourceTree = "<group>"; };
-		31CF91EC1C8599BDA5646570 /* Pods-OriginMax.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.debug.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.debug.xcconfig"; sourceTree = "<group>"; };
-		3488F8F7D41D450B9A343224 /* FilmXLiveActivity.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = FilmXLiveActivity.entitlements; path = FilmXLiveActivity.entitlements; sourceTree = "<group>"; };
-		36882B985C6A5C17742BD90F /* Pods-OriginMax.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.release.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.release.xcconfig"; sourceTree = "<group>"; };
-		5B0F5ECAE30E4D9FB50DCF35 /* FilmXLiveActivityBundle.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = FilmXLiveActivityBundle.swift; path = FilmXLiveActivityBundle.swift; sourceTree = "<group>"; };
-		5B540EFE7E7583D5692500F6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = OriginMax/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		711E6FD3BF0D1B599AE9AF8C /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-OriginMax/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		7D9DF864DBCE40C583B6DCAF /* FilmXLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = FilmXLiveActivityExtension.appex; path = FilmXLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		8329E9D9F3E54A3AA9E85408 /* SharedCommandQueue.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SharedCommandQueue.swift; path = Shared/SharedCommandQueue.swift; sourceTree = "<group>"; };
-		A456601A09534D58AE546BC1 /* FilmXPlaybackLiveActivity.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = FilmXPlaybackLiveActivity.swift; path = FilmXPlaybackLiveActivity.swift; sourceTree = "<group>"; };
+		15FB7D4E1F3B41AB8E7B8C42 /* FilmXWidgetsBundle.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = FilmXWidgetsBundle.swift; sourceTree = "<group>"; };
+		1830BDB0C146480C8F569F12 /* PosterStripTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = PosterStripTile.swift; sourceTree = "<group>"; };
+		2F280C7AFBAA4860AD5C1F4D /* WidgetStore.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = WidgetStore.swift; path = OriginMax/WidgetStore.swift; sourceTree = "<group>"; };
+		46E66F76D3394D8D873E7DB4 /* MyListWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = MyListWidget.swift; sourceTree = "<group>"; };
+		4734456F007D419DAFE88A7C /* demo_01.jpg */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = demo_01.jpg; path = FilmXWidgets/DemoPosters/demo_01.jpg; sourceTree = "<group>"; };
+		49A971B9A3B349F687952A18 /* FilmXWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = 9; includeInIndex = 0; path = FilmXWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B5FEE3550374DF5382904E3 /* Pods-OriginMax.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.release.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.release.xcconfig"; sourceTree = "<group>"; };
+		4CDC9928F9484012A7F3FD99 /* Assets.xcassets */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = FilmXWidgets/Assets.xcassets; sourceTree = "<group>"; };
+		5970D0225F4F446BA6320536 /* ContinueWatchingWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = ContinueWatchingWidget.swift; sourceTree = "<group>"; };
+		5AC6515EE2C040239C43646F /* demo_04.jpg */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = demo_04.jpg; path = FilmXWidgets/DemoPosters/demo_04.jpg; sourceTree = "<group>"; };
+		62F59041FC4149EE96DAD51C /* FilmXLiveActivity.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; path = FilmXLiveActivity.entitlements; sourceTree = "<group>"; };
+		675AF14619B04A53B9546928 /* demo_12.jpg */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = demo_12.jpg; path = FilmXWidgets/DemoPosters/demo_12.jpg; sourceTree = "<group>"; };
+		6B4CFE5FB85244C2AE194666 /* demo_08.jpg */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = demo_08.jpg; path = FilmXWidgets/DemoPosters/demo_08.jpg; sourceTree = "<group>"; };
+		75EBA2284ED549CCA585DF37 /* QuickAccessWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = QuickAccessWidget.swift; sourceTree = "<group>"; };
+		78463C34FA884C52B9DDEA02 /* WidgetShared.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
+		7975F3EC0BEE48ADBC05E4C0 /* WidgetDemoData.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = WidgetDemoData.swift; sourceTree = "<group>"; };
+		81FB1E63FDA24F2A9A375AE3 /* FilmXPlaybackLiveActivity.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = FilmXPlaybackLiveActivity.swift; sourceTree = "<group>"; };
+		998D420C83FC7D194FC22A4E /* libPods-OriginMax.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-OriginMax.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A15F0962B3E9A728B5807D5B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = OriginMax/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A184ED8623EC4A03A2BF56DC /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A338681E3D4E42C2BB78677C /* PlaybackAttributes.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PlaybackAttributes.swift; path = Shared/PlaybackAttributes.swift; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = OriginMax/SplashScreen.storyboard; sourceTree = "<group>"; };
-		B9E018B266E6D08B8A61E5A9 /* libPods-OriginMax.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-OriginMax.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		C5D6229191FC409BB172674D /* QuickAccessWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = QuickAccessWidget.swift; path = QuickAccessWidget.swift; sourceTree = "<group>"; };
-		AA01020304050607080900AA /* WidgetShared.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = WidgetShared.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
-		BB01020304050607080900AA /* PosterHeroTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PosterHeroTile.swift; path = PosterHeroTile.swift; sourceTree = "<group>"; };
-		CC01020304050607080900AA /* ContinueWatchingWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ContinueWatchingWidget.swift; path = ContinueWatchingWidget.swift; sourceTree = "<group>"; };
-		DD01020304050607080900AA /* MyListWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = MyListWidget.swift; path = MyListWidget.swift; sourceTree = "<group>"; };
-		EE01020304050607080900AA /* PosterStripTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PosterStripTile.swift; path = PosterStripTile.swift; sourceTree = "<group>"; };
-		FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ContinueWatchingLargeWidget.swift; path = ContinueWatchingLargeWidget.swift; sourceTree = "<group>"; };
-		1101020304050607080900AA /* MyListLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = MyListLargeWidget.swift; path = MyListLargeWidget.swift; sourceTree = "<group>"; };
-		2101020304050607080900AA /* WidgetDemoData.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = WidgetDemoData.swift; path = WidgetDemoData.swift; sourceTree = "<group>"; };
-		3101020304050607080900AA /* demo_01.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_01.jpg; path = DemoPosters/demo_01.jpg; sourceTree = "<group>"; };
-		3201020304050607080900AA /* demo_04.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_04.jpg; path = DemoPosters/demo_04.jpg; sourceTree = "<group>"; };
-		3301020304050607080900AA /* demo_08.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_08.jpg; path = DemoPosters/demo_08.jpg; sourceTree = "<group>"; };
-		3401020304050607080900AA /* demo_12.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = demo_12.jpg; path = DemoPosters/demo_12.jpg; sourceTree = "<group>"; };
-		D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = FilmXWidgetsExtension.appex; path = FilmXWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		D9DF74B1F21343AF8F290F92 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
-		D9DF74B2F21343AF8F290F93 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
-		E5B432ADB09D4D8BAE3AF210 /* PlaybackIntents.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PlaybackIntents.swift; path = AppIntents/PlaybackIntents.swift; sourceTree = "<group>"; };
+		BE572C28DF29E7A5870A391B /* Pods-OriginMax.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OriginMax.debug.xcconfig"; path = "Target Support Files/Pods-OriginMax/Pods-OriginMax.debug.xcconfig"; sourceTree = "<group>"; };
+		C185B683360F486196D02858 /* FilmXLiveActivityBundle.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = FilmXLiveActivityBundle.swift; sourceTree = "<group>"; };
+		CC15029D85D941F4AFD6412A /* PosterHeroTile.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = PosterHeroTile.swift; sourceTree = "<group>"; };
+		D1ACA0696CC84762AE9ABCB1 /* SharedCommandQueue.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SharedCommandQueue.swift; path = Shared/SharedCommandQueue.swift; sourceTree = "<group>"; };
+		D8F18618007F418998A9C9D5 /* ContinueWatchingLargeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; path = ContinueWatchingLargeWidget.swift; sourceTree = "<group>"; };
+		DDC42E4161C54CFE92A3E8FD /* WidgetStore.m */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.c.objc; name = WidgetStore.m; path = OriginMax/WidgetStore.m; sourceTree = "<group>"; };
+		DEF0EBD8E9C548FC96D8134A /* FilmXLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = 9; includeInIndex = 0; path = FilmXLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3BB9AFFECEC3F64F2B43D7F /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-OriginMax/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = OriginMax/AppDelegate.swift; sourceTree = "<group>"; };
-		E101020304050607080900AA /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetStore.swift; path = OriginMax/WidgetStore.swift; sourceTree = "<group>"; };
-		E201020304050607080900AA /* WidgetStore.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = WidgetStore.m; path = OriginMax/WidgetStore.m; sourceTree = "<group>"; };
 		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = OriginMax/SceneDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* OriginMax-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "OriginMax-Bridging-Header.h"; path = "OriginMax/OriginMax-Bridging-Header.h"; sourceTree = "<group>"; };
-		F379A59AE8C84A6984E15B0B /* FilmXWidgetsExtension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = FilmXWidgetsExtension.entitlements; path = FilmXWidgetsExtension.entitlements; sourceTree = "<group>"; };
+		F8F7506188E74879969EB15A /* PlaybackIntents.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = PlaybackIntents.swift; path = AppIntents/PlaybackIntents.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -114,18 +116,18 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0EAA572D3A39483431E9FF75 /* libPods-OriginMax.a in Frameworks */,
+				C9EE378F34C46A56DA3AAC54 /* libPods-OriginMax.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		16CA5912FB7A4332A0501A8F /* Frameworks */ = {
+		75EB3992009F481EB4D18DD2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		8EDF100E514F4CCD91C376B9 /* Frameworks */ = {
+		8031696645454D9BAE8D7EC7 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -135,18 +137,31 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		133D8ABD21624363A2DA5989 /* FilmXLiveActivity */ = {
+		0AF75E0F30D5A8800039484A /* Recovered References */ = {
 			isa = PBXGroup;
 			children = (
-				5B0F5ECAE30E4D9FB50DCF35 /* FilmXLiveActivityBundle.swift */,
-				A456601A09534D58AE546BC1 /* FilmXPlaybackLiveActivity.swift */,
-				E5B432ADB09D4D8BAE3AF210 /* PlaybackIntents.swift */,
-				0DFBD0884B2A4B4DA2E5B3C6 /* PlaybackAttributes.swift */,
-				8329E9D9F3E54A3AA9E85408 /* SharedCommandQueue.swift */,
-				D9DF74B1F21343AF8F290F92 /* Info.plist */,
-				3488F8F7D41D450B9A343224 /* FilmXLiveActivity.entitlements */,
+				2F280C7AFBAA4860AD5C1F4D /* WidgetStore.swift */,
+				DDC42E4161C54CFE92A3E8FD /* WidgetStore.m */,
+				4CDC9928F9484012A7F3FD99 /* Assets.xcassets */,
+				4734456F007D419DAFE88A7C /* demo_01.jpg */,
+				5AC6515EE2C040239C43646F /* demo_04.jpg */,
+				6B4CFE5FB85244C2AE194666 /* demo_08.jpg */,
+				675AF14619B04A53B9546928 /* demo_12.jpg */,
 			);
-			name = FilmXLiveActivity;
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		0F2E8BF664FB4820B5D4D266 /* FilmXLiveActivity */ = {
+			isa = PBXGroup;
+			children = (
+				C185B683360F486196D02858 /* FilmXLiveActivityBundle.swift */,
+				81FB1E63FDA24F2A9A375AE3 /* FilmXPlaybackLiveActivity.swift */,
+				F8F7506188E74879969EB15A /* PlaybackIntents.swift */,
+				A338681E3D4E42C2BB78677C /* PlaybackAttributes.swift */,
+				D1ACA0696CC84762AE9ABCB1 /* SharedCommandQueue.swift */,
+				A184ED8623EC4A03A2BF56DC /* Info.plist */,
+				62F59041FC4149EE96DAD51C /* FilmXLiveActivity.entitlements */,
+			);
 			path = FilmXLiveActivity;
 			sourceTree = "<group>";
 		};
@@ -156,38 +171,46 @@
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
 				F11748432D0307B40044C1D9 /* SceneDelegate.swift */,
 				F11748442D0722820044C1D9 /* OriginMax-Bridging-Header.h */,
-				E101020304050607080900AA /* WidgetStore.swift */,
-				E201020304050607080900AA /* WidgetStore.m */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				5B540EFE7E7583D5692500F6 /* PrivacyInfo.xcprivacy */,
+				A15F0962B3E9A728B5807D5B /* PrivacyInfo.xcprivacy */,
 			);
 			name = OriginMax;
-			sourceTree = "<group>";
-		};
-		1D6831E5542C919485F6F727 /* ExpoModulesProviders */ = {
-			isa = PBXGroup;
-			children = (
-				2F153EBA1E66940ABBF56C56 /* OriginMax */,
-			);
-			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				B9E018B266E6D08B8A61E5A9 /* libPods-OriginMax.a */,
+				998D420C83FC7D194FC22A4E /* libPods-OriginMax.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		2F153EBA1E66940ABBF56C56 /* OriginMax */ = {
+		34FD74FB8C1C4DE2AA382CD8 /* FilmXWidgets */ = {
 			isa = PBXGroup;
 			children = (
-				711E6FD3BF0D1B599AE9AF8C /* ExpoModulesProvider.swift */,
+				15FB7D4E1F3B41AB8E7B8C42 /* FilmXWidgetsBundle.swift */,
+				78463C34FA884C52B9DDEA02 /* WidgetShared.swift */,
+				CC15029D85D941F4AFD6412A /* PosterHeroTile.swift */,
+				0AF75E1030D5B6CC0039484A /* Assets.xcassets */,
+				1830BDB0C146480C8F569F12 /* PosterStripTile.swift */,
+				75EBA2284ED549CCA585DF37 /* QuickAccessWidget.swift */,
+				5970D0225F4F446BA6320536 /* ContinueWatchingWidget.swift */,
+				46E66F76D3394D8D873E7DB4 /* MyListWidget.swift */,
+				D8F18618007F418998A9C9D5 /* ContinueWatchingLargeWidget.swift */,
+				062DB2DF5A1C47E1A68819D9 /* MyListLargeWidget.swift */,
+				7975F3EC0BEE48ADBC05E4C0 /* WidgetDemoData.swift */,
+			);
+			path = FilmXWidgets;
+			sourceTree = "<group>";
+		};
+		796AE07ECFD594F11008445B /* OriginMax */ = {
+			isa = PBXGroup;
+			children = (
+				E3BB9AFFECEC3F64F2B43D7F /* ExpoModulesProvider.swift */,
 			);
 			name = OriginMax;
 			sourceTree = "<group>";
@@ -206,10 +229,11 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				903F2D0A877141C2B1CEB524 /* FilmXWidgets */,
-				133D8ABD21624363A2DA5989 /* FilmXLiveActivity */,
-				FC23B9C577459E7382E1E6E9 /* Pods */,
-				1D6831E5542C919485F6F727 /* ExpoModulesProviders */,
+				34FD74FB8C1C4DE2AA382CD8 /* FilmXWidgets */,
+				0F2E8BF664FB4820B5D4D266 /* FilmXLiveActivity */,
+				B43798A9788AD799E65E2CE0 /* Pods */,
+				D9D391F4CF3A185445A4F725 /* ExpoModulesProviders */,
+				0AF75E0F30D5A8800039484A /* Recovered References */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -220,34 +244,19 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* OriginMax.app */,
-				D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */,
-				7D9DF864DBCE40C583B6DCAF /* FilmXLiveActivityExtension.appex */,
+				49A971B9A3B349F687952A18 /* FilmXWidgetsExtension.appex */,
+				DEF0EBD8E9C548FC96D8134A /* FilmXLiveActivityExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		903F2D0A877141C2B1CEB524 /* FilmXWidgets */ = {
+		B43798A9788AD799E65E2CE0 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				296502A9B64D4B78BEBF87DD /* FilmXWidgetsBundle.swift */,
-				AA01020304050607080900AA /* WidgetShared.swift */,
-				BB01020304050607080900AA /* PosterHeroTile.swift */,
-				EE01020304050607080900AA /* PosterStripTile.swift */,
-				C5D6229191FC409BB172674D /* QuickAccessWidget.swift */,
-				CC01020304050607080900AA /* ContinueWatchingWidget.swift */,
-				DD01020304050607080900AA /* MyListWidget.swift */,
-				FF01020304050607080900AA /* ContinueWatchingLargeWidget.swift */,
-				1101020304050607080900AA /* MyListLargeWidget.swift */,
-				2101020304050607080900AA /* WidgetDemoData.swift */,
-				3101020304050607080900AA /* demo_01.jpg */,
-				3201020304050607080900AA /* demo_04.jpg */,
-				3301020304050607080900AA /* demo_08.jpg */,
-				3401020304050607080900AA /* demo_12.jpg */,
-				D9DF74B2F21343AF8F290F93 /* Info.plist */,
-				F379A59AE8C84A6984E15B0B /* FilmXWidgetsExtension.entitlements */,
+				BE572C28DF29E7A5870A391B /* Pods-OriginMax.debug.xcconfig */,
+				4B5FEE3550374DF5382904E3 /* Pods-OriginMax.release.xcconfig */,
 			);
-			name = FilmXWidgets;
-			path = FilmXWidgets;
+			path = Pods;
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
@@ -259,14 +268,12 @@
 			path = OriginMax/Supporting;
 			sourceTree = "<group>";
 		};
-		FC23B9C577459E7382E1E6E9 /* Pods */ = {
+		D9D391F4CF3A185445A4F725 /* ExpoModulesProviders */ = {
 			isa = PBXGroup;
 			children = (
-				31CF91EC1C8599BDA5646570 /* Pods-OriginMax.debug.xcconfig */,
-				36882B985C6A5C17742BD90F /* Pods-OriginMax.release.xcconfig */,
+				796AE07ECFD594F11008445B /* OriginMax */,
 			);
-			name = Pods;
-			path = Pods;
+			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -277,17 +284,17 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "OriginMax" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				4C3569FDEDE079EB04B3B8C3 /* [Expo] Configure project */,
+				AA68114FD8D3111AF5AB7B74 /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				D40D8F50303C4B2A916FAFD8 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
-				657C54C6328F4D61BDA5D1A7 /* Copy Files */,
-				AC0F21A61F21440BBCFF2E20 /* Copy Files */,
-				602D8E113C9B09251DE4DB14 /* [CP] Embed Pods Frameworks */,
-				E31AAF8E56A261EC1185AEA4 /* [CP-User] [RNGoogleMobileAds] Configuration */,
+				FECC7763FEFF4FE1A6AF2D42 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
+				64FB8B198D6D4B74881EEA93 /* Copy Files */,
+				FC2EDBAE981E4997824BE959 /* Copy Files */,
+				F31FCCB64C0F43066E6C4EDC /* [CP] Embed Pods Frameworks */,
+				DEB7D0132165E25F51D88B62 /* [CP-User] [RNGoogleMobileAds] Configuration */,
 			);
 			buildRules = (
 			);
@@ -298,13 +305,13 @@
 			productReference = 13B07F961A680F5B00A75B9A /* OriginMax.app */;
 			productType = "com.apple.product-type.application";
 		};
-		81B6FFDC720C42BBA654E9C1 /* FilmXWidgetsExtension */ = {
+		2AA5955EE32542EE9BAF01D1 /* FilmXWidgetsExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 0F71BB0326B94023A5670AA7 /* Build configuration list for PBXNativeTarget "FilmXWidgetsExtension" */;
+			buildConfigurationList = 302E14570CA04F25826B0FB1 /* Build configuration list for PBXNativeTarget "FilmXWidgetsExtension" */;
 			buildPhases = (
-				223E544118F84DAEA516E3C1 /* Sources */,
-				16CA5912FB7A4332A0501A8F /* Frameworks */,
-				DCB60C21E92046B185315E88 /* Resources */,
+				0E9F2C331EBE4B00966FDDC0 /* Sources */,
+				75EB3992009F481EB4D18DD2 /* Frameworks */,
+				2C6557688B9E4B919223EFEC /* Resources */,
 			);
 			buildRules = (
 			);
@@ -312,16 +319,16 @@
 			);
 			name = FilmXWidgetsExtension;
 			productName = FilmXWidgetsExtension;
-			productReference = D9492E0529CC4BE4959DFD3F /* FilmXWidgetsExtension.appex */;
+			productReference = 49A971B9A3B349F687952A18 /* FilmXWidgetsExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		E3B8267FB1F84232903B2480 /* FilmXLiveActivityExtension */ = {
+		FC36A1B85A4E496295E5D7DF /* FilmXLiveActivityExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 58F622215FE54545A9F36960 /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */;
+			buildConfigurationList = 273989A306C54B929809357E /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */;
 			buildPhases = (
-				70C3F28091DD48058C1E0239 /* Sources */,
-				8EDF100E514F4CCD91C376B9 /* Frameworks */,
-				82BA6CAB083245CA9DC5C1F9 /* Resources */,
+				DA960D4C7425466493C3718A /* Sources */,
+				8031696645454D9BAE8D7EC7 /* Frameworks */,
+				64F482EFBCC642C0BE36005C /* Resources */,
 			);
 			buildRules = (
 			);
@@ -329,7 +336,7 @@
 			);
 			name = FilmXLiveActivityExtension;
 			productName = FilmXLiveActivityExtension;
-			productReference = 7D9DF864DBCE40C583B6DCAF /* FilmXLiveActivityExtension.appex */;
+			productReference = DEF0EBD8E9C548FC96D8134A /* FilmXLiveActivityExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -342,16 +349,6 @@
 				TargetAttributes = {
 					13B07F861A680F5B00A75B9A = {
 						LastSwiftMigration = 1250;
-						DevelopmentTeam = "D5HQW35AHV";
-						ProvisioningStyle = Automatic;
-					};
-					81B6FFDC720C42BBA654E9C1 = {
-						DevelopmentTeam = "D5HQW35AHV";
-						ProvisioningStyle = Automatic;
-					};
-					E3B8267FB1F84232903B2480 = {
-						DevelopmentTeam = "D5HQW35AHV";
-						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -369,8 +366,8 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* OriginMax */,
-				81B6FFDC720C42BBA654E9C1 /* FilmXWidgetsExtension */,
-				E3B8267FB1F84232903B2480 /* FilmXLiveActivityExtension */,
+				2AA5955EE32542EE9BAF01D1 /* FilmXWidgetsExtension */,
+				FC36A1B85A4E496295E5D7DF /* FilmXLiveActivityExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -383,25 +380,27 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				6D1CCD5FB2ED1EE9C3E72C81 /* PrivacyInfo.xcprivacy in Resources */,
+				3B268F6849FFD55FF33FA47D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		82BA6CAB083245CA9DC5C1F9 /* Resources */ = {
+		2C6557688B9E4B919223EFEC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EFCA2302476346658982897B /* Assets.xcassets in Resources */,
+				AF1371304F1C467B88430941 /* demo_01.jpg in Resources */,
+				E6E0583771364A778788E8C2 /* demo_04.jpg in Resources */,
+				067CEEE459B24089B7161F8E /* demo_08.jpg in Resources */,
+				0AF75E1130D5B6CC0039484A /* Assets.xcassets in Resources */,
+				AFFD3C96EF5B49AE9C0D5C87 /* demo_12.jpg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DCB60C21E92046B185315E88 /* Resources */ = {
+		64F482EFBCC642C0BE36005C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3101020304050607080900BB /* demo_01.jpg in Resources */,
-				3201020304050607080900BB /* demo_04.jpg in Resources */,
-				3301020304050607080900BB /* demo_08.jpg in Resources */,
-				3401020304050607080900BB /* demo_12.jpg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -445,86 +444,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		4C3569FDEDE079EB04B3B8C3 /* [Expo] Configure project */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/OriginMax/OriginMax.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-OriginMax/expo-configure-project.sh",
-			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-OriginMax/ExpoModulesProvider.swift",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-OriginMax/expo-configure-project.sh\"\n";
-		};
-		602D8E113C9B09251DE4DB14 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/ExpoImage.framework/ExpoImage",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImage.framework/SDWebImage",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageAVIFCoder.framework/SDWebImageAVIFCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageSVGCoder.framework/SDWebImageSVGCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageWebPCoder.framework/SDWebImageWebPCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/libavif.framework/libavif",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesWorklets/ExpoModulesWorklets.framework/ExpoModulesWorklets",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBAEMKit/FBAEMKit.framework/FBAEMKit",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKCoreKit/FBSDKCoreKit.framework/FBSDKCoreKit",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKCoreKit_Basics/FBSDKCoreKit_Basics.framework/FBSDKCoreKit_Basics",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKGamingServicesKit/FBSDKGamingServicesKit.framework/FBSDKGamingServicesKit",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKLoginKit/FBSDKLoginKit.framework/FBSDKLoginKit",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKShareKit/FBSDKShareKit.framework/FBSDKShareKit",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFileSystem.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFont.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImage.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImage.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageAVIFCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageSVGCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageWebPCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/libavif.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesCore.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesWorklets.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBAEMKit.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKCoreKit.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKCoreKit_Basics.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKGamingServicesKit.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKLoginKit.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKShareKit.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */ = {
@@ -599,7 +518,103 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		D40D8F50303C4B2A916FAFD8 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
+		AA68114FD8D3111AF5AB7B74 /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env",
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/OriginMax/OriginMax.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-OriginMax/expo-configure-project.sh",
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Pods/Target Support Files/Pods-OriginMax/ExpoModulesProvider.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-OriginMax/expo-configure-project.sh\"\n";
+		};
+		DEB7D0132165E25F51D88B62 /* [CP-User] [RNGoogleMobileAds] Configuration */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "[CP-User] [RNGoogleMobileAds] Configuration";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "#!/usr/bin/env bash\n#\n# Copyright (c) 2016-present Invertase Limited & Contributors\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this library except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n#\n\n##########################################################################\n##########################################################################\n#\n#  NOTE THAT IF YOU CHANGE THIS FILE YOU MUST RUN pod install AFTERWARDS\n#\n#  This file is installed as an Xcode build script in the project file\n#  by cocoapods, and you will not see your changes until you pod install\n#\n##########################################################################\n##########################################################################\n\nset -e\n\n_MAX_LOOKUPS=2;\n_SEARCH_RESULT=''\n_RN_ROOT_EXISTS=''\n_CURRENT_LOOKUPS=1\n_PROJECT_ABBREVIATION=\"RNGoogleMobileAds\"\n_JSON_ROOT=\"'react-native-google-mobile-ads'\"\n_JSON_FILE_NAME='app.json'\n_JSON_OUTPUT_BASE64='e30=' # { }\n_CURRENT_SEARCH_DIR=${PROJECT_DIR}\n# Production Xcode uses /usr/libexec/PlistBuddy. Tests may inject RNGMA_PLIST_BUDDY\n# (Linux CI has no system PlistBuddy; setPlistValue would otherwise no-op via ||).\n_PLIST_BUDDY=\"${RNGMA_PLIST_BUDDY:-/usr/libexec/PlistBuddy}\"\n_TARGET_PLIST=\"${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}\"\n_DSYM_PLIST=\"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist\"\n_PACKAGE_JSON_NAME='package.json'\n\n# plist arrays\n_PLIST_ENTRY_KEYS=()\n_PLIST_ENTRY_TYPES=()\n_PLIST_ENTRY_VALUES=()\n\nfunction setPlistValue {\n  echo \"note:      setting plist entry '$1' of type '$2' in file '$4'\"\n  ${_PLIST_BUDDY} -c \"Add :$1 $2 '$3'\" $4 || echo \"note:      '$1' already exists\"\n}\n\nfunction getJsonKeyValue () {\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$1'); puts output[$_JSON_ROOT]['$2']\"\n  else\n    echo \"\"\n  fi;\n}\n\nfunction jsonBoolToYesNo () {\n  if [[ $1 == \"false\" ]]; then\n    echo \"NO\"\n  elif [[ $1 == \"true\" ]]; then\n    echo \"YES\"\n  else echo \"NO\"\n  fi\n}\n\necho \"note: -> ${_PROJECT_ABBREVIATION} build script started\"\necho \"note: 1) Locating ${_JSON_FILE_NAME} file:\"\n\nif [[ -z ${_CURRENT_SEARCH_DIR} ]]; then\n  _CURRENT_SEARCH_DIR=$(pwd)\nfi;\n\nwhile true; do\n  _CURRENT_SEARCH_DIR=$(dirname \"$_CURRENT_SEARCH_DIR\")\n  if [[ \"$_CURRENT_SEARCH_DIR\" == *.generated ]]; then continue; fi\n  if [[ \"$_CURRENT_SEARCH_DIR\" == \"/\" ]] || [[ ${_CURRENT_LOOKUPS} -gt ${_MAX_LOOKUPS} ]]; then break; fi;\n  echo \"note:      ($_CURRENT_LOOKUPS of $_MAX_LOOKUPS) Searching in '$_CURRENT_SEARCH_DIR' for a ${_JSON_FILE_NAME} file.\"\n  _SEARCH_RESULT=$(find \"$_CURRENT_SEARCH_DIR\" -maxdepth 2 -name ${_JSON_FILE_NAME} -print | /usr/bin/head -n 1)\n  if [[ ${_SEARCH_RESULT} ]]; then\n    echo \"note:      ${_JSON_FILE_NAME} found at $_SEARCH_RESULT\"\n    break;\n  fi;\n  _CURRENT_LOOKUPS=$((_CURRENT_LOOKUPS+1))\ndone\n\nif [[ ${_SEARCH_RESULT} ]]; then\n  _JSON_OUTPUT_RAW=$(cat \"${_SEARCH_RESULT}\")\n  _RN_ROOT_EXISTS=$(ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$_JSON_OUTPUT_RAW'); puts output[$_JSON_ROOT]\" || echo '')\n\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    if ! python3 --version >/dev/null 2>&1; then echo \"error: python3 not found, app.json file processing error.\" && exit 1; fi\n    _JSON_OUTPUT_BASE64=$(python3 -c 'import json,sys,base64;print(base64.b64encode(bytes(json.dumps(json.loads(open('\"'${_SEARCH_RESULT}'\"', '\"'rb'\"').read())['${_JSON_ROOT}']), '\"'utf-8'\"')).decode())' || echo \"e30=\")\n  fi\n\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n\n  # config.delay_app_measurement_init\n  _DELAY_APP_MEASUREMENT=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"delay_app_measurement_init\")\n  if [[ $_DELAY_APP_MEASUREMENT == \"true\" ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADDelayAppMeasurementInit\")\n    _PLIST_ENTRY_TYPES+=(\"bool\")\n    _PLIST_ENTRY_VALUES+=(\"YES\")\n  fi\n\n  # config.ios_app_id\n  _IOS_APP_ID=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"ios_app_id\")\n  if [[ $_IOS_APP_ID ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADApplicationIdentifier\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_IOS_APP_ID\")\n  fi\n\n  # config.sk_ad_network_items\n  _SK_AD_NETWORK_ITEMS=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"sk_ad_network_items\")\n  if [[ $_SK_AD_NETWORK_ITEMS ]]; then\n    _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems\")\n    _PLIST_ENTRY_TYPES+=(\"array\")\n    _PLIST_ENTRY_VALUES+=(\"\")\n\n    oldifs=$IFS\n    IFS=\"\n\"\n    array=($(echo \"$_SK_AD_NETWORK_ITEMS\"))\n    IFS=$oldifs\n    for i in \"${!array[@]}\"; do\n      _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems:$i:SKAdNetworkIdentifier\")\n      _PLIST_ENTRY_TYPES+=(\"string\")\n      _PLIST_ENTRY_VALUES+=(\"${array[i]}\")  \n    done\n  fi\n\n    # config.user_tracking_usage_description\n  _USER_TRACKING_USAGE_DESCRIPTION=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"user_tracking_usage_description\")\n  if [[ $_USER_TRACKING_USAGE_DESCRIPTION ]]; then\n    _PLIST_ENTRY_KEYS+=(\"NSUserTrackingUsageDescription\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_USER_TRACKING_USAGE_DESCRIPTION\")\n  fi\nelse\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n  echo \"note:   An ${_JSON_FILE_NAME} file was not found, whilst this file is optional it is recommended to include it to auto-configure services.\"\nfi;\n\necho \"note: 2) Injecting Info.plist entries: \"\n\n# Log out the keys we're adding\nfor i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n  echo \"    ->  $i) ${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\"\ndone\n\n# Xcode may start this Build Phase before Process Info.plist has finished writing\n# $(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH) (GitHub #568). Autolinking already sets\n# after_compile + input_files + always_out_of_date; still poll briefly for the race.\n# RNGMA_INFOPLIST_WAIT_MAX = poll count (default 150 × 0.2s ≈ 30s). Use 0 in tests.\n_PLIST_WAIT_MAX=\"${RNGMA_INFOPLIST_WAIT_MAX:-150}\"\n_PLIST_WAIT_I=0\nwhile ! [[ -f \"${_TARGET_PLIST}\" ]]; do\n  if [[ ${_PLIST_WAIT_I} -ge ${_PLIST_WAIT_MAX} ]]; then\n    break\n  fi\n  if [[ $((_PLIST_WAIT_I % 25)) -eq 0 ]]; then\n    echo \"note:   waiting for Info.plist at ${_TARGET_PLIST} (${_PLIST_WAIT_I}/${_PLIST_WAIT_MAX})\"\n  fi\n  sleep 0.2\n  _PLIST_WAIT_I=$((_PLIST_WAIT_I + 1))\ndone\n\nif ! [[ -f \"${_TARGET_PLIST}\" ]]; then\n  echo \"error: unable to locate Info.plist to set properties. App will crash without GADApplicationIdentifier set.\"\n  echo \"error: expected path: ${_TARGET_PLIST}\"\n  echo \"error: if this persists, confirm the [RNGoogleMobileAds] Configuration Build Phase is after Process Info.plist, has Input Files \\$(BUILT_PRODUCTS_DIR)/\\$(INFOPLIST_PATH), and run pod install after upgrading this package.\"\n  exit 1\nfi\n\nif ! [[ $_IOS_APP_ID ]]; then\n  echo \"warning:  ios_app_id key not found in react-native-google-mobile-ads key in app.json. App will crash without it. You may safely ignore this warning if you are using our Expo config plugin.\"\n  exit 0\nfi\n\nfor plist in \"${_TARGET_PLIST}\" \"${_DSYM_PLIST}\" ; do\n  if [[ -f \"${plist}\" ]]; then\n\n    # paths with spaces break the call to setPlistValue. temporarily modify\n    # the shell internal field separator variable (IFS), which normally\n    # includes spaces, to consist only of line breaks\n    oldifs=$IFS\n    IFS=\"\n\"\n\n    for i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n      setPlistValue \"${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\" \"${plist}\"\n    done\n\n    # restore the original internal field separator value\n    IFS=$oldifs\n  else\n    echo \"warning:   A Info.plist build output file was not found (${plist})\"\n  fi\ndone\n\necho \"note: <- ${_PROJECT_ABBREVIATION} build script finished\"\n";
+		};
+		F31FCCB64C0F43066E6C4EDC /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-frameworks.sh",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/ExpoImage.framework/ExpoImage",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImage.framework/SDWebImage",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageAVIFCoder.framework/SDWebImageAVIFCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageSVGCoder.framework/SDWebImageSVGCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageWebPCoder.framework/SDWebImageWebPCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/libavif.framework/libavif",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesWorklets/ExpoModulesWorklets.framework/ExpoModulesWorklets",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBAEMKit/FBAEMKit.framework/FBAEMKit",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKCoreKit/FBSDKCoreKit.framework/FBSDKCoreKit",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKCoreKit_Basics/FBSDKCoreKit_Basics.framework/FBSDKCoreKit_Basics",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKGamingServicesKit/FBSDKGamingServicesKit.framework/FBSDKGamingServicesKit",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKLoginKit/FBSDKLoginKit.framework/FBSDKLoginKit",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/FBSDKShareKit/FBSDKShareKit.framework/FBSDKShareKit",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFileSystem.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFont.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImage.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImage.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageAVIFCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageSVGCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageWebPCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/libavif.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesCore.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesWorklets.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBAEMKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKCoreKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKCoreKit_Basics.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKGamingServicesKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKLoginKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/FBSDKShareKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-OriginMax/Pods-OriginMax-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		FECC7763FEFF4FE1A6AF2D42 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -613,105 +628,62 @@
 			shellPath = /bin/sh;
 			shellScript = "# Strip dev-launcher-specific local network permission keys from release builds.\n# This only removes _expo._tcp Bonjour services and the dev-launcher usage description.\n# Other Bonjour services and custom descriptions are preserved for production use.\n#\n# Detect debug builds via the DEBUG compile condition rather than the configuration name,\n# so custom debug configurations (e.g. \"Dev\", \"Staging\") that define DEBUG keep the keys.\ncase \" $SWIFT_ACTIVE_COMPILATION_CONDITIONS \" in\n  *\" DEBUG \"*) IS_DEBUG_BUILD=1 ;;\n  *) IS_DEBUG_BUILD=0 ;;\nesac\n\nif [ \"$IS_DEBUG_BUILD\" != \"1\" ]; then\n  PLIST_PATH=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  if [ -f \"$PLIST_PATH\" ]; then\n    # Check if NSBonjourServices exists\n    if /usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" >/dev/null 2>&1; then\n      # Get the count of services\n      COUNT=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n\n      # Remove _expo._tcp\n      for ((i=COUNT-1; i>=0; i--)); do\n        SERVICE=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n        if echo \"$SERVICE\" | grep -q \"_expo._tcp\"; then\n          /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || true\n        fi\n      done\n\n      # If the array is now empty, remove it entirely\n      REMAINING=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n      if [ \"$REMAINING\" -eq \"0\" ]; then\n        /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null || true\n      fi\n    fi\n\n    # Only delete the description if it matches the dev-launcher default text\n    DESC=$(/usr/libexec/PlistBuddy -c \"Print :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n    if echo \"$DESC\" | grep -q \"Expo Dev Launcher\"; then\n      /usr/libexec/PlistBuddy -c \"Delete :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || true\n    fi\n  fi\nfi\n";
 		};
-		E31AAF8E56A261EC1185AEA4 /* [CP-User] [RNGoogleMobileAds] Configuration */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"$(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH)",
-			);
-			name = "[CP-User] [RNGoogleMobileAds] Configuration";
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "#!/usr/bin/env bash\n#\n# Copyright (c) 2016-present Invertase Limited & Contributors\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this library except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n#\n\n##########################################################################\n##########################################################################\n#\n#  NOTE THAT IF YOU CHANGE THIS FILE YOU MUST RUN pod install AFTERWARDS\n#\n#  This file is installed as an Xcode build script in the project file\n#  by cocoapods, and you will not see your changes until you pod install\n#\n##########################################################################\n##########################################################################\n\nset -e\n\n_MAX_LOOKUPS=2;\n_SEARCH_RESULT=''\n_RN_ROOT_EXISTS=''\n_CURRENT_LOOKUPS=1\n_PROJECT_ABBREVIATION=\"RNGoogleMobileAds\"\n_JSON_ROOT=\"'react-native-google-mobile-ads'\"\n_JSON_FILE_NAME='app.json'\n_JSON_OUTPUT_BASE64='e30=' # { }\n_CURRENT_SEARCH_DIR=${PROJECT_DIR}\n# Production Xcode uses /usr/libexec/PlistBuddy. Tests may inject RNGMA_PLIST_BUDDY\n# (Linux CI has no system PlistBuddy; setPlistValue would otherwise no-op via ||).\n_PLIST_BUDDY=\"${RNGMA_PLIST_BUDDY:-/usr/libexec/PlistBuddy}\"\n_TARGET_PLIST=\"${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}\"\n_DSYM_PLIST=\"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist\"\n_PACKAGE_JSON_NAME='package.json'\n\n# plist arrays\n_PLIST_ENTRY_KEYS=()\n_PLIST_ENTRY_TYPES=()\n_PLIST_ENTRY_VALUES=()\n\nfunction setPlistValue {\n  echo \"note:      setting plist entry '$1' of type '$2' in file '$4'\"\n  ${_PLIST_BUDDY} -c \"Add :$1 $2 '$3'\" $4 || echo \"note:      '$1' already exists\"\n}\n\nfunction getJsonKeyValue () {\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$1'); puts output[$_JSON_ROOT]['$2']\"\n  else\n    echo \"\"\n  fi;\n}\n\nfunction jsonBoolToYesNo () {\n  if [[ $1 == \"false\" ]]; then\n    echo \"NO\"\n  elif [[ $1 == \"true\" ]]; then\n    echo \"YES\"\n  else echo \"NO\"\n  fi\n}\n\necho \"note: -> ${_PROJECT_ABBREVIATION} build script started\"\necho \"note: 1) Locating ${_JSON_FILE_NAME} file:\"\n\nif [[ -z ${_CURRENT_SEARCH_DIR} ]]; then\n  _CURRENT_SEARCH_DIR=$(pwd)\nfi;\n\nwhile true; do\n  _CURRENT_SEARCH_DIR=$(dirname \"$_CURRENT_SEARCH_DIR\")\n  if [[ \"$_CURRENT_SEARCH_DIR\" == *.generated ]]; then continue; fi\n  if [[ \"$_CURRENT_SEARCH_DIR\" == \"/\" ]] || [[ ${_CURRENT_LOOKUPS} -gt ${_MAX_LOOKUPS} ]]; then break; fi;\n  echo \"note:      ($_CURRENT_LOOKUPS of $_MAX_LOOKUPS) Searching in '$_CURRENT_SEARCH_DIR' for a ${_JSON_FILE_NAME} file.\"\n  _SEARCH_RESULT=$(find \"$_CURRENT_SEARCH_DIR\" -maxdepth 2 -name ${_JSON_FILE_NAME} -print | /usr/bin/head -n 1)\n  if [[ ${_SEARCH_RESULT} ]]; then\n    echo \"note:      ${_JSON_FILE_NAME} found at $_SEARCH_RESULT\"\n    break;\n  fi;\n  _CURRENT_LOOKUPS=$((_CURRENT_LOOKUPS+1))\ndone\n\nif [[ ${_SEARCH_RESULT} ]]; then\n  _JSON_OUTPUT_RAW=$(cat \"${_SEARCH_RESULT}\")\n  _RN_ROOT_EXISTS=$(ruby -KU -e \"require 'rubygems';require 'json'; output=JSON.parse('$_JSON_OUTPUT_RAW'); puts output[$_JSON_ROOT]\" || echo '')\n\n  if [[ ${_RN_ROOT_EXISTS} ]]; then\n    if ! python3 --version >/dev/null 2>&1; then echo \"error: python3 not found, app.json file processing error.\" && exit 1; fi\n    _JSON_OUTPUT_BASE64=$(python3 -c 'import json,sys,base64;print(base64.b64encode(bytes(json.dumps(json.loads(open('\"'${_SEARCH_RESULT}'\"', '\"'rb'\"').read())['${_JSON_ROOT}']), '\"'utf-8'\"')).decode())' || echo \"e30=\")\n  fi\n\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n\n  # config.delay_app_measurement_init\n  _DELAY_APP_MEASUREMENT=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"delay_app_measurement_init\")\n  if [[ $_DELAY_APP_MEASUREMENT == \"true\" ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADDelayAppMeasurementInit\")\n    _PLIST_ENTRY_TYPES+=(\"bool\")\n    _PLIST_ENTRY_VALUES+=(\"YES\")\n  fi\n\n  # config.ios_app_id\n  _IOS_APP_ID=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"ios_app_id\")\n  if [[ $_IOS_APP_ID ]]; then\n    _PLIST_ENTRY_KEYS+=(\"GADApplicationIdentifier\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_IOS_APP_ID\")\n  fi\n\n  # config.sk_ad_network_items\n  _SK_AD_NETWORK_ITEMS=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"sk_ad_network_items\")\n  if [[ $_SK_AD_NETWORK_ITEMS ]]; then\n    _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems\")\n    _PLIST_ENTRY_TYPES+=(\"array\")\n    _PLIST_ENTRY_VALUES+=(\"\")\n\n    oldifs=$IFS\n    IFS=\"\n\"\n    array=($(echo \"$_SK_AD_NETWORK_ITEMS\"))\n    IFS=$oldifs\n    for i in \"${!array[@]}\"; do\n      _PLIST_ENTRY_KEYS+=(\"SKAdNetworkItems:$i:SKAdNetworkIdentifier\")\n      _PLIST_ENTRY_TYPES+=(\"string\")\n      _PLIST_ENTRY_VALUES+=(\"${array[i]}\")  \n    done\n  fi\n\n    # config.user_tracking_usage_description\n  _USER_TRACKING_USAGE_DESCRIPTION=$(getJsonKeyValue \"$_JSON_OUTPUT_RAW\" \"user_tracking_usage_description\")\n  if [[ $_USER_TRACKING_USAGE_DESCRIPTION ]]; then\n    _PLIST_ENTRY_KEYS+=(\"NSUserTrackingUsageDescription\")\n    _PLIST_ENTRY_TYPES+=(\"string\")\n    _PLIST_ENTRY_VALUES+=(\"$_USER_TRACKING_USAGE_DESCRIPTION\")\n  fi\nelse\n  _PLIST_ENTRY_KEYS+=(\"google_mobile_ads_json_raw\")\n  _PLIST_ENTRY_TYPES+=(\"string\")\n  _PLIST_ENTRY_VALUES+=(\"$_JSON_OUTPUT_BASE64\")\n  echo \"note:   An ${_JSON_FILE_NAME} file was not found, whilst this file is optional it is recommended to include it to auto-configure services.\"\nfi;\n\necho \"note: 2) Injecting Info.plist entries: \"\n\n# Log out the keys we're adding\nfor i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n  echo \"    ->  $i) ${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\"\ndone\n\n# Xcode may start this Build Phase before Process Info.plist has finished writing\n# $(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH) (GitHub #568). Autolinking already sets\n# after_compile + input_files + always_out_of_date; still poll briefly for the race.\n# RNGMA_INFOPLIST_WAIT_MAX = poll count (default 150 × 0.2s ≈ 30s). Use 0 in tests.\n_PLIST_WAIT_MAX=\"${RNGMA_INFOPLIST_WAIT_MAX:-150}\"\n_PLIST_WAIT_I=0\nwhile ! [[ -f \"${_TARGET_PLIST}\" ]]; do\n  if [[ ${_PLIST_WAIT_I} -ge ${_PLIST_WAIT_MAX} ]]; then\n    break\n  fi\n  if [[ $((_PLIST_WAIT_I % 25)) -eq 0 ]]; then\n    echo \"note:   waiting for Info.plist at ${_TARGET_PLIST} (${_PLIST_WAIT_I}/${_PLIST_WAIT_MAX})\"\n  fi\n  sleep 0.2\n  _PLIST_WAIT_I=$((_PLIST_WAIT_I + 1))\ndone\n\nif ! [[ -f \"${_TARGET_PLIST}\" ]]; then\n  echo \"error: unable to locate Info.plist to set properties. App will crash without GADApplicationIdentifier set.\"\n  echo \"error: expected path: ${_TARGET_PLIST}\"\n  echo \"error: if this persists, confirm the [RNGoogleMobileAds] Configuration Build Phase is after Process Info.plist, has Input Files \\$(BUILT_PRODUCTS_DIR)/\\$(INFOPLIST_PATH), and run pod install after upgrading this package.\"\n  exit 1\nfi\n\nif ! [[ $_IOS_APP_ID ]]; then\n  echo \"warning:  ios_app_id key not found in react-native-google-mobile-ads key in app.json. App will crash without it. You may safely ignore this warning if you are using our Expo config plugin.\"\n  exit 0\nfi\n\nfor plist in \"${_TARGET_PLIST}\" \"${_DSYM_PLIST}\" ; do\n  if [[ -f \"${plist}\" ]]; then\n\n    # paths with spaces break the call to setPlistValue. temporarily modify\n    # the shell internal field separator variable (IFS), which normally\n    # includes spaces, to consist only of line breaks\n    oldifs=$IFS\n    IFS=\"\n\"\n\n    for i in \"${!_PLIST_ENTRY_KEYS[@]}\"; do\n      setPlistValue \"${_PLIST_ENTRY_KEYS[$i]}\" \"${_PLIST_ENTRY_TYPES[$i]}\" \"${_PLIST_ENTRY_VALUES[$i]}\" \"${plist}\"\n    done\n\n    # restore the original internal field separator value\n    IFS=$oldifs\n  else\n    echo \"warning:   A Info.plist build output file was not found (${plist})\"\n  fi\ndone\n\necho \"note: <- ${_PROJECT_ABBREVIATION} build script finished\"\n";
-		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0E9F2C331EBE4B00966FDDC0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FC3A0FC2842D4F69B2D308A8 /* FilmXWidgetsBundle.swift in Sources */,
+				FAFCBEBB39A24A4FAE07FC5F /* WidgetShared.swift in Sources */,
+				2E4AC7CA84DF439DAD26CF95 /* PosterHeroTile.swift in Sources */,
+				66D77AE5603C4C15B8FFFF2B /* PosterStripTile.swift in Sources */,
+				FD1BD54D7A954C0B87C8FD5A /* QuickAccessWidget.swift in Sources */,
+				9D0A7A4170CC4044A789E752 /* ContinueWatchingWidget.swift in Sources */,
+				E51218B983784218984C9E8F /* MyListWidget.swift in Sources */,
+				50CB441E96074BEAADA2604E /* ContinueWatchingLargeWidget.swift in Sources */,
+				84586B188C674F9F8053CDFD /* MyListLargeWidget.swift in Sources */,
+				2DD45C14A4414008AA94D34C /* WidgetDemoData.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F871A680F5B00A75B9A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
 				F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */,
-				E101020304050607080900BB /* WidgetStore.swift in Sources */,
-				E201020304050607080900BB /* WidgetStore.m in Sources */,
-				A4CA88FEF12268E88204F802 /* ExpoModulesProvider.swift in Sources */,
+				4B0B57DF7D2D482699C3BB61 /* WidgetStore.swift in Sources */,
+				52C687EF8B614E93B4C3A323 /* WidgetStore.m in Sources */,
+				FE26B9860F051E247654FBC1 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		223E544118F84DAEA516E3C1 /* Sources */ = {
+		DA960D4C7425466493C3718A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				FCC90FDC8DD24A2783BA2CA3 /* FilmXWidgetsBundle.swift in Sources */,
-				AA01020304050607080900BB /* WidgetShared.swift in Sources */,
-				BB01020304050607080900BB /* PosterHeroTile.swift in Sources */,
-				EE01020304050607080900BB /* PosterStripTile.swift in Sources */,
-				3C01788703114E41845687B7 /* QuickAccessWidget.swift in Sources */,
-				CC01020304050607080900BB /* ContinueWatchingWidget.swift in Sources */,
-				DD01020304050607080900BB /* MyListWidget.swift in Sources */,
-				FF01020304050607080900BB /* ContinueWatchingLargeWidget.swift in Sources */,
-				1101020304050607080900BB /* MyListLargeWidget.swift in Sources */,
-				2101020304050607080900BB /* WidgetDemoData.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		70C3F28091DD48058C1E0239 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				6604BD4691F843FFB4D1E88D /* FilmXLiveActivityBundle.swift in Sources */,
-				AA8BDD1DF0A1451A98664318 /* FilmXPlaybackLiveActivity.swift in Sources */,
-				CF62D15719E64F8498AB404E /* PlaybackIntents.swift in Sources */,
-				AF030903B84F410A92838CC6 /* PlaybackAttributes.swift in Sources */,
-				A9A5DB2CB252450990A14463 /* SharedCommandQueue.swift in Sources */,
+				7861E6D45E7C4E21832526C7 /* FilmXLiveActivityBundle.swift in Sources */,
+				1C8DEC2941EC47159D23DCF9 /* FilmXPlaybackLiveActivity.swift in Sources */,
+				EF3E8E3E042B4332BD7EC393 /* PlaybackIntents.swift in Sources */,
+				7A0DACFA352B4EE7AF1BA965 /* PlaybackAttributes.swift in Sources */,
+				6B741076008E4027A47AA4A7 /* SharedCommandQueue.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		04E25CDFC95C4B6EA5E4E47E /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = FilmXLiveActivityExtension.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
-					"$(inherited)",
-				);
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = FilmXLiveActivity/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXLiveActivity;
-				PRODUCT_NAME = FilmXLiveActivityExtension;
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.9;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
-			};
-			name = Debug;
-		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 31CF91EC1C8599BDA5646570 /* Pods-OriginMax.debug.xcconfig */;
+			baseConfigurationReference = BE572C28DF29E7A5870A391B /* Pods-OriginMax.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = OriginMax/OriginMax.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
@@ -738,20 +710,18 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 			};
 			name = Debug;
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 36882B985C6A5C17742BD90F /* Pods-OriginMax.release.xcconfig */;
+			baseConfigurationReference = 4B5FEE3550374DF5382904E3 /* Pods-OriginMax.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = OriginMax/OriginMax.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
 				INFOPLIST_FILE = OriginMax/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -772,18 +742,20 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 			};
 			name = Release;
 		};
-		5B686BF509DD4BD99ECE3D55 /* Release */ = {
+		4C48B15190484B419571AE61 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FilmXLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FilmXLiveActivity/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -793,23 +765,26 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXLiveActivity;
 				PRODUCT_NAME = FilmXLiveActivityExtension;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
 			};
-			name = Release;
+			name = Debug;
 		};
-		70585C6797694AFF827ABA76 /* Release */ = {
+		5A858044A3684FA79BA19A0E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FilmXWidgetsExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FilmXWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -819,16 +794,14 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXWidgets;
 				PRODUCT_NAME = FilmXWidgetsExtension;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
 			};
-			name = Release;
+			name = Debug;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -964,16 +937,13 @@
 			};
 			name = Release;
 		};
-		BF84BCC9ABC443BE8B79D60B /* Debug */ = {
+		AB0612CFDACE4727B3BB31E3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FilmXWidgetsExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
-					"$(inherited)",
-				);
+				DEVELOPMENT_TEAM = D5HQW35AHV;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FilmXWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -983,29 +953,43 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXWidgets;
 				PRODUCT_NAME = FilmXWidgetsExtension;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				DEVELOPMENT_TEAM = "D5HQW35AHV";
-				CODE_SIGN_IDENTITY = "Apple Development";
 			};
-			name = Debug;
+			name = Release;
+		};
+		B403DE2FBFCB41349F777BA7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = FilmXLiveActivityExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D5HQW35AHV;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FilmXLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				PRODUCT_BUNDLE_IDENTIFIER = com.originmax1.app.FilmXLiveActivity;
+				PRODUCT_NAME = FilmXLiveActivityExtension;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0F71BB0326B94023A5670AA7 /* Build configuration list for PBXNativeTarget "FilmXWidgetsExtension" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				BF84BCC9ABC443BE8B79D60B /* Debug */,
-				70585C6797694AFF827ABA76 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "OriginMax" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1015,11 +999,20 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		58F622215FE54545A9F36960 /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */ = {
+		273989A306C54B929809357E /* Build configuration list for PBXNativeTarget "FilmXLiveActivityExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				04E25CDFC95C4B6EA5E4E47E /* Debug */,
-				5B686BF509DD4BD99ECE3D55 /* Release */,
+				4C48B15190484B419571AE61 /* Debug */,
+				B403DE2FBFCB41349F777BA7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		302E14570CA04F25826B0FB1 /* Build configuration list for PBXNativeTarget "FilmXWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A858044A3684FA79BA19A0E /* Debug */,
+				AB0612CFDACE4727B3BB31E3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
