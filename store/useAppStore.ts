@@ -17,6 +17,7 @@ import * as rewards from '@/services/rewards';
 import * as profilesService from '@/services/profiles';
 import type { Profile } from '@/services/profiles';
 import { getDeviceId } from '@/services/offline-sync';
+import { getRevenueCatVip } from '@/services/purchases';
 import { shouldUseMock } from '@/lib/env';
 
 type WatchProgressEntry = {
@@ -106,6 +107,8 @@ type AppState = {
   addCoins: (amount: number) => void;
   unlockEpisode: (dramaId: string, episodeId: string, coinCost: number, mode?: 'content' | 'ad_removal') => Promise<void>;
   activateVip: () => void;
+  /** VIP state from RevenueCat (purchase, restore, renewal, expiry). */
+  setVipFromStore: (active: boolean, expiresAt: string | null) => void;
 
   // Profile actions. hydrateProfiles loads the list from Supabase and
   // auto-creates a 'Default' profile if the account has none (so existing
@@ -284,8 +287,13 @@ export const useAppStore = create<AppState>()(
           name: profile?.display_name || s.user.name,
           avatarUrl: profile?.avatar_url || s.user.avatarUrl,
           memberSince: profile?.created_at || s.user.memberSince,
-          vipStatus: profile?.is_vip ? 'active' : (profile ? 'none' : s.user.vipStatus),
-          vipExpiry: profile?.vip_expires_at ?? s.user.vipExpiry,
+          // RevenueCat's entitlement counts too: right after a purchase the
+          // webhook may not have set profiles.is_vip yet, and a refresh must
+          // not flip a paying user back to non-VIP.
+          vipStatus: profile?.is_vip || getRevenueCatVip()?.active
+            ? 'active'
+            : (profile ? 'none' : s.user.vipStatus),
+          vipExpiry: profile?.vip_expires_at ?? getRevenueCatVip()?.expiresAt ?? s.user.vipExpiry,
           // Profile tab Dramas/Episodes/Day-streak cards. Previously frozen
           // at MOCK_USER values (42/318/6) for every real user.
           totalDramasWatched: stats.dramasCompleted,
@@ -531,6 +539,15 @@ export const useAppStore = create<AppState>()(
       throw new Error(msg);
     }
   },
+
+  setVipFromStore: (active, expiresAt) =>
+    set((s) => ({
+      user: {
+        ...s.user,
+        vipStatus: active ? 'active' : 'none',
+        vipExpiry: expiresAt ?? undefined,
+      },
+    })),
 
   activateVip: () =>
     set((s) => ({

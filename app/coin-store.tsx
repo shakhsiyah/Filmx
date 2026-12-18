@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Alert, ActivityIndicator, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,9 +11,18 @@ import { useTheme } from '@/theme/ThemeContext';
 import { type AppColors } from '@/theme/palettes';
 import { radius, spacing } from '@/theme/spacing';
 import type { CoinPackage, CoinTransaction } from '@/data/types';
+import type { PurchasesStoreProduct } from 'react-native-purchases';
+import * as purchases from '@/services/purchases';
 import * as monetisation from '@/services/monetisation';
 import { getSession } from '@/services/auth';
 import { useAppStore } from '@/store/useAppStore';
+import { shouldUseMock } from '@/lib/env';
+
+// After a store purchase the coins are credited by the RevenueCat webhook, so
+// they reach the wallet a moment later. Poll the wallet until they show up.
+const CREDIT_POLL_MS = 1500;
+const CREDIT_POLL_TRIES = 12;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function CoinStoreScreen() {
   const { colors } = useTheme();
@@ -87,17 +96,31 @@ export default function CoinStoreScreen() {
   const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [buying, setBuying] = useState(false);
+  // Store products by SKU. Real builds only offer packs the store knows, at
+  // the store's (localised) price; mock builds keep the demo catalog.
+  const realStore = !shouldUseMock();
+  const [products, setProducts] = useState<Record<string, PurchasesStoreProduct>>({});
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const session = await getSession();
-        const [pkgs, txs] = await Promise.all([
+        const [catalog, txs] = await Promise.all([
           monetisation.listCoinPackages(),
           session ? monetisation.listCoinTransactions(session.userId, 5) : Promise.resolve([]),
         ]);
+        const storeProducts = realStore
+          ? await purchases.getCoinProducts(catalog.map((p) => p.sku).filter((s): s is string => !!s))
+          : {};
+        const pkgs = realStore
+          ? catalog
+              .filter((p) => p.sku && storeProducts[p.sku])
+              .map((p) => ({ ...p, price: storeProducts[p.sku!].priceString }))
+          : catalog;
         if (cancelled) return;
+        setProducts(storeProducts);
         setPackages(pkgs);
         setTransactions(txs);
         setSelected(pkgs[1]?.id ?? pkgs[0]?.id ?? null);
@@ -112,50 +135,65 @@ export default function CoinStoreScreen() {
 
   const pkg = packages.find((p) => p.id === selected) ?? packages[0];
 
-  const purchase = () => {
-    if (!pkg) return;
-    Alert.alert(
-      'Confirm purchase',
-      `Buy ${pkg.coins.toLocaleString()} coins (+${pkg.bonus} bonus) for ${pkg.price}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Buy',
-          onPress: async () => {
-            // Optimistic bump so the UI reacts immediately.
-            const total = pkg.coins + pkg.bonus;
-            addCoins(total);
-            try {
-              // Writes to coin_transactions server-side via SECURITY DEFINER
-              // RPC. The apply_coin_transaction trigger updates coin_wallets,
-              // so the balance survives an app reload. Real IAP will replace
-              // this with validate-iap once Apple/Google receipts are wired.
-              const session = await getSession();
-              if (!session) {
-                Alert.alert('Not signed in', 'Please sign in before buying coins.');
-                addCoins(-total);
-                return;
-              }
-              await monetisation.creditDemoPurchase({
-                packageSku: pkg.id,
-                coins: pkg.coins,
-                bonus: pkg.bonus,
-              });
-              // Re-fetch wallet + transactions from the server so the balance
-              // the user sees matches what's actually stored.
-              await hydrateFromServices(session.userId);
-              const txs = await monetisation.listCoinTransactions(session.userId, 5);
-              setTransactions(txs);
-              Alert.alert('Purchase successful', `${total} coins added to your wallet (demo).`);
-            } catch (err) {
-              addCoins(-total);
-              const msg = err instanceof Error ? err.message : String(err);
-              Alert.alert('Purchase failed', msg);
-            }
-          },
-        },
-      ]
-    );
+  const refreshWallet = async (userId: string) => {
+    await hydrateFromServices(userId);
+    setTransactions(await monetisation.listCoinTransactions(userId, 5));
+  };
+
+  const purchase = async () => {
+    if (!pkg || buying) return;
+    const total = pkg.coins + pkg.bonus;
+
+    if (!realStore) {
+      // Mock build: no store, just bump the local balance.
+      addCoins(total);
+      Alert.alert('Purchase successful', `${total} coins added to your wallet (demo).`);
+      return;
+    }
+
+    const session = await getSession();
+    if (!session) {
+      Alert.alert('Not signed in', 'Please sign in before buying coins.');
+      return;
+    }
+    const product = pkg.sku ? products[pkg.sku] : undefined;
+    if (!product) {
+      Alert.alert('Not available', 'This coin pack is not available right now. Please try again later.');
+      return;
+    }
+
+    setBuying(true);
+    try {
+      // The store shows its own confirmation sheet, so no Alert here.
+      await purchases.purchaseCoinProduct(product);
+    } catch (err) {
+      setBuying(false);
+      if (purchases.isUserCancelled(err)) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      Alert.alert('Purchase failed', msg);
+      return;
+    }
+
+    // Paid. The webhook credits the coins server-side; wait for them so the
+    // balance the user sees is the stored one.
+    try {
+      const before = useAppStore.getState().user.coins;
+      for (let i = 0; i < CREDIT_POLL_TRIES; i++) {
+        await sleep(CREDIT_POLL_MS);
+        await hydrateFromServices(session.userId);
+        if (useAppStore.getState().user.coins >= before + total) {
+          await refreshWallet(session.userId);
+          Alert.alert('Purchase successful', `${total.toLocaleString()} coins added to your wallet.`);
+          return;
+        }
+      }
+      Alert.alert(
+        'Purchase received',
+        'Your coins are on the way and will appear in your wallet shortly.',
+      );
+    } finally {
+      setBuying(false);
+    }
   };
 
   return (
@@ -224,16 +262,25 @@ export default function CoinStoreScreen() {
 
           {pkg && (
             <Button
-              title={`Buy ${pkg.coins + pkg.bonus} coins for ${pkg.price}`}
+              title={buying ? 'Processing…' : `Buy ${pkg.coins + pkg.bonus} coins for ${pkg.price}`}
               onPress={purchase}
+              disabled={buying}
               fullWidth
               size="lg"
               style={{ marginHorizontal: spacing.lg, marginTop: spacing.lg }}
             />
           )}
-          <Text variant="small" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
-            Payments are mocked in this build. Real purchases will route through the App Store / Google Play.
-          </Text>
+          {!loading && packages.length === 0 ? (
+            <Text variant="small" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
+              Coin packs aren't available right now. Please try again later.
+            </Text>
+          ) : (
+            <Text variant="small" muted align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
+              {realStore
+                ? `Payment is charged to your ${Platform.OS === 'ios' ? 'Apple' : 'Google Play'} account.`
+                : 'Payments are mocked in this build.'}
+            </Text>
+          )}
         </View>
 
         {/* Transactions */}

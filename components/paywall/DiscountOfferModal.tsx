@@ -38,6 +38,10 @@ type Props = {
   discountedPrice?: string;
   /** Discount amount shown on the ticket, e.g. "£3.00 OFF". */
   discountLabel?: string;
+  /** Line above the discount, e.g. "Weekly · first week". */
+  caption?: string;
+  /** Disables the CTA while a purchase is in progress. */
+  busy?: boolean;
 };
 
 export function DiscountOfferModal({
@@ -48,6 +52,8 @@ export function DiscountOfferModal({
   fullPrice = '£12.99',
   discountedPrice = '£9.99',
   discountLabel = '£3.00 OFF',
+  caption = 'Weekly · first 3 weeks',
+  busy = false,
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -97,7 +103,7 @@ export function DiscountOfferModal({
                 adjustsFontSizeToFit
                 style={styles.ticketCaption}
               >
-                Weekly · first 3 weeks
+                {caption}
               </Text>
               {/* Explicit lineHeight — heavy weight + large size renders
                   glyphs taller than RN's default line box, which was
@@ -131,7 +137,11 @@ export function DiscountOfferModal({
           </View>
 
           {/* Primary CTA */}
-          <Pressable onPress={onSubscribe} style={({ pressed }) => [styles.cta, pressed && { opacity: 0.9 }]}>
+          <Pressable
+            onPress={busy ? undefined : onSubscribe}
+            disabled={busy}
+            style={({ pressed }) => [styles.cta, (pressed || busy) && { opacity: 0.7 }]}
+          >
             <LinearGradient
               colors={[GOLD.playTop, GOLD.playMid, GOLD.playBottom]}
               start={{ x: 0, y: 0 }}
