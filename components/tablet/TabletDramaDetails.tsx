@@ -167,7 +167,6 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
     back: {
       position: 'absolute',
       width: 44, height: 44, borderRadius: 22,
-      backgroundColor: 'rgba(0,0,0,0.55)',
       alignItems: 'center', justifyContent: 'center',
       zIndex: 2,
     },
@@ -179,7 +178,6 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
     },
     iconBtn: {
       width: 44, height: 44, borderRadius: 22,
-      backgroundColor: 'rgba(0,0,0,0.55)',
       alignItems: 'center', justifyContent: 'center',
     },
     heroTitleArea: {
@@ -304,11 +302,6 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
             source={{ uri: drama.portraitUrl || drama.backdropUrl }}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
-          />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.6)', 'transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.95)']}
-            locations={[0, 0.2, 0.7, 1]}
-            style={StyleSheet.absoluteFill}
           />
 
           {/* Back button — sits near the top of the hero (status bar is

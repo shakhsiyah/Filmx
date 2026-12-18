@@ -330,11 +330,6 @@ function HeroInner({ drama, height, count, index }: { drama: Drama; height: numb
   return (
     <View style={{ height, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surface }}>
       <Image source={{ uri: drama.backdropUrl || drama.portraitUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
-      <LinearGradient
-        colors={['rgba(0,0,0,0.2)', 'transparent', 'rgba(0,0,0,0.75)', '#000']}
-        locations={[0, 0.3, 0.75, 1]}
-        style={StyleSheet.absoluteFill}
-      />
       {count > 1 ? (
         <View style={{ position: 'absolute', top: spacing.lg, right: spacing.xl, flexDirection: 'row', gap: 6 }}>
           {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
@@ -348,8 +343,7 @@ function HeroInner({ drama, height, count, index }: { drama: Drama; height: numb
           {drama.isNew ? <Badge tone="default" label="New" /> : null}
           {drama.topTenRank ? <Badge tone="top" label={`Top ${drama.topTenRank}`} /> : null}
         </View>
-        <Text variant="h1" numberOfLines={2} style={{ color: colors.onMedia, fontSize: 36, lineHeight: 42 }}>{drama.title}</Text>
-        <Text variant="caption" style={{ color: colors.onMediaMuted, marginTop: spacing.xs, marginBottom: spacing.lg }}>
+        <Text variant="caption" style={{ color: colors.onMediaMuted, marginBottom: spacing.lg }}>
           {`${drama.genres.slice(0, 3).join(' · ')}  ·  ${drama.episodeCount} episodes`}
         </Text>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -364,7 +358,7 @@ function HeroInner({ drama, height, count, index }: { drama: Drama; height: numb
           <Pressable
             accessibilityRole="button"
             onPress={() => openDrama(drama.id)}
-            style={({ pressed }) => [styles.heroBtn, { backgroundColor: 'rgba(255,255,255,0.16)' }, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [styles.heroBtn, { backgroundColor: 'rgba(0,0,0,0.55)' }, pressed && { opacity: 0.85 }]}
           >
             <Ionicons name="information-circle-outline" size={18} color={colors.onMedia} />
             <Text variant="bodyBold" style={{ color: colors.onMedia }}>More Info</Text>
