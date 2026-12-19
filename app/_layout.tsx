@@ -205,32 +205,6 @@ export default function RootLayout() {
     });
   }, []); // run once on mount — cold start only
 
-  // Warm start: app already running in background or foreground when widget
-  // is tapped. expo-router routes to drama detail but autoplayedRef persists
-  // across the component's lifetime, blocking the autoplay guard from
-  // re-firing. Intercept here and go straight to /player via pendingTap.
-  useEffect(() => {
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      const m = url.match(/^filmx:\/\/drama\/([^?#]+)\?(.*)$/);
-      if (!m) return;
-      const qs = m[2];
-      const get = (key: string) => {
-        const hit = qs.match(new RegExp(`(?:^|&)${key}=([^&]*)`));
-        return hit ? decodeURIComponent(hit[1]) : undefined;
-      };
-      if (get('autoplay') !== '1') return;
-      const dramaId = decodeURIComponent(m[1]);
-      const episodeId = get('episodeId');
-      const episodeNumber = get('episodeNumber');
-      setPendingTap({
-        kind: 'episode',
-        dramaId,
-        ...(episodeId && { episodeId }),
-        ...(episodeNumber && { episodeNumber }),
-      });
-    });
-    return () => sub.remove();
-  }, []);
 
   useEffect(() => {
     if (!pendingTap) return;
@@ -267,19 +241,38 @@ export default function RootLayout() {
           }
         }
         if (!dramaId && !episodeId) break;
-        router.push({
-          pathname: '/player',
-          params:
-            dramaId && episodeId
-              ? { dramaId, episodeId }
-              : dramaId
-                ? { dramaId }
-                : { episodeId: episodeId! },
-        });
+        // On warm start expo-router has already navigated to drama detail from
+        // the deep-link URL — pushing it again creates a duplicate. Only push
+        // drama detail when we're NOT already on a drama route (cold start:
+        // splash replaced to home, so pathname is home at this point).
+        // Only navigate when expo-router left us on a tab screen (home,
+        // discover, etc.) — meaning splash replaced before drama could mount
+        // its own autoplay. If pathname is already /drama/… or /player, expo-
+        // router handled it and drama detail's autoplay already fired; pushing
+        // again creates duplicates.
+        if (dramaId && pathname.startsWith('/(tabs)/')) {
+          router.push({ pathname: '/drama/[id]', params: { id: dramaId } });
+          setTimeout(() => {
+            router.push({
+              pathname: '/player',
+              params:
+                dramaId && episodeId
+                  ? { dramaId, episodeId }
+                  : dramaId
+                    ? { dramaId }
+                    : { episodeId: episodeId! },
+            });
+          }, 80);
+        }
         break;
       }
       case 'continue_watching':
-        if (target) router.push({ pathname: '/player', params: { dramaId: target } });
+        if (target && pathname.startsWith('/(tabs)/')) {
+          router.push({ pathname: '/drama/[id]', params: { id: target } });
+          setTimeout(() => {
+            router.push({ pathname: '/player', params: { dramaId: target } });
+          }, 80);
+        }
         break;
       case 'home':
         router.push('/');

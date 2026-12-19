@@ -89,11 +89,15 @@ function DramaDetailsScreen() {
   // Continue Watching widget tap). The drama detail screen stays mounted
   // in the nav stack, so the back button inside the player returns here
   // instead of jumping all the way to Home.
-  const autoplayedRef = useRef(false);
+  // Key-based dedup: stores the last autoplay trigger so a new widget tap
+  // for a different episode (or same episode) re-fires even if the component
+  // stays mounted. A boolean ref would permanently block re-fires.
+  const autoplayedKeyRef = useRef('');
   useEffect(() => {
-    if (autoplayedRef.current) return;
     if (autoplay !== '1' || !id) return;
-    autoplayedRef.current = true;
+    const key = `${id}|${episodeId ?? ''}|${episodeNumber ?? ''}`;
+    if (autoplayedKeyRef.current === key) return;
+    autoplayedKeyRef.current = key;
     router.push({
       pathname: '/player',
       params: {
@@ -102,11 +106,6 @@ function DramaDetailsScreen() {
         ...(episodeNumber ? { episodeNumber } : {}),
       },
     });
-    // Clear the autoplay flag from the URL after firing. Belt-and-braces:
-    // if the drama detail ever UNMOUNTS and remounts (crash recovery, dev
-    // reload, etc.) the URL won't still carry ?autoplay=1 and re-trigger
-    // a second player push.
-    router.setParams({ autoplay: undefined });
   }, [autoplay, id, episodeId, episodeNumber]);
   // Modal trailer-player: null = closed, otherwise the index of the trailer
   // being played from the Trailer tab's thumbnail grid.
@@ -314,7 +313,7 @@ function DramaDetailsScreen() {
     return (
       <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: spacing.lg }]}>
         <Text variant="h3" align="center">{error ?? 'Drama not found'}</Text>
-        <Button title="Go back" variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.md }} />
+        <Button title="Go back" variant="outline" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} style={{ marginTop: spacing.md }} />
       </View>
     );
   }
@@ -366,7 +365,7 @@ function DramaDetailsScreen() {
               ORIGIN MAX / ORIGINAL SERIES wordmark intentionally omitted so
               the cover artwork reads cleanly. */}
           <View style={[styles.topBar, { paddingTop: spacing.sm }]}>
-            <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+            <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} hitSlop={10} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={22} color="#fff" />
             </Pressable>
 
