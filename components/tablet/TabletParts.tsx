@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/Badge';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
-import type { Drama } from '@/data/types';
+import type { Drama, Episode } from '@/data/types';
+import { useVideoThumbnail } from '@/hooks/useVideoThumbnail';
 import * as content from '@/services/content';
 import { prepareForPlayback } from '@/services/playerWarmup';
 import { useAppStore } from '@/store/useAppStore';
@@ -94,7 +95,15 @@ export function useTabletDramas(limit = 100) {
   return { dramas, loading, error, reload: () => setReloadKey((k) => k + 1) };
 }
 
-export type ContinueItem = { drama: Drama; episodeId: string; episodeNumber: number; progress: number };
+export type ContinueItem = {
+  drama: Drama;
+  episodeId: string;
+  episodeNumber: number;
+  progress: number;
+  progressSeconds: number;
+  videoUrl?: string;
+  thumbnailUrl?: string;
+};
 
 /**
  * Continue Watching, derived from the persisted `watchProgressMap`. Falls
@@ -106,6 +115,7 @@ export type ContinueItem = { drama: Drama; episodeId: string; episodeNumber: num
 export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
   const [extraDramas, setExtraDramas] = useState<Record<string, Drama>>({});
+  const [episodeMap, setEpisodeMap] = useState<Record<string, Episode>>({});
 
   // Ordered list of drama IDs that need to appear in Continue, newest first.
   const neededIds = useMemo(() => {
@@ -123,8 +133,7 @@ export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
     return ids;
   }, [watchProgressMap]);
 
-  // Fetch any drama referenced by watchProgressMap that isn't in the main
-  // dramas list (or in extraDramas from a previous fetch).
+  // Fetch any drama referenced by watchProgressMap that isn't in the main dramas list.
   useEffect(() => {
     const haveIds = new Set<string>([...dramas.map((d) => d.id), ...Object.keys(extraDramas)]);
     const missing = neededIds.filter((id) => !haveIds.has(id));
@@ -144,6 +153,24 @@ export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
     return () => { cancelled = true; };
   }, [neededIds, dramas, extraDramas]);
 
+  // Fetch episode details for all watched dramas so we can get videoUrl + thumbnailUrl.
+  const neededIdsKey = neededIds.join(',');
+  useEffect(() => {
+    if (!neededIdsKey) return;
+    const ids = neededIdsKey.split(',').filter(Boolean);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    Promise.all(ids.map((id) => content.listEpisodes(id).catch(() => [] as Episode[])))
+      .then((lists) => {
+        if (cancelled) return;
+        const map: Record<string, Episode> = {};
+        for (const list of lists) for (const ep of list) map[ep.id] = ep;
+        setEpisodeMap((prev) => ({ ...prev, ...map }));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [neededIdsKey]);
+
   return useMemo(() => {
     const byId: Record<string, Drama> = {
       ...Object.fromEntries(dramas.map((d) => [d.id, d])),
@@ -154,11 +181,21 @@ export function useContinueItems(dramas: Drama[], max = 10): ContinueItem[] {
       .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
       .map(([episodeId, v]) => {
         const drama = byId[v.dramaId];
-        return drama ? { drama, episodeId, episodeNumber: v.episodeNumber, progress: v.progress } : null;
+        if (!drama) return null;
+        const ep = episodeMap[episodeId];
+        return {
+          drama,
+          episodeId,
+          episodeNumber: v.episodeNumber,
+          progress: v.progress,
+          progressSeconds: v.progressSeconds ?? 0,
+          videoUrl: typeof ep?.videoUrl === 'string' ? ep.videoUrl : undefined,
+          thumbnailUrl: ep?.thumbnailUrl ?? drama.backdropUrl,
+        };
       })
       .filter(Boolean)
       .slice(0, max) as ContinueItem[];
-  }, [dramas, extraDramas, watchProgressMap, max]);
+  }, [dramas, extraDramas, watchProgressMap, episodeMap, max]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -268,6 +305,8 @@ export function TopTenRow({ dramas, columns, width }: { dramas: Drama[]; columns
 /** Thumbnail + title + progress row, used by the Continue panel and My List. */
 export function ContinueRow({ item, selected, onPress }: { item: ContinueItem; selected?: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
+  const generatedThumb = useVideoThumbnail(item.videoUrl, item.episodeId, item.progressSeconds);
+  const thumbUri = generatedThumb || item.thumbnailUrl || item.drama.posterUrl || item.drama.portraitUrl || item.drama.backdropUrl;
   return (
     <Pressable
       onPress={onPress ?? (() => playDrama(item.drama.id, item.episodeNumber, item.episodeId))}
@@ -286,7 +325,7 @@ export function ContinueRow({ item, selected, onPress }: { item: ContinueItem; s
       ]}
     >
       <View style={{ width: 62, height: 110, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
-        <Image source={{ uri: item.drama.posterUrl || item.drama.portraitUrl || item.drama.backdropUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={{ uri: thumbUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.2)' }}>
           <View style={{ height: 3, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
         </View>

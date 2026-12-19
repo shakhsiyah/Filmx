@@ -7,7 +7,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/components/ui/Text';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
-import type { Drama } from '@/data/types';
+import type { Drama, Episode } from '@/data/types';
+import { useVideoThumbnail } from '@/hooks/useVideoThumbnail';
 import * as content from '@/services/content';
 import * as viewing from '@/services/viewing';
 import * as offline from '@/services/offline';
@@ -33,6 +34,8 @@ type Item = {
   progress?: number;
   episodeNumber?: number;
   episodeId?: string;
+  videoUrl?: string;
+  progressSeconds?: number;
 };
 
 const EMPTY: Record<TabKey, string> = {
@@ -69,6 +72,7 @@ export function TabletMyList() {
   const [dramasById, setDramasById] = useState<Record<string, Drama>>({});
   const [historyRows, setHistoryRows] = useState<viewing.WatchHistoryRow[]>([]);
   const [downloadEntries, setDownloadEntries] = useState<offline.OfflineEntry[]>([]);
+  const [continueEpMap, setContinueEpMap] = useState<Record<string, Episode>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -84,6 +88,18 @@ export function TabletMyList() {
           if (cancelled) return;
           setDramasById(Object.fromEntries(allDramas.map((d) => [d.id, d])));
           setHistoryRows(hist);
+          // Fetch episodes for continue-watching items to get videoUrl for thumbnail generation.
+          const continueIds = [...new Set(Object.values(watchProgressMap).map((v) => v.dramaId))];
+          if (continueIds.length > 0) {
+            Promise.all(continueIds.map((id) => content.listEpisodes(id).catch(() => [] as Episode[])))
+              .then((lists) => {
+                if (cancelled) return;
+                const map: Record<string, Episode> = {};
+                for (const list of lists) for (const ep of list) map[ep.id] = ep;
+                setContinueEpMap(map);
+              })
+              .catch(() => {});
+          }
         } catch (e) {
           if (__DEV__) console.warn('Tablet MyList load failed', e);
         } finally {
@@ -136,6 +152,7 @@ export function TabletMyList() {
           .map(([episodeId, v]): Item | null => {
             const d = dramasById[v.dramaId];
             if (!d) return null;
+            const ep = continueEpMap[episodeId];
             return {
               key: episodeId,
               drama: d,
@@ -143,6 +160,8 @@ export function TabletMyList() {
               progress: v.progress,
               episodeNumber: v.episodeNumber,
               episodeId,
+              videoUrl: typeof ep?.videoUrl === 'string' ? ep.videoUrl : undefined,
+              progressSeconds: v.progressSeconds ?? 0,
             };
           })
           .filter(Boolean) as Item[];
@@ -163,7 +182,7 @@ export function TabletMyList() {
           })
           .filter(Boolean) as Item[];
     }
-  }, [tab, favorites, dramasById, downloadEntries, watchProgressMap, historyRows]);
+  }, [tab, favorites, dramasById, downloadEntries, watchProgressMap, historyRows, continueEpMap]);
 
   // Keep a valid selection: default to the first row of the current tab.
   useEffect(() => {
@@ -200,34 +219,14 @@ export function TabletMyList() {
           <Text variant="body" muted align="center" style={{ marginTop: spacing.huge, paddingHorizontal: spacing.lg }}>{EMPTY[tab]}</Text>
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 4, paddingBottom: spacing.massive }}>
-            {items.map((it) => {
-              const on = it.key === selectedKey;
-              return (
-                <Pressable
-                  key={it.key}
-                  onPress={() => setSelectedKey(it.key)}
-                  style={[
-                    styles.row,
-                    { backgroundColor: on ? colors.surfaceAlt : 'transparent', borderColor: on ? 'rgba(245,182,58,0.45)' : 'transparent' },
-                  ]}
-                >
-                  <View style={[styles.thumbPortrait, { backgroundColor: colors.surface }]}>
-                    <Image
-                      source={{ uri: it.drama.posterUrl || it.drama.portraitUrl || it.drama.backdropUrl }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="cover"
-                    />
-                    {it.progress !== undefined ? (
-                      <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.round(it.progress * 100)}%`, backgroundColor: colors.brand }} />
-                    ) : null}
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="bodyBold" numberOfLines={1}>{it.drama.title}</Text>
-                    <Text variant="small" muted numberOfLines={1} style={{ marginTop: 4 }}>{it.caption}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+            {items.map((it) => (
+              <ItemRow
+                key={it.key}
+                item={it}
+                selected={it.key === selectedKey}
+                onPress={() => setSelectedKey(it.key)}
+              />
+            ))}
           </ScrollView>
         )}
       </View>
@@ -248,6 +247,32 @@ export function TabletMyList() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+function ItemRow({ item, selected, onPress }: { item: Item; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const generatedThumb = useVideoThumbnail(item.videoUrl, item.episodeId ?? item.key, item.progressSeconds ?? 0);
+  const thumbUri = generatedThumb || item.drama.posterUrl || item.drama.portraitUrl || item.drama.backdropUrl;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.row,
+        { backgroundColor: selected ? colors.surfaceAlt : 'transparent', borderColor: selected ? 'rgba(245,182,58,0.45)' : 'transparent' },
+      ]}
+    >
+      <View style={[styles.thumbPortrait, { backgroundColor: colors.surface }]}>
+        <Image source={{ uri: thumbUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {item.progress !== undefined ? (
+          <View style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.round(item.progress * 100)}%`, backgroundColor: colors.brand }} />
+        ) : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="bodyBold" numberOfLines={1}>{item.drama.title}</Text>
+        <Text variant="small" muted numberOfLines={1} style={{ marginTop: 4 }}>{item.caption}</Text>
+      </View>
+    </Pressable>
   );
 }
 
