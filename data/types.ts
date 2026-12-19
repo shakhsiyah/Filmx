@@ -123,6 +123,8 @@ export type CoinTransaction = {
 
 export type CoinPackage = {
   id: string;
+  /** Store product id (App Store / Google Play), e.g. "filmx.coins.500". */
+  sku?: string;
   coins: number;
   bonus: number;
   price: string;

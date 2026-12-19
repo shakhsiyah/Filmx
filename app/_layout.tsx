@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SystemUI from 'expo-system-ui';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { onAuthStateChange, getSession } from '@/services/auth';
-import { configurePurchases, logOutPurchases } from '@/services/purchases';
+import { configurePurchases, logOutPurchases, onVipChange } from '@/services/purchases';
 import { registerForPushNotifications, onNotificationTapped, unregisterPushNotifications } from '@/services/pushNotifications';
 import { logNotificationTemplatesOnStartup } from '@/services/notificationDebug';
 import { useAppStore } from '@/store/useAppStore';
@@ -141,7 +141,14 @@ export default function RootLayout() {
         console.error('[auth] onAuthStateChange handler threw', e);
       }
     });
-    return unsub;
+    // VIP purchases / restores / renewals reported by RevenueCat. Only turns VIP
+    // on: VIP can also be granted server-side (profiles.is_vip), so a "not VIP"
+    // from RevenueCat must not override that. Expiry arrives via the webhook
+    // (EXPIRATION → is_vip=false) and the next hydrate.
+    const unsubVip = onVipChange((v) => {
+      if (v.active) useAppStore.getState().setVipFromStore(true, v.expiresAt);
+    });
+    return () => { unsub(); unsubVip(); };
   }, []);
 
   // Handle notification taps — deep-link based on payload.

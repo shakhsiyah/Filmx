@@ -199,6 +199,7 @@ export const listCoinPackages = async (): Promise<CoinPackage[]> => {
   });
   return res.docs.map((p) => ({
     id: p.id,
+    sku: p.sku,
     coins: p.coins,
     bonus: p.bonusCoins ?? 0,
     price: `${p.currency} ${(p.priceCents / 100).toFixed(2)}`,

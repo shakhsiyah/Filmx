@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,41 @@ import { radius, spacing } from '@/theme/spacing';
 import { VIP_PLANS } from '@/data';
 import { useAppStore } from '@/store/useAppStore';
 import { useBranding } from '@/services/branding';
+import * as purchases from '@/services/purchases';
+import { getSession } from '@/services/auth';
+import { shouldUseMock } from '@/lib/env';
+
+// One card per plan. Real builds take price + intro offer from the store
+// (RevenueCat current offering); copy (title, perks, badges) stays here.
+type PlanCard = {
+  id: string;
+  title: string;
+  price: string;
+  priceSuffix: string;
+  perks: string[];
+  featured?: boolean;
+  savings?: string;
+  /** Intro offer the user is eligible for. */
+  intro?: { priceString: string; periodLabel: string } | null;
+  vipPackage?: purchases.VipPackage;
+};
+
+const CADENCE_TITLE = { weekly: 'Weekly', monthly: 'Monthly', annual: 'Annual', other: 'VIP' } as const;
+
+const cardsFromStore = (pkgs: purchases.VipPackage[]): PlanCard[] =>
+  pkgs.map((vp) => {
+    const copy = VIP_PLANS.find((p) => p.cadence === vp.cadence);
+    return {
+      id: vp.pkg.identifier,
+      title: copy?.title ?? CADENCE_TITLE[vp.cadence],
+      price: vp.priceString,
+      priceSuffix: vp.periodSuffix,
+      perks: copy?.perks ?? [],
+      featured: copy?.featured,
+      intro: vp.intro,
+      vipPackage: vp,
+    };
+  });
 
 const PERKS = [
   { icon: 'infinite', title: 'Unlock all episodes', body: 'Stream every drama, every episode — no coins required.' },
@@ -26,7 +61,27 @@ export default function VipScreen() {
   const branding = useBranding();
   const vipActive = useAppStore((s) => s.user.vipStatus === 'active');
   const activateVip = useAppStore((s) => s.activateVip);
-  const [selected, setSelected] = useState(VIP_PLANS.find((p) => p.featured)?.id ?? VIP_PLANS[0].id);
+  const hydrate = useAppStore((s) => s.hydrateFromServices);
+  const realStore = !shouldUseMock();
+  const [plans, setPlans] = useState<PlanCard[]>(realStore ? [] : VIP_PLANS);
+  const [loadingPlans, setLoadingPlans] = useState(realStore);
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<string | null>(
+    realStore ? null : (VIP_PLANS.find((p) => p.featured)?.id ?? VIP_PLANS[0].id),
+  );
+
+  useEffect(() => {
+    if (!realStore) return;
+    let cancelled = false;
+    purchases.getVipPackages().then((pkgs) => {
+      if (cancelled) return;
+      const cards = cardsFromStore(pkgs);
+      setPlans(cards);
+      setSelected(cards.find((c) => c.featured)?.id ?? cards[0]?.id ?? null);
+      setLoadingPlans(false);
+    });
+    return () => { cancelled = true; };
+  }, [realStore]);
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     header: {
@@ -98,19 +153,77 @@ export default function VipScreen() {
     },
   }), [colors]);
 
-  const plan = VIP_PLANS.find((p) => p.id === selected)!;
+  const plan = plans.find((p) => p.id === selected) ?? plans[0];
 
-  const subscribe = () => {
-    Alert.alert('Confirm subscription', `Start ${plan.title} plan for ${plan.price}${plan.priceSuffix}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Start VIP',
-        onPress: () => {
-          activateVip();
-          Alert.alert('You are VIP!', 'All episodes are now unlocked (demo).');
+  const refreshFromServer = async () => {
+    const session = await getSession();
+    if (session) await hydrate(session.userId);
+  };
+
+  const subscribe = async () => {
+    if (vipActive) {
+      if (realStore) purchases.openManageSubscription().catch(() => {});
+      return;
+    }
+    if (!plan || busy) return;
+
+    if (!realStore) {
+      Alert.alert('Confirm subscription', `Start ${plan.title} plan for ${plan.price} ${plan.priceSuffix}?`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Start VIP',
+          onPress: () => {
+            activateVip();
+            Alert.alert('You are VIP!', 'All episodes are now unlocked (demo).');
+          },
         },
-      },
-    ]);
+      ]);
+      return;
+    }
+
+    if (!plan.vipPackage) return;
+    setBusy(true);
+    try {
+      // The store shows its own confirmation sheet.
+      const active = await purchases.purchaseVipPackage(plan.vipPackage.pkg);
+      await refreshFromServer();
+      if (active) {
+        Alert.alert('You are VIP!', 'All episodes are now unlocked. Enjoy!', [
+          { text: 'OK', onPress: () => router.back() },
+        ]);
+      } else {
+        Alert.alert('Purchase received', 'Your VIP membership will be activated shortly.');
+      }
+    } catch (e) {
+      if (!purchases.isUserCancelled(e)) {
+        Alert.alert('Purchase failed', e instanceof Error ? e.message : String(e));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    if (!realStore) {
+      Alert.alert('Restore purchases', 'No previous purchases found (demo).');
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const info = await purchases.restorePurchases();
+      await refreshFromServer();
+      Alert.alert(
+        'Restore purchases',
+        purchases.hasVipEntitlement(info)
+          ? 'Your VIP membership has been restored.'
+          : 'No active VIP subscription was found for this account.',
+      );
+    } catch {
+      Alert.alert('Restore failed', 'Could not reach the store. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -120,7 +233,7 @@ export default function VipScreen() {
           <Ionicons name="close" size={24} color={colors.text} />
         </Pressable>
         <Text variant="title">VIP Membership</Text>
-        <Pressable hitSlop={10} onPress={() => Alert.alert('Restore purchases', 'No previous purchases found (demo).')}>
+        <Pressable hitSlop={10} onPress={restore} disabled={busy}>
           <Text variant="caption" style={{ color: colors.gold, fontWeight: '700' }}>Restore</Text>
         </Pressable>
       </View>
@@ -166,7 +279,17 @@ export default function VipScreen() {
         {/* Plans */}
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl, gap: spacing.md }}>
           <Text variant="h3">Choose your plan</Text>
-          {VIP_PLANS.map((p) => (
+          {loadingPlans ? (
+            <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
+              <ActivityIndicator color={colors.gold} />
+            </View>
+          ) : null}
+          {!loadingPlans && plans.length === 0 ? (
+            <Text variant="small" muted align="center">
+              Subscriptions aren't available right now. Please try again later.
+            </Text>
+          ) : null}
+          {plans.map((p) => (
             <Pressable
               key={p.id}
               onPress={() => setSelected(p.id)}
@@ -194,22 +317,49 @@ export default function VipScreen() {
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="title">{p.price}</Text>
-                <Text variant="small" muted>{p.priceSuffix}</Text>
+                {p.intro ? (
+                  <>
+                    <Text variant="title">{p.intro.priceString}</Text>
+                    <Text variant="small" muted style={{ textDecorationLine: 'line-through' }}>
+                      {p.price}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text variant="title">{p.price}</Text>
+                    <Text variant="small" muted>{p.priceSuffix}</Text>
+                  </>
+                )}
               </View>
             </Pressable>
           ))}
 
-          <Button
-            title={vipActive ? 'Manage subscription' : `Start ${plan.title} · ${plan.price}${plan.priceSuffix}`}
-            variant="gold"
-            onPress={subscribe}
-            fullWidth
-            size="lg"
-            style={{ marginTop: spacing.md }}
-          />
+          {plan?.intro && !vipActive ? (
+            <Text variant="small" muted align="center">
+              {`${plan.intro.priceString} for the ${plan.intro.periodLabel}, then ${plan.price}${plan.priceSuffix.replace('/ ', '/')}`}
+            </Text>
+          ) : null}
+          {plan || vipActive ? (
+            <Button
+              title={
+                vipActive
+                  ? 'Manage subscription'
+                  : busy
+                    ? 'Processing…'
+                    : `Start ${plan!.title} · ${plan!.intro?.priceString ?? plan!.price}${plan!.intro ? '' : ` ${plan!.priceSuffix}`}`
+              }
+              variant="gold"
+              onPress={subscribe}
+              disabled={busy}
+              fullWidth
+              size="lg"
+              style={{ marginTop: spacing.md }}
+            />
+          ) : null}
           <Text variant="small" muted align="center">
-            Cancel anytime. Mocked payment flow for this UI review build.
+            {realStore
+              ? 'Auto-renews until cancelled. Cancel anytime in your store account settings.'
+              : 'Cancel anytime. Mocked payment flow for this UI review build.'}
           </Text>
         </View>
       </ScrollView>
