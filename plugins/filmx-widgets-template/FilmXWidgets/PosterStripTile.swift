@@ -54,14 +54,10 @@ struct PosterStripTile: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            // Brand pill — small Origin Max mark.
-            Image(systemName: "play.rectangle.fill")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(FilmXBrand.gold)
-            Text("Origin Max")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(1)
+            Image("LogoOriginMax")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 13)
             Spacer()
             Text(topBadgeText)
                 .font(.system(size: 12, weight: .bold))
