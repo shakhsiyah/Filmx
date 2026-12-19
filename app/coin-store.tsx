@@ -180,8 +180,10 @@ export default function CoinStoreScreen() {
       const before = useAppStore.getState().user.coins;
       for (let i = 0; i < CREDIT_POLL_TRIES; i++) {
         await sleep(CREDIT_POLL_MS);
-        await hydrateFromServices(session.userId);
-        if (useAppStore.getState().user.coins >= before + total) {
+        // Only read the wallet row here; a full hydrate reloads the catalogue
+        // and makes each try take several seconds.
+        const wallet = await monetisation.getWallet(session.userId).catch(() => null);
+        if ((wallet?.balance ?? 0) >= before + total) {
           await refreshWallet(session.userId);
           Alert.alert('Purchase successful', `${total.toLocaleString()} coins added to your wallet.`);
           return;

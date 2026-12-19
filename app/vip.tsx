@@ -168,7 +168,7 @@ export default function VipScreen() {
     if (!plan || busy) return;
 
     if (!realStore) {
-      Alert.alert('Confirm subscription', `Start ${plan.title} plan for ${plan.price}${plan.priceSuffix}?`, [
+      Alert.alert('Confirm subscription', `Start ${plan.title} plan for ${plan.price} ${plan.priceSuffix}?`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Start VIP',
@@ -346,7 +346,7 @@ export default function VipScreen() {
                   ? 'Manage subscription'
                   : busy
                     ? 'Processing…'
-                    : `Start ${plan!.title} · ${plan!.intro?.priceString ?? plan!.price}${plan!.intro ? '' : plan!.priceSuffix}`
+                    : `Start ${plan!.title} · ${plan!.intro?.priceString ?? plan!.price}${plan!.intro ? '' : ` ${plan!.priceSuffix}`}`
               }
               variant="gold"
               onPress={subscribe}
