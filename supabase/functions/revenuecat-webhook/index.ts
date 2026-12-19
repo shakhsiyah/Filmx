@@ -17,6 +17,22 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const WEBHOOK_SECRET = Deno.env.get('REVENUECAT_WEBHOOK_SECRET')!;
 const VIP_ENTITLEMENT = Deno.env.get('REVENUECAT_VIP_ENTITLEMENT') ?? 'vip';
+// Coin pack catalog (coins + bonus per store product id) lives in Payload.
+const PAYLOAD_API_URL = Deno.env.get('PAYLOAD_API_URL');
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type CoinPack = { sku: string; coins: number; bonusCoins?: number | null };
+
+/** The Payload coin pack whose sku is this store product id, if any. */
+async function findCoinPack(productId: string): Promise<CoinPack | null> {
+  if (!PAYLOAD_API_URL) throw new Error('PAYLOAD_API_URL not set');
+  const url = `${PAYLOAD_API_URL}/api/coin-packages?where[sku][equals]=${encodeURIComponent(productId)}&limit=1&depth=0`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`payload_http_${res.status}`);
+  const json = await res.json();
+  return (json?.docs?.[0] as CoinPack | undefined) ?? null;
+}
 
 type RCEvent = {
   event: {
@@ -60,6 +76,56 @@ serve(async (req) => {
   if (!e?.type || !e?.app_user_id) return new Response('invalid_event', { status: 400 });
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+  // --- Coin packs (consumables) ---
+  // Consumables arrive as NON_RENEWING_PURCHASE. If the product is a coin pack
+  // from the Payload catalog, credit coins + bonus and stop: coin packs are not
+  // subscriptions. The credit is idempotent per store transaction, so
+  // RevenueCat retries never double-credit.
+  if (e.type === 'NON_RENEWING_PURCHASE' && e.product_id) {
+    let pack: CoinPack | null;
+    try {
+      pack = await findCoinPack(e.product_id);
+    } catch (err: any) {
+      console.error('coin_pack_lookup_failed', { productId: e.product_id, error: err?.message });
+      return new Response('coin_pack_lookup_failed', { status: 500 }); // RevenueCat retries
+    }
+    if (pack) {
+      const coins = (pack.coins ?? 0) + (pack.bonusCoins ?? 0);
+      if (!UUID_RE.test(e.app_user_id) || !e.transaction_id) {
+        // Anonymous RevenueCat id (bought before sign-in) or no transaction id:
+        // nothing to credit to. Log it and accept so RevenueCat stops retrying.
+        console.error('coin_purchase_unattributed', {
+          appUserId: e.app_user_id, productId: e.product_id, transactionId: e.transaction_id,
+        });
+        return new Response(JSON.stringify({ ok: true, credited: false }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: credited, error } = await admin.rpc('credit_iap_coin_purchase', {
+        p_user_id: e.app_user_id,
+        p_transaction_id: e.transaction_id,
+        p_product_id: e.product_id,
+        p_coins: coins,
+        p_store: e.store,
+      });
+      if (error) {
+        console.error('coin_credit_failed', { error: error.message, productId: e.product_id });
+        return new Response('coin_credit_failed', { status: 500 }); // RevenueCat retries
+      }
+      await admin.from('audit_logs').insert({
+        actor_user_id: e.app_user_id,
+        actor_role: 'system',
+        action: 'revenuecat.coin_purchase',
+        target_type: 'coin_transaction',
+        target_id: e.transaction_id,
+        payload: { ...e, coins, credited },
+      });
+      return new Response(JSON.stringify({ ok: true, credited, coins }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  }
 
   const isVipEvent = e.entitlement_ids?.includes(VIP_ENTITLEMENT) ?? false;
   const expiresAt = e.expiration_at_ms ? new Date(e.expiration_at_ms).toISOString() : null;

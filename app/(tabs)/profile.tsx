@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, Pressable, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -78,6 +78,42 @@ function ProfileScreen() {
   // Discount paywall preview (manual trigger for now — will later be opened
   // automatically by RevenueCat eligibility rules).
   const [discountOpen, setDiscountOpen] = React.useState(false);
+  const [discountBusy, setDiscountBusy] = React.useState(false);
+  // Real builds: the offer comes from RevenueCat's `discount` offering. The
+  // row is hidden when that offering isn't set up (nothing to sell).
+  const [discount, setDiscount] = React.useState<purchases.DiscountOffer | null>(null);
+  useEffect(() => {
+    if (shouldUseMock() || vipActive) return;
+    let cancelled = false;
+    purchases.getDiscountOffer().then((d) => { if (!cancelled) setDiscount(d); });
+    return () => { cancelled = true; };
+  }, [vipActive]);
+  const showDiscountRow = !vipActive && (shouldUseMock() || !!discount);
+
+  const buyDiscount = async () => {
+    if (shouldUseMock() || !discount) {
+      setDiscountOpen(false);
+      router.push('/vip');
+      return;
+    }
+    setDiscountBusy(true);
+    try {
+      const active = await purchases.purchaseVipPackage(discount.offer.pkg);
+      const session = await getSession();
+      if (session) await hydrate(session.userId);
+      setDiscountOpen(false);
+      Alert.alert(
+        active ? 'You are VIP!' : 'Purchase received',
+        active ? 'All episodes are now unlocked. Enjoy!' : 'Your VIP membership will be activated shortly.',
+      );
+    } catch (e) {
+      if (!purchases.isUserCancelled(e)) {
+        Alert.alert('Purchase failed', e instanceof Error ? e.message : String(e));
+      }
+    } finally {
+      setDiscountBusy(false);
+    }
+  };
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     hero: {
@@ -346,11 +382,22 @@ function ProfileScreen() {
           <Text variant="overline" muted style={styles.sectionTitle}>ACCOUNT</Text>
           <SettingsRow colors={colors} styles={styles} icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
           <SettingsRow colors={colors} styles={styles} icon="card-outline" label="Purchase history" hint="Coins, episodes, subscriptions" onPress={() => router.push('/purchase-history')} />
-          <SettingsRow colors={colors} styles={styles} icon="star-outline" label="Manage subscription" hint={vipActive ? 'VIP active' : 'Not a VIP member'} onPress={() => router.push('/vip')} />
+          <SettingsRow
+            colors={colors}
+            styles={styles}
+            icon="star-outline"
+            label="Manage subscription"
+            hint={vipActive ? 'VIP active' : 'Not a VIP member'}
+            onPress={() => {
+              // VIP members manage (change / cancel) in the store's own UI.
+              if (vipActive && !shouldUseMock()) purchases.openManageSubscription().catch(() => router.push('/vip'));
+              else router.push('/vip');
+            }}
+          />
           {/* Manual trigger for the discount paywall preview. Temporary — the
               real surface for this will be RevenueCat's eligibility signal
               (first-open after N days, cart abandonment, etc.). */}
-          {!vipActive && (
+          {showDiscountRow && (
             <SettingsRow
               colors={colors}
               styles={styles}
@@ -468,13 +515,16 @@ function ProfileScreen() {
       <DiscountOfferModal
         visible={discountOpen}
         onClose={() => setDiscountOpen(false)}
-        onSubscribe={() => {
-          // Placeholder — RevenueCat `purchasePackage(weeklyDiscounted)`
-          // goes here. For now, close + route to /vip so the flow looks
-          // plausible to the previewer.
-          setDiscountOpen(false);
-          router.push('/vip');
-        }}
+        onSubscribe={buyDiscount}
+        busy={discountBusy}
+        {...(discount
+          ? {
+              discountedPrice: discount.discountedPriceString,
+              fullPrice: discount.regularPriceString ?? '',
+              discountLabel: discount.discountLabel ?? 'SPECIAL OFFER',
+              caption: discount.caption,
+            }
+          : {})}
       />
     </SafeAreaView>
   );
