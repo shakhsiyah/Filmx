@@ -1,14 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { Text } from '@/components/ui/Text';
 import { Badge } from '@/components/ui/Badge';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { theme } from '@/theme';
 import { Drama } from '@/data/types';
+import { DislikeContentSheet } from '@/components/drama/DislikeContentSheet';
 
 const fmtViews = (n: number): string => {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
@@ -107,6 +109,12 @@ export function DramaCard({
     router.push({ pathname: '/drama/[id]', params: { id: drama.id } });
   };
 
+  const [dislikeOpen, setDislikeOpen] = useState(false);
+  const handleLongPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setDislikeOpen(true);
+  };
+
   const w = width ?? (variant === 'posterLarge' ? theme.layout.cardWidth.lg : variant === 'wide' || variant === 'continue' ? theme.layout.cardWidth.xl : theme.layout.cardWidth.md);
   const h =
     variant === 'wide' || variant === 'continue'
@@ -116,7 +124,12 @@ export function DramaCard({
   const imageUrl = variant === 'wide' || variant === 'continue' ? drama.backdropUrl : drama.posterUrl;
 
   return (
-    <Pressable onPress={handlePress} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}>
+    <Pressable
+      onPress={handlePress}
+      onLongPress={handleLongPress}
+      delayLongPress={450}
+      style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.85 }, style]}
+    >
       <View style={[styles.imageWrapper, { width: w, height: h }]}>
         <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={160} />
 
@@ -166,6 +179,12 @@ export function DramaCard({
           </View>
         </View>
       ) : null}
+
+      <DislikeContentSheet
+        visible={dislikeOpen}
+        drama={drama}
+        onClose={() => setDislikeOpen(false)}
+      />
     </Pressable>
   );
 }
