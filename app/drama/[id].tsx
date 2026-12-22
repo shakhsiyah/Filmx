@@ -21,6 +21,7 @@ import * as content from '@/services/content';
 import { prepareForPlayback } from '@/services/playerWarmup';
 import { useAppStore } from '@/store/useAppStore';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
+import { TipCreatorSheet } from '@/components/drama/TipCreatorSheet';
 import { useIsTablet } from '@/lib/useDeviceLayout';
 import { TabletDramaDetails } from '@/components/tablet/TabletDramaDetails';
 
@@ -191,6 +192,7 @@ function DramaDetailsScreen() {
 
   const favorites = useAppStore((s) => s.favorites);
   const unlockedEpisodes = useAppStore((s) => s.unlockedEpisodes);
+  const [tipOpen, setTipOpen] = useState(false);
   const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
   const startDownload = useDownloadsStore((s) => s.start);
   const removeDownload = useDownloadsStore((s) => s.remove);
@@ -430,9 +432,9 @@ function DramaDetailsScreen() {
             accessibilityLabel="Favorite"
           />
           <GoldCircleButton
-            icon="download-outline"
-            onPress={() => { const ep = episodes[0]; if (ep) handleToggleDownload(ep); }}
-            accessibilityLabel="Download"
+            icon="logo-usd"
+            onPress={() => setTipOpen(true)}
+            accessibilityLabel="Tip creator"
           />
         </View>
 
@@ -651,6 +653,12 @@ function DramaDetailsScreen() {
           </SafeAreaView>
         </View>
       </Modal>
+
+      <TipCreatorSheet
+        visible={tipOpen}
+        drama={drama}
+        onClose={() => setTipOpen(false)}
+      />
     </View>
   );
 }
