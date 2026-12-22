@@ -26,7 +26,7 @@ import { radius, spacing } from '@/theme/spacing';
 import { Drama } from '@/data/types';
 import { submitTipIntent } from '@/services/creatorTips';
 
-// Amounts in cents — match these to your IAP SKUs when you wire the real
+// Amounts in pence (GBP minor units) — match these to your IAP SKUs when you wire the real
 // purchase flow (e.g. com.filmx.tip.100, com.filmx.tip.300, etc.).
 const PRESETS = [100, 300, 500, 1000] as const; // $1, $3, $5, $10
 const CREATOR_SPLIT_PCT = 70;
@@ -36,8 +36,8 @@ const CREATOR_SPLIT_PCT = 70;
 // actual figures when the capture lands.)
 const STORE_FEE_PCT = 30;
 
-const formatUsd = (cents: number) =>
-  `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+const formatGbp = (pence: number) =>
+  `£${(pence / 100).toFixed(pence % 100 === 0 ? 0 : 2)}`;
 
 type Props = {
   visible: boolean;
@@ -193,7 +193,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
       await submitTipIntent({
         dramaId: drama.id,
         amountMinorUnits: cents,
-        currency: 'usd',
+        currency: 'gbp',
         message: message.trim() || undefined,
       });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -216,7 +216,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
                 Tip reserved
               </Text>
               <Text variant="body" muted style={{ textAlign: 'center', marginBottom: spacing.lg }}>
-                We'll charge {formatUsd(cents)}, and {formatUsd(creatorShare)} will reach the creator once your payment is confirmed.
+                We&apos;ll charge {formatGbp(cents)} and send it to the creator once your payment is confirmed.
               </Text>
               <Pressable onPress={close} style={[styles.confirm, { paddingHorizontal: spacing.xl }]}>
                 <Text style={styles.confirmLabel}>Done</Text>
@@ -252,7 +252,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
                       style={[styles.chip, active && styles.chipActive]}
                     >
                       <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                        {formatUsd(amt)}
+                        {formatGbp(amt)}
                       </Text>
                     </Pressable>
                   );
@@ -266,7 +266,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
                   setSelected('custom');
                 }}
                 onFocus={() => setSelected('custom')}
-                placeholder="Custom amount (USD, min $1)"
+                placeholder="Custom amount (GBP, min £1)"
                 placeholderTextColor={colors.textDim}
                 keyboardType="decimal-pad"
                 style={styles.customInput}
@@ -288,11 +288,8 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
 
               {cents >= 100 && (
                 <View style={styles.splitRow}>
-                  <Text variant="small" style={{ color: colors.text, fontWeight: '600', marginBottom: 2 }}>
-                    Creator receives {formatUsd(creatorShare)}
-                  </Text>
-                  <Text variant="small" muted>
-                    of your {formatUsd(cents)} tip — App Store takes {formatUsd(storeFee)}, Filmx keeps {formatUsd(platformShare)}
+                  <Text variant="small" muted style={{ textAlign: 'center' }}>
+                    Your tip supports the creator directly.
                   </Text>
                 </View>
               )}
@@ -310,7 +307,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
                       ? 'Minimum tip is $1'
                       : cents < 100
                       ? 'Pick an amount'
-                      : `Tip ${formatUsd(cents)}`}
+                      : `Tip ${formatGbp(cents)}`}
                   </Text>
                 )}
               </Pressable>

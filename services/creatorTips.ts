@@ -34,7 +34,7 @@ export const submitTipIntent = async (params: {
     supabaseUserId: session.userId,
     dramaId: Number.isFinite(dramaIdNum) ? dramaIdNum : params.dramaId,
     amountMinorUnits: Math.floor(params.amountMinorUnits),
-    currency: params.currency ?? 'usd',
+    currency: params.currency ?? 'gbp',
     message: params.message?.trim() || null,
     paymentProvider: params.paymentProvider,
   };
