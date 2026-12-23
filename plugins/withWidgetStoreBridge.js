@@ -127,6 +127,9 @@ function withBridgeXcodeEntries(config) {
 }
 
 module.exports = function withWidgetStoreBridge(config) {
+  // Widget bridge serves iOS widgets which don't exist on tvOS.
+  if (process.env.EXPO_TV === '1') return config;
+
   config = withBridgeFiles(config);
   config = withBridgeXcodeEntries(config);
   return config;

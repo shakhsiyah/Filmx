@@ -33,12 +33,17 @@ export const env = {
   // to test the flow. Replace with the real ad unit IDs for production builds.
   admobIosRewardedUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID),
   admobAndroidRewardedUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID),
+  // TV-specific units: Android TV + Apple TV register as their own AdMob
+  // apps; mobile ad units return no-fill on TV. Leave blank to fall back
+  // to Google's TestIds which always serve on any form factor.
+  admobTvRewardedUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_TV_REWARDED_UNIT_ID),
 
   // AdMob interstitial ad unit IDs — shown between episodes for non-VIP
   // users (DramaBox pattern). Same fallback-to-TestIds behaviour as the
   // rewarded unit above.
   admobIosInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID),
   admobAndroidInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID),
+  admobTvInterstitialUnitId: readString(process.env.EXPO_PUBLIC_ADMOB_TV_INTERSTITIAL_UNIT_ID),
 
   // Google Sign-In OAuth client IDs (Google Cloud Console → Credentials).
   // webClientId is required by Supabase to verify the ID token; iosClientId

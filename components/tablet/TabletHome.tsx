@@ -31,7 +31,7 @@ import {
  */
 export function TabletHome() {
   const { colors } = useTheme();
-  const { isLandscape, topInset, contentWidth } = useTabletFrame();
+  const { isLandscape, topInset, contentWidth, height } = useTabletFrame();
   const { dramas, loading, error, reload } = useTabletDramas();
   const continueItems = useContinueItems(dramas);
   const user = useAppStore((s) => s.user);
@@ -79,8 +79,10 @@ export function TabletHome() {
   // (also 3:4) fills it without any cropping — the single `portraitUrl`
   // upload works for phone + tablet portrait + tablet landscape. Height is
   // capped so the hero doesn't monopolise the first viewport on iPad.
-  // Sized ~35 % larger than the previous banner so the cover reads boldly.
-  const heroHeight = Math.min(756, Math.round(contentWidth * 0.78));
+  // Also capped to 82 % of the available screen height so the Play / More
+  // Info CTAs always clear the bottom edge on short landscape viewports
+  // (e.g. Android TV emulators that report 540 dp of height at 2× density).
+  const heroHeight = Math.min(756, Math.round(contentWidth * 0.78), Math.round(height * 0.82));
   const heroWidth = Math.round(heroHeight * (3 / 4));
 
   return (

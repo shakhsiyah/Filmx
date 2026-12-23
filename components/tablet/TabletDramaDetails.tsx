@@ -18,6 +18,8 @@ import * as content from '@/services/content';
 import { prepareForPlayback } from '@/services/playerWarmup';
 import { useAppStore } from '@/store/useAppStore';
 import { useDownloadsStore } from '@/store/useDownloadsStore';
+import { isTVDevice } from '@/utils/isTV';
+import { TipCreatorSheet } from '@/components/drama/TipCreatorSheet';
 import { useDeviceLayout } from '@/lib/useDeviceLayout';
 import { PosterGrid, playDrama } from './TabletParts';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
@@ -150,6 +152,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
   const watchProgressMap = useAppStore((s) => s.watchProgressMap);
 
+  const [tipOpen, setTipOpen] = useState(false);
   const startDownload = useDownloadsStore((s) => s.start);
   const removeDownload = useDownloadsStore((s) => s.remove);
   const hydrateDownloads = useDownloadsStore((s) => s.hydrate);
@@ -169,6 +172,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
       width: 44, height: 44, borderRadius: 22,
       alignItems: 'center', justifyContent: 'center',
       zIndex: 2,
+      backgroundColor: 'rgba(0,0,0,0.55)',
     },
     topRight: {
       position: 'absolute',
@@ -314,15 +318,20 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
 
-          {/* Top-right AirPlay + share */}
-          <View style={[styles.topRight, { top: spacing.sm, right: spacing.xl }]}>
-            <Pressable hitSlop={10} style={styles.iconBtn}>
-              <Ionicons name="tv-outline" size={22} color="#fff" />
-            </Pressable>
-            <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
-              <Ionicons name="share-social-outline" size={22} color="#fff" />
-            </Pressable>
-          </View>
+          {/* Top-right AirPlay + share. Hidden on tvOS — AirPlay only
+              makes sense when casting TO a TV, and tvOS has no share sheet
+              (RN's Share.share calls NativeActionSheetManager which is
+              undefined → crashes on press). */}
+          {!isTVDevice() && (
+            <View style={[styles.topRight, { top: spacing.sm, right: spacing.xl }]}>
+              <Pressable hitSlop={10} style={styles.iconBtn}>
+                <Ionicons name="tv-outline" size={22} color="#fff" />
+              </Pressable>
+              <Pressable onPress={share} hitSlop={10} style={styles.iconBtn}>
+                <Ionicons name="share-social-outline" size={22} color="#fff" />
+              </Pressable>
+            </View>
+          )}
 
           {/* Badges only — drama title and tagline intentionally hidden so the
               cover artwork reads cleanly. */}
@@ -386,21 +395,19 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
           accessibilityLabel="Favorite"
         />
         <GoldCircleButton
-          icon={inWatchlist ? 'checkmark' : 'add'}
-          iconColor={inWatchlist ? GOLD.champagne : GOLD.whiteIcon}
-          iconSize={26}
+          icon="logo-usd"
+          iconSize={22}
           size={54}
-          onPress={() => toggleWatchlist(drama.id)}
-          accessibilityLabel="Watchlist"
-        />
-        <GoldCircleButton
-          icon="download-outline"
-          iconSize={24}
-          size={54}
-          onPress={handleDownloadFirst}
-          accessibilityLabel="Download"
+          onPress={() => setTipOpen(true)}
+          accessibilityLabel="Tip creator"
         />
       </View>
+
+      <TipCreatorSheet
+        visible={tipOpen}
+        drama={drama}
+        onClose={() => setTipOpen(false)}
+      />
 
       {/* Synopsis */}
       {drama.synopsis ? (

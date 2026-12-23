@@ -24,6 +24,7 @@ import { Platform } from 'react-native';
 import { getSupabase } from '@/lib/supabase';
 import { shouldUseMock, env } from '@/lib/env';
 import { getSession } from '@/services/auth';
+import { isTVDevice } from '@/utils/isTV';
 
 export type RewardUnit = 'coin_bonus' | 'episode_unlock' | 'vip_trial';
 
@@ -55,16 +56,34 @@ let initPromise: Promise<unknown> | null = null;
 /** Lazy one-time SDK init. Safe to call before every show. */
 const ensureInitialized = async (): Promise<void> => {
   if (!nativeAds) return;
-  if (!initPromise) initPromise = nativeAds.default().initialize();
+  if (!initPromise) {
+    // eslint-disable-next-line no-console
+    console.log('[rewardedAds] SDK initialize() starting');
+    initPromise = nativeAds
+      .default()
+      .initialize()
+      .then((status: unknown) => {
+        // eslint-disable-next-line no-console
+        console.log('[rewardedAds] SDK initialize() resolved', status);
+      })
+      .catch((err: any) => {
+        // eslint-disable-next-line no-console
+        console.warn('[rewardedAds] SDK initialize() failed', err?.message ?? err);
+        throw err;
+      });
+  }
   await initPromise;
 };
 
 /** Pick the ad unit ID for this platform. Falls back to Google's TestIds in dev. */
 const rewardedUnitId = (): string => {
   if (!nativeAds) return '';
-  const envId = Platform.OS === 'ios'
-    ? env.admobIosRewardedUnitId
-    : env.admobAndroidRewardedUnitId;
+  // TV wins: Android TV + Apple TV register as their own AdMob apps. If no
+  // TV-specific unit is set we drop through to TestIds so the emulator still
+  // sees a real (test) ad rather than a silent no-fill.
+  const tvId = isTVDevice() ? env.admobTvRewardedUnitId : undefined;
+  const envId = tvId
+    ?? (Platform.OS === 'ios' ? env.admobIosRewardedUnitId : env.admobAndroidRewardedUnitId);
   if (__DEV__ || !envId) return nativeAds.TestIds.REWARDED;
   return envId;
 };
@@ -87,12 +106,18 @@ export const showRewardedAd = async (opts: ShowRewardedOptions): Promise<RewardR
   // Path A — native SDK available. Load + show, wait for EARNED_REWARD.
   if (nativeAds) {
     try {
+      // eslint-disable-next-line no-console
+      console.log('[rewardedAds] requesting', { unitId: rewardedUnitId(), isTV: isTVDevice(), unit: opts.unit });
       await ensureInitialized();
       await showNativeRewardedAd(session.userId, opts);
-    } catch {
+    } catch (err: any) {
+      // eslint-disable-next-line no-console
+      console.warn('[rewardedAds] failed', { err: err?.message ?? String(err), code: err?.code });
       return { granted: false, reason: 'no_fill' };
     }
   } else {
+    // eslint-disable-next-line no-console
+    console.warn('[rewardedAds] native SDK not loaded (require failed earlier) — mock path');
     // Path B — mock delay for Expo Go / web so the UX still demos.
     await new Promise((r) => setTimeout(r, 1200));
   }
@@ -156,21 +181,46 @@ const showNativeRewardedAd = (userId: string, opts: ShowRewardedOptions): Promis
     const cleanup = () => { for (const u of subs) u(); };
 
     subs.push(ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
-      ad.show().catch((err) => { cleanup(); reject(err); });
+      // eslint-disable-next-line no-console
+      console.log('[rewardedAds] LOADED — calling show()');
+      ad.show().catch((err) => {
+        // eslint-disable-next-line no-console
+        console.warn('[rewardedAds] show() rejected', err?.message ?? err);
+        cleanup(); reject(err);
+      });
     }));
-    subs.push(ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+    subs.push(ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, (r: unknown) => {
+      // eslint-disable-next-line no-console
+      console.log('[rewardedAds] EARNED_REWARD', r);
       earned = true;
     }));
     subs.push(ad.addAdEventListener(AdEventType.CLOSED, () => {
+      // eslint-disable-next-line no-console
+      console.log('[rewardedAds] CLOSED earned=', earned);
       cleanup();
       if (earned) resolve();
       else reject(new Error('closed_without_reward'));
     }));
     subs.push(ad.addAdEventListener(AdEventType.ERROR, (err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.warn('[rewardedAds] AdEventType.ERROR', (err as any)?.message ?? err);
       cleanup();
       reject(err);
     }));
 
+    // eslint-disable-next-line no-console
+    console.log('[rewardedAds] load() dispatched');
     ad.load();
+
+    // Safety timeout — on Android TV emulators the SDK occasionally never
+    // emits any event after load(). Reject after 15s so the UI stops spinning
+    // and we surface the condition in logs.
+    const timeoutId = setTimeout(() => {
+      // eslint-disable-next-line no-console
+      console.warn('[rewardedAds] TIMED OUT after 15s with no LOADED/ERROR — AVD AdMob quirk');
+      cleanup();
+      reject(new Error('load_timeout_no_event'));
+    }, 15000);
+    subs.push(() => clearTimeout(timeoutId));
   });
 };

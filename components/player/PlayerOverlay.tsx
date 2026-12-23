@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Pressable, Platform } from 'react-native';
+import { isTVDevice } from '@/utils/isTV';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -219,7 +220,7 @@ export function PlayerOverlay({
       >
         {/* "Unlock no Ads" pill — fades with the controls so it's out of
             sight when the user just wants to watch. VIP and already-paid
-            users don't see it. */}
+            users don't see it. Kept on TV too. */}
         {canRemoveAds && onRemoveAdsPress ? (
           <Pressable onPress={onRemoveAdsPress} style={styles.noAdsChip} hitSlop={6}>
             <Ionicons name="shield-checkmark" size={14} color={colors.onMedia} />
@@ -231,26 +232,30 @@ export function PlayerOverlay({
 
         {/* Right-side action rail. View-count row was removed so the stack
             reads as action buttons only — Download sits where the eye used
-            to live, pushing Favourite / Share / Episodes up with it. */}
-        <View style={styles.rail}>
-          {/* Download — mirrors the EpisodeRow icon on the drama-detail
-              screen. While downloading, swap the icon for a circular
-              progress ring (same component drama-detail uses) so the
-              user sees concrete percent rather than a dead cloud glyph. */}
-          <DownloadRailButton
-            colors={colors}
-            styles={styles}
-            episodeId={episode.id}
-            downloadState={downloadState}
-            onPress={onToggleDownload}
-          />
-          {/* TikTok-style bookmark (saved toggle) + curved-arrow share. The
-              Discover feed already uses `arrow-redo` for share, so the player
-              rail now matches. */}
-          <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Favourite" active={isSaved} onPress={onToggleSave} />
-          <RailButton colors={colors} styles={styles} icon="arrow-redo" label="Share" />
-          <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
-        </View>
+            to live, pushing Favourite / Share / Episodes up with it.
+            Hidden on TV builds: remote navigation handles episode switching
+            via D-pad, share/download/favourite don't fit the 10-foot UX. */}
+        {!isTVDevice() ? (
+          <View style={styles.rail}>
+            {/* Download — mirrors the EpisodeRow icon on the drama-detail
+                screen. While downloading, swap the icon for a circular
+                progress ring (same component drama-detail uses) so the
+                user sees concrete percent rather than a dead cloud glyph. */}
+            <DownloadRailButton
+              colors={colors}
+              styles={styles}
+              episodeId={episode.id}
+              downloadState={downloadState}
+              onPress={onToggleDownload}
+            />
+            {/* TikTok-style bookmark (saved toggle) + curved-arrow share. The
+                Discover feed already uses `arrow-redo` for share, so the player
+                rail now matches. */}
+            <RailButton colors={colors} styles={styles} icon={isSaved ? 'bookmark' : 'bookmark-outline'} label="Favourite" active={isSaved} onPress={onToggleSave} />
+            <RailButton colors={colors} styles={styles} icon="arrow-redo" label="Share" />
+            <RailButton colors={colors} styles={styles} icon="list" label="Episodes" onPress={onEpisodesPress} />
+          </View>
+        ) : null}
 
         {/* Bottom info block */}
         <View style={styles.bottomInfo} pointerEvents="box-none">

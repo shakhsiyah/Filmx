@@ -20,6 +20,7 @@
 
 import { Platform } from 'react-native';
 import { env } from '@/lib/env';
+import { isTVDevice } from '@/utils/isTV';
 
 // --- Lazy-loaded native SDK --------------------------------------------------
 // Same defensive pattern as rewardedAds.ts — the module import crashes in
@@ -44,9 +45,12 @@ const ensureInitialized = async (): Promise<void> => {
 /** Pick the ad unit ID for this platform. Falls back to Google's TestIds in dev. */
 const interstitialUnitId = (): string => {
   if (!nativeAds) return '';
-  const envId = Platform.OS === 'ios'
-    ? env.admobIosInterstitialUnitId
-    : env.admobAndroidInterstitialUnitId;
+  // TV wins: Android TV + Apple TV should register their own AdMob app and
+  // issue TV-specific unit IDs — mobile units return no-fill on TV form
+  // factors. Falls through to TestIds so the emulator still shows ads.
+  const tvId = isTVDevice() ? env.admobTvInterstitialUnitId : undefined;
+  const envId = tvId
+    ?? (Platform.OS === 'ios' ? env.admobIosInterstitialUnitId : env.admobAndroidInterstitialUnitId);
   if (__DEV__ || !envId) return nativeAds.TestIds.INTERSTITIAL;
   return envId;
 };
@@ -68,15 +72,21 @@ const primeNext = (): void => {
   if (!nativeAds) return;
   const unitId = interstitialUnitId();
   if (!unitId) return;
+  // eslint-disable-next-line no-console
+  console.log('[interstitialAds] primeNext() loading', { unitId, isTV: isTVDevice() });
   const ad = nativeAds.InterstitialAd.createForAdRequest(unitId, {
     requestNonPersonalizedAdsOnly: false,
   });
   primed = { ad, loaded: false, unitId };
   const AdEventType = nativeAds.AdEventType;
   ad.addAdEventListener(AdEventType.LOADED, () => {
+    // eslint-disable-next-line no-console
+    console.log('[interstitialAds] LOADED — primed and ready');
     if (primed && primed.ad === ad) primed.loaded = true;
   });
-  ad.addAdEventListener(AdEventType.ERROR, () => {
+  ad.addAdEventListener(AdEventType.ERROR, (err: any) => {
+    // eslint-disable-next-line no-console
+    console.warn('[interstitialAds] load ERROR', err?.message ?? err);
     if (primed && primed.ad === ad) primed = null;
   });
   ad.load();
@@ -108,11 +118,18 @@ export const maybeShow = async ({
 
   await ensureInitialized();
 
+  // eslint-disable-next-line no-console
+  console.log('[interstitialAds] maybeShow()', { hasPrimed: !!primed, loaded: primed?.loaded });
+
   // No preload yet (first episode of the session) → prime and skip this
   // boundary; next one will show. Not worth awaiting load here because a
   // slow load would visibly delay the next episode.
   if (!primed) { primeNext(); return false; }
-  if (!primed.loaded) return false;
+  if (!primed.loaded) {
+    // eslint-disable-next-line no-console
+    console.warn('[interstitialAds] skipped — preload not ready (AVD AdMob quirk?)');
+    return false;
+  }
 
   const ad = primed.ad;
   // Consume the primed slot and kick off the next preload BEFORE calling

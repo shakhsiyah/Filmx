@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Text, View, ScrollView } from 'react-native';
+import { Linking, Platform, Text, View, ScrollView } from 'react-native';
+import { isTVDevice } from '@/utils/isTV';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -170,6 +171,37 @@ export default function RootLayout() {
   // past /splash guarantees our router.push lands on top of home instead
   // of getting replaced out from under us.
   const pathname = usePathname();
+
+  // On TV builds, the tablet landscape UI is the right experience — every
+  // `app/(tabs)/<x>.tsx` already renders `<TabletX />` when `useIsTablet()`
+  // returns true, and a 1080p TV has `shortestSide >= 600`, so it does.
+  // Nothing to redirect: the mobile Stack is what we want. The one
+  // TV-specific nuance is auth — typing on a remote is painful, so send
+  // unauth users to the TV activation-code screen at /(tv)/login instead
+  // of the mobile /(auth)/login.
+  useEffect(() => {
+    if (!isTVDevice()) return;
+    if (!pathname) return;
+    if (authed) return;
+    if (pathname.includes('/login')) return;
+    router.replace('/(tv)/login');
+  }, [pathname, authed]);
+
+  // TV auto-selects the first profile after login. Mobile users pick from
+  // the profile-picker screen; on TV that's extra friction, and without an
+  // activeProfileId `hydrateFromServices` can't call `hydrateProfileData`,
+  // which leaves Continue Watching + favourites empty until the user
+  // manually opens the picker. Fire-and-forget — selecting a profile
+  // triggers hydrateProfileData which pulls cross-device watch history.
+  const profiles = useAppStore((s) => s.profiles);
+  const setActiveProfile = useAppStore((s) => s.setActiveProfile);
+  useEffect(() => {
+    if (!isTVDevice()) return;
+    if (!authed) return;
+    if (activeProfileId) return;
+    if (profiles.length === 0) return;
+    setActiveProfile(profiles[0].id);
+  }, [authed, activeProfileId, profiles, setActiveProfile]);
 
   useEffect(() => {
     const unsub = onNotificationTapped((data) => setPendingTap(data));
@@ -359,33 +391,40 @@ function ThemedRoot() {
             pointerEvents="none"
           />
         ) : null}
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: themed.bg },
-            animation: 'fade',
-          }}
-        >
-          <Stack.Screen name="splash" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="drama/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="player" options={{ animation: 'fade', presentation: 'fullScreenModal' }} />
-          <Stack.Screen
-            name="coin-store"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-          <Stack.Screen
-            name="vip"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-          <Stack.Screen name="purchase-history" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="search" options={{ animation: 'fade' }} />
-          <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="profile-picker" options={{ animation: 'fade', headerShown: false }} />
-          <Stack.Screen name="profile-edit" options={{ animation: 'slide_from_right' }} />
-        </Stack>
+        {/* One shared Stack for mobile + tablet + TV. On TV the auth-redirect
+            effect above pushes to /(tv)/login when unauthed; everything else
+            flows through /(tabs) which already renders Tablet<X /> components
+            in landscape (TV is landscape with shortestSide >= 600). */}
+        {true ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: themed.bg },
+              animation: 'fade',
+            }}
+          >
+            <Stack.Screen name="(tv)" />
+            <Stack.Screen name="splash" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="drama/[id]" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="player" options={{ animation: 'fade', presentation: 'fullScreenModal' }} />
+            <Stack.Screen
+              name="coin-store"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="vip"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen name="purchase-history" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="search" options={{ animation: 'fade' }} />
+            <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="profile-picker" options={{ animation: 'fade', headerShown: false }} />
+            <Stack.Screen name="profile-edit" options={{ animation: 'slide_from_right' }} />
+          </Stack>
+        ) : null}
       </GestureHandlerRootView>
   );
 }

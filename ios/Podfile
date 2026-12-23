@@ -1,3 +1,30 @@
+# [filmx-tv-podfile-patch] pre-resolve shim for tvOS-incompatible podspecs
+require 'cocoapods'
+module FilmxTVPodfileShim
+  TVOS_FORCED_PODS = [
+    'SocketRocket',
+    'RCT-Folly',
+    'fmt',
+    'glog',
+    'boost',
+    'DoubleConversion',
+    'fast_float',
+  ]
+  TVOS_DEPLOYMENT_TARGET = '15.1'
+end
+class Pod::Specification
+  alias_method :_filmx_tv_original_available_platforms, :available_platforms
+  def available_platforms
+    platforms = _filmx_tv_original_available_platforms
+    if FilmxTVPodfileShim::TVOS_FORCED_PODS.include?(self.root.name) &&
+       platforms.none? { |p| p.name == :tvos }
+      platforms + [Pod::Platform.new(:tvos, FilmxTVPodfileShim::TVOS_DEPLOYMENT_TARGET)]
+    else
+      platforms
+    end
+  end
+end
+
 # Set by expo-router. This enables Fabric-only features from react-native-screens
 ENV['RNS_GAMMA_ENABLED'] ||= '1'
 require File.join(File.dirname(`node --print "require.resolve('expo/package.json')"`), "scripts/autolinking")
@@ -22,7 +49,7 @@ ENV['RCT_HERMES_V1_ENABLED'] ||= '0' if podfile_properties['expo.useHermesV1'] =
 # (e.g. EXPO_USE_PRECOMPILED_MODULES exported by EAS Build), so force-disable here before the default.
 ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0' if podfile_properties['EXPO_USE_PRECOMPILED_MODULES'] == 'false'
 ENV['EXPO_USE_PRECOMPILED_MODULES'] ||= '1'
-platform :ios, podfile_properties['ios.deploymentTarget'] || '16.4'
+platform :tvos, podfile_properties['ios.deploymentTarget'] || '16.4'
 
 prepare_react_native_project!
 
@@ -59,6 +86,15 @@ target 'OriginMax' do
   )
 
   post_install do |installer|
+    # [filmx-tv-podfile-patch] force tvOS on pods that don't declare it
+    installer.pods_project.targets.each do |t|
+      if FilmxTVPodfileShim::TVOS_FORCED_PODS.include?(t.name)
+        t.build_configurations.each do |c|
+          c.build_settings['SUPPORTED_PLATFORMS'] = 'appletvos appletvsimulator iphoneos iphonesimulator'
+          c.build_settings['TVOS_DEPLOYMENT_TARGET'] = FilmxTVPodfileShim::TVOS_DEPLOYMENT_TARGET
+        end
+      end
+    end
     react_native_post_install(
       installer,
       config[:reactNativePath],
