@@ -36,6 +36,15 @@ module FilmxTVPodfileShim
     'boost',
     'DoubleConversion',
     'fast_float',
+    // Intentionally NOT including react-native-create-thumbnail here even
+    // though its AVFoundation code would run on tvOS. Force-linking it
+    // under tvOS triggers a "dispatch_queue_t methodQueue must be of
+    // object type" cascade across React-Core headers (likely a
+    // module-map / OS_OBJECT_USE_OBJC interaction we can't patch from
+    // the outside). On TV the useVideoThumbnail hook no-ops — cards fall
+    // back to drama.backdropUrl/posterUrl, matching behaviour before the
+    // thumbnail feature. Revisit if react-native-create-thumbnail ships a
+    // tvOS-aware podspec or if we find a module-map workaround.
   ]
   TVOS_DEPLOYMENT_TARGET = '15.1'
 end

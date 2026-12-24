@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { CoinPill } from '@/components/drama/CoinPill';
 import { Chip } from '@/components/ui/Chip';
 import { PlayerOverlay } from '@/components/player/PlayerOverlay';
+import { SupportCreatorPrompt } from '@/components/drama/SupportCreatorPrompt';
 import { PaywallModal } from '@/components/player/PaywallModal';
 import { UnlockPromptModal } from '@/components/player/UnlockPromptModal';
 import { RemoveAdsModal } from '@/components/player/RemoveAdsModal';
@@ -554,6 +555,14 @@ function PlayerScreenInner() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  // Shown once the FINAL episode ends — asks the viewer to tip the creator
+  // at the emotional peak right after the arc resolves. Dismissible.
+  // Reset whenever the drama or active episode changes (so navigating back
+  // to an earlier episode dismisses the finale prompt automatically).
+  const [showFinaleTipPrompt, setShowFinaleTipPrompt] = useState(false);
+  useEffect(() => {
+    setShowFinaleTipPrompt(false);
+  }, [resolvedDramaId, activeIndex]);
   // Mirrors isScrubbingRef as React state so the FlatList can re-render with
   // scrollEnabled=false the moment the drag begins. Ref alone can't do this —
   // FlatList only reacts to prop changes.
@@ -1431,10 +1440,15 @@ function PlayerScreenInner() {
                   trackFor(ep, 'playback_completed', { durationSeconds: Math.floor(durationRef.current) });
                   if (!endedRef.current) {
                     endedRef.current = true;
-                    // Only auto-advance if the user has autoplay enabled.
-                    // Otherwise the player stays on this episode and the
-                    // "Swipe up for next episode" hint handles navigation.
-                    if (useAppStore.getState().autoplayNext) {
+                    const isLastEpisode = activeIndex >= episodes.length - 1;
+                    if (isLastEpisode) {
+                      // Finale: surface the Support-Creator prompt at peak
+                      // emotional investment. No next episode to autoplay.
+                      setShowFinaleTipPrompt(true);
+                    } else if (useAppStore.getState().autoplayNext) {
+                      // Only auto-advance if the user has autoplay enabled.
+                      // Otherwise the player stays on this episode and the
+                      // "Swipe up for next episode" hint handles navigation.
                       goToNext();
                     }
                   }
@@ -1844,6 +1858,18 @@ function PlayerScreenInner() {
           </ScrollView>
         </View>
       </Modal>
+
+      {/* Finale creator-tip prompt. Rendered inside the player root so it
+          overlays the paused final frame on phone + tablet + TV (TV goes
+          through TabletPlayerShell which wraps PlayerScreen in a 9:16 box
+          — the overlay fills that box). Dismissible via "Not now". */}
+      {showFinaleTipPrompt ? (
+        <SupportCreatorPrompt
+          drama={drama}
+          variant="overlay"
+          onDismiss={() => setShowFinaleTipPrompt(false)}
+        />
+      ) : null}
     </View>
   );
 }

@@ -181,10 +181,27 @@ function HomeScreen() {
   // so this reflects progress immediately when the user navigates back.
   // Episodes without a videoUrl in the CMS are excluded so only real videos appear.
   const continueItems = useMemo<ContinueItem[]>(() => {
-    if (dramas.length === 0) return [];
+    if (dramas.length === 0) {
+      if (__DEV__) console.log('[continue] waiting: dramas list empty');
+      return [];
+    }
     const dramaMap = Object.fromEntries(dramas.map((d) => [d.id, d]));
-    return Object.entries(watchProgressMap)
-      .filter(([, v]) => !v.completed && v.progress > 0)
+    const rawEntries = Object.entries(watchProgressMap);
+    const filtered = rawEntries.filter(([, v]) => !v.completed && v.progress > 0);
+    if (__DEV__) {
+      console.log(
+        '[continue] watchProgressMap raw=', rawEntries.length,
+        'after !completed&&progress>0=', filtered.length,
+        'dramas.length=', dramas.length,
+        'activeProfileId=', useAppStore.getState().activeProfileId,
+      );
+      for (const [epId, v] of filtered.slice(0, 3)) {
+        const inMap = !!dramaMap[v.dramaId];
+        const ep = continueEpMap[epId];
+        console.log('[continue] entry', { epId, dramaId: v.dramaId, inDramaMap: inMap, epFetched: !!ep, epHasVideo: ep ? !!ep.videoUrl : 'n/a' });
+      }
+    }
+    return filtered
       .sort((a, b) => b[1].ts.localeCompare(a[1].ts))
       .slice(0, 10)
       .map(([episodeId, v]) => {

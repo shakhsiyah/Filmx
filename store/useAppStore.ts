@@ -337,15 +337,27 @@ export const useAppStore = create<AppState>()(
           };
         }
       }
-      set((s) => ({
-        favorites,
-        watchlist,
-        likedEpisodes,
-        savedEpisodes: savedRows.map((r) => r.episode_id),
-        autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
-        themeMode: prefs?.theme_mode ?? s.themeMode,
-        watchProgressMap: progressMap,
-      }));
+      set((s) => {
+        // Merge Supabase rows into existing local map (newer ts wins). A
+        // plain replace would drop any local-only progress recorded before
+        // the user picked a profile — the player skips Supabase writes in
+        // that window, so local is the only source of truth for those
+        // episodes. Keeping both avoids silent data loss across reloads.
+        const merged: Record<string, WatchProgressEntry> = { ...s.watchProgressMap };
+        for (const [episodeId, entry] of Object.entries(progressMap)) {
+          const existing = merged[episodeId];
+          if (!existing || existing.ts < entry.ts) merged[episodeId] = entry;
+        }
+        return {
+          favorites,
+          watchlist,
+          likedEpisodes,
+          savedEpisodes: savedRows.map((r) => r.episode_id),
+          autoplayNext: prefs?.autoplay_next ?? s.autoplayNext,
+          themeMode: prefs?.theme_mode ?? s.themeMode,
+          watchProgressMap: merged,
+        };
+      });
 
       // Sync top 4 favourites to the iOS/Android home-screen widget. The
       // favourites array is just IDs — resolve each to a full drama so we
@@ -605,13 +617,23 @@ export const useAppStore = create<AppState>()(
     if (!s.profiles.some((p) => p.id === profileId)) return;
     // Clear the previous profile's lists immediately so a stale watchlist
     // or Continue row doesn't flash while hydration is in-flight.
+    //
+    // Exception: watchProgressMap is PRESERVED on the initial profile pick
+    // (null → first profile). The player writes watch progress to Supabase
+    // only when activeProfileId is set, so anything watched before the
+    // pick lives ONLY in the local map. Wiping it here would make Continue
+    // Watching disappear forever once the user picks a profile, since the
+    // hydrate call below would then find zero rows in Supabase. On a real
+    // profile switch (A → B), we still wipe so Bob doesn't see Alice's
+    // progress. See hydrateProfileData for the merge logic.
+    const isInitialPick = !s.activeProfileId;
     set({
       activeProfileId: profileId,
       favorites: [],
       watchlist: [],
       likedEpisodes: [],
       savedEpisodes: [],
-      watchProgressMap: {},
+      ...(isInitialPick ? {} : { watchProgressMap: {} }),
     });
     // Fire-and-forget: UI starts rendering with empty lists, repopulates when
     // the network call returns. Keeps profile switch feeling instant.

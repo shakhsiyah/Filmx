@@ -34,6 +34,23 @@ export function TabletHome() {
   const { isLandscape, topInset, contentWidth, height } = useTabletFrame();
   const { dramas, loading, error, reload } = useTabletDramas();
   const continueItems = useContinueItems(dramas);
+  if (__DEV__) {
+    const raw = useAppStore.getState().watchProgressMap;
+    const rawCount = Object.keys(raw).length;
+    const activeProfileId = useAppStore.getState().activeProfileId;
+    console.log(
+      '[tablet-home] dramas=', dramas.length,
+      'continueItems=', continueItems.length,
+      'rawStoreEntries=', rawCount,
+      'activeProfileId=', activeProfileId,
+      'isLandscape=', isLandscape,
+    );
+    if (rawCount > 0) {
+      for (const [epId, v] of Object.entries(raw).slice(0, 5)) {
+        console.log('[tablet-home] store entry', { epId, dramaId: (v as any).dramaId, progress: (v as any).progress, completed: (v as any).completed });
+      }
+    }
+  }
   const user = useAppStore((s) => s.user);
 
   // Main-genre chips, driven by the CMS Genres collection. Falls back to the
@@ -144,7 +161,27 @@ export function TabletHome() {
               </View>
             </View>
           )
-        ) : null}
+        ) : (
+          /* No featured/trending dramas → hero skipped, but Continue still
+             needs a home. Render it as a full-width block on landscape so it
+             doesn't silently vanish. Mirrors the mobile home behaviour. */
+          isLandscape && continueItems.length > 0 ? (
+            <View style={[styles.section, { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl }]}>
+              <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.lg }}
+              >
+                {continueItems.map((c) => (
+                  <View key={c.episodeId} style={{ width: Math.min(360, (contentWidth - spacing.lg * 3) / 3) }}>
+                    <ContinueRow item={c} />
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null
+        )}
 
         <ScrollView
           horizontal

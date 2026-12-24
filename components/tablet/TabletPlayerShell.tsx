@@ -16,6 +16,7 @@ import {
   type PlayerSessionState,
 } from './playerBridge';
 import { gridItemWidth } from './tokens';
+import { SupportCreatorPrompt } from '@/components/drama/SupportCreatorPrompt';
 
 const RANGE = 30;
 const SIDE_LEFT = 330;
@@ -261,7 +262,13 @@ function EpisodesPanel({ session, jumpTo, columns, panelWidth }: { session: Play
             {nextLocked ? (next.access === 'vip' ? 'VIP episode. Tap to unlock or go VIP.' : 'Tap to unlock with coins or watch an ad.') : 'Plays automatically when this one ends.'}
           </Text>
         </Pressable>
-      ) : null}
+      ) : (
+        /* No next episode = this IS the last one. Take the "Up next" slot
+           and surface the tip prompt instead — same emotional moment the
+           player's end-of-playback overlay catches, available even if the
+           user is still mid-episode or scrubbing. */
+        <SupportCreatorPrompt drama={session.drama} variant="inline" />
+      )}
     </View>
   );
 }

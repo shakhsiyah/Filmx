@@ -43,6 +43,12 @@ const tvosExcluded = {
   // AdMob: Google Mobile Ads SDK doesn't ship for tvOS. interstitialAds.ts /
   // rewardedAds.ts already no-op on TV via try/catch around the require.
   'react-native-google-mobile-ads': { platforms: { ios: null } },
+  // react-native-create-thumbnail: podspec is iOS-only. Force-including it
+  // for tvOS triggers a dispatch_queue_t module-map cascade in React-Core
+  // headers that we can't patch from outside the pod. useVideoThumbnail
+  // falls back to poster/backdrop art when the native module is absent, so
+  // Continue cards on TV lose per-playhead frame captures but still render.
+  'react-native-create-thumbnail': { platforms: { ios: null } },
 };
 
 module.exports = {

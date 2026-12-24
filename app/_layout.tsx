@@ -197,9 +197,19 @@ export default function RootLayout() {
   const setActiveProfile = useAppStore((s) => s.setActiveProfile);
   useEffect(() => {
     if (!isTVDevice()) return;
-    if (!authed) return;
-    if (activeProfileId) return;
-    if (profiles.length === 0) return;
+    if (!authed) {
+      if (__DEV__) console.log('[tv-auto-profile] skip: not authed');
+      return;
+    }
+    if (activeProfileId) {
+      if (__DEV__) console.log('[tv-auto-profile] already set:', activeProfileId);
+      return;
+    }
+    if (profiles.length === 0) {
+      if (__DEV__) console.log('[tv-auto-profile] waiting for profiles to hydrate');
+      return;
+    }
+    if (__DEV__) console.log('[tv-auto-profile] picking', profiles[0].id, 'of', profiles.length);
     setActiveProfile(profiles[0].id);
   }, [authed, activeProfileId, profiles, setActiveProfile]);
 

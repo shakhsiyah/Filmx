@@ -23,6 +23,7 @@ import { TipCreatorSheet } from '@/components/drama/TipCreatorSheet';
 import { useDeviceLayout } from '@/lib/useDeviceLayout';
 import { PosterGrid, playDrama } from './TabletParts';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
+import { SupportCreatorPrompt } from '@/components/drama/SupportCreatorPrompt';
 
 type Tab = 'episodes' | 'trailer' | 'more';
 
@@ -453,6 +454,7 @@ export function TabletDramaDetails({ id }: { id: string | undefined }) {
               onToggleDownload={() => handleToggleDownload(ep)}
             />
           ))}
+          <SupportCreatorPrompt drama={drama} variant="inline" />
         </View>
       ) : null}
 
