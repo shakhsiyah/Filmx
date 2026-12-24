@@ -306,6 +306,9 @@ function withWidgetsXcodeTarget(config) {
 // --- Entry point -------------------------------------------------------------
 
 module.exports = function withFilmXWidgets(config) {
+  // tvOS has no home-screen widgets — skip on TV builds.
+  if (process.env.EXPO_TV === '1') return config;
+
   config = withWidgetsAppGroup(config);
   config = withWidgetsFiles(config);
   config = withWidgetsXcodeTarget(config);

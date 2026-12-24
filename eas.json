@@ -52,6 +52,58 @@
         "EXPO_PUBLIC_FACEBOOK_APP_ID": "1427798472877888",
         "EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN": "c1a5da57487c489c53557796f53d9dc0"
       }
+    },
+
+    "development-tv-android": {
+      "extends": "development",
+      "platform": "android",
+      "env": {
+        "EXPO_TV": "1",
+        "EXPO_PUBLIC_TV": "1",
+        "EXPO_TV_PLATFORM": "android",
+        "EXPO_PUBLIC_ADMOB_TV_INTERSTITIAL_UNIT_ID": "ca-app-pub-7132965563548034/2189516075",
+        "EXPO_PUBLIC_ADMOB_TV_REWARDED_UNIT_ID": "ca-app-pub-7132965563548034/3240221365"
+      }
+    },
+    "preview-tv-android": {
+      "extends": "preview",
+      "platform": "android",
+      "env": {
+        "EXPO_TV": "1",
+        "EXPO_PUBLIC_TV": "1",
+        "EXPO_TV_PLATFORM": "android",
+        "EXPO_PUBLIC_ADMOB_TV_INTERSTITIAL_UNIT_ID": "ca-app-pub-7132965563548034/2189516075",
+        "EXPO_PUBLIC_ADMOB_TV_REWARDED_UNIT_ID": "ca-app-pub-7132965563548034/3240221365"
+      }
+    },
+    "production-tv-android": {
+      "extends": "production",
+      "platform": "android",
+      "env": {
+        "EXPO_TV": "1",
+        "EXPO_PUBLIC_TV": "1",
+        "EXPO_TV_PLATFORM": "android",
+        "EXPO_PUBLIC_ADMOB_TV_INTERSTITIAL_UNIT_ID": "ca-app-pub-7132965563548034/2189516075",
+        "EXPO_PUBLIC_ADMOB_TV_REWARDED_UNIT_ID": "ca-app-pub-7132965563548034/3240221365"
+      }
+    },
+
+    "development-tv-ios": {
+      "extends": "development",
+      "platform": "ios",
+      "ios": { "simulator": true },
+      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TV": "1", "EXPO_TV_PLATFORM": "ios" }
+    },
+    "preview-tv-ios": {
+      "extends": "preview",
+      "platform": "ios",
+      "ios": { "simulator": true },
+      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TV": "1", "EXPO_TV_PLATFORM": "ios" }
+    },
+    "production-tv-ios": {
+      "extends": "production",
+      "platform": "ios",
+      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TV": "1", "EXPO_TV_PLATFORM": "ios" }
     }
   },
   "submit": {

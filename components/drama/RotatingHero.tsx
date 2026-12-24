@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, FlatList, View, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Text } from '@/components/ui/Text';
@@ -8,9 +8,13 @@ import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme/spacing';
 import { Drama } from '@/data/types';
 import { prepareForPlayback } from '@/services/playerWarmup';
+import { useDeviceLayout } from '@/lib/useDeviceLayout';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const HERO_HEIGHT = Math.round(SCREEN_WIDTH * (4 / 3));
+// Phone keeps the original full-width 4:3 portrait hero. Tablets (and the
+// landscape TV emulator) cap the hero to a centred phone-sized column so the
+// image doesn't stretch to 100% of a 1920px window. 480 matches the width of
+// a mid-range phone viewport which the hero image was authored for.
+const TABLET_HERO_WIDTH = 480;
 
 type Props = {
   dramas: Drama[];
@@ -23,6 +27,14 @@ export function RotatingHero({ dramas, intervalMs = 6000 }: Props) {
   const flatRef = useRef<FlatList<Drama>>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval>>();
   const { colors } = useTheme();
+  const { width: windowWidth, isTablet } = useDeviceLayout();
+
+  // Each hero slide fills the window on phones, but shrinks to a centred
+  // phone-width column on tablets so the 4:3 artwork reads at human scale.
+  const { slideWidth, slideHeight } = useMemo(() => {
+    const w = isTablet ? Math.min(TABLET_HERO_WIDTH, windowWidth) : windowWidth;
+    return { slideWidth: w, slideHeight: Math.round(w * (4 / 3)) };
+  }, [isTablet, windowWidth]);
 
   const advance = useCallback(() => {
     setIndex((i) => {
@@ -45,11 +57,11 @@ export function RotatingHero({ dramas, intervalMs = 6000 }: Props) {
 
   const onMomentumScrollEnd = useCallback(
     (e: { nativeEvent: { contentOffset: { x: number } } }) => {
-      const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+      const newIndex = Math.round(e.nativeEvent.contentOffset.x / slideWidth);
       setIndex(newIndex);
       startTimer();
     },
-    [startTimer],
+    [startTimer, slideWidth],
   );
 
   if (dramas.length === 0) return null;
@@ -64,22 +76,25 @@ export function RotatingHero({ dramas, intervalMs = 6000 }: Props) {
   };
 
   return (
-    <View>
-      {/* Swipeable image strip */}
+    <View style={{ alignItems: 'center' }}>
+      {/* Swipeable image strip — centred within the available window on
+          tablet, full-bleed on phone. The FlatList itself is the slide width
+          so paging snaps slide-by-slide regardless of the outer column. */}
       <FlatList
         ref={flatRef}
         data={dramas}
+        style={{ width: slideWidth }}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onMomentumScrollEnd={onMomentumScrollEnd}
         keyExtractor={(d) => d.id}
-        getItemLayout={(_, i) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * i, index: i })}
+        getItemLayout={(_, i) => ({ length: slideWidth, offset: slideWidth * i, index: i })}
         renderItem={({ item }) => (
           <Image
             source={{ uri: item.portraitUrl || item.backdropUrl }}
-            style={{ width: SCREEN_WIDTH, height: HERO_HEIGHT }}
+            style={{ width: slideWidth, height: slideHeight }}
             contentFit="cover"
           />
         )}
@@ -94,8 +109,8 @@ export function RotatingHero({ dramas, intervalMs = 6000 }: Props) {
         </View>
       )}
 
-      {/* Meta + action buttons */}
-      <View style={[styles.content, { backgroundColor: colors.bg }]}>
+      {/* Meta + action buttons — same column width as the image on tablet. */}
+      <View style={[styles.content, { backgroundColor: colors.bg, width: slideWidth }]}>
         <View style={styles.metaRow}>
           <Text variant="caption" style={{ color: colors.textMuted }}>
             {drama.genres.slice(0, 3).join(' · ')}

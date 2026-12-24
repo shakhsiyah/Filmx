@@ -1,9 +1,24 @@
 import { Platform } from 'react-native';
-import * as AppleAuthentication from 'expo-apple-authentication';
-import {
+import { isTVDevice } from '@/utils/isTV';
+// Apple Sign-In + Google Sign-In are mobile-only — their native modules are
+// not shipped in the tvOS build (the @react-native-tvos/config-tv plugin
+// excludes them). Top-level `import` would call requireNativeModule at
+// bundle-load time and crash the TV app before any route mounts. Lazy-require
+// behind an isTVDevice() gate keeps the mobile call-site syntax intact
+// while ensuring the import never runs on TV.
+const _tvStub = new Proxy(
+  {},
+  { get() { throw new Error('[auth] mobile-only SDK invoked on TV build'); } },
+);
+const AppleAuthentication: typeof import('expo-apple-authentication') = isTVDevice()
+  ? (_tvStub as any)
+  : require('expo-apple-authentication');
+const {
   GoogleSignin,
-  statusCodes as googleStatusCodes,
-} from '@react-native-google-signin/google-signin';
+  statusCodes: googleStatusCodes,
+}: typeof import('@react-native-google-signin/google-signin') = isTVDevice()
+  ? ({ GoogleSignin: _tvStub, statusCodes: {} } as any)
+  : require('@react-native-google-signin/google-signin');
 // NOTE: react-native-fbsdk-next is NOT imported statically. The library's
 // top-level FBAccessToken accesses NativeModules.FBAccessToken at import
 // time, which on Android throws "SDK not initialised" BEFORE first render.

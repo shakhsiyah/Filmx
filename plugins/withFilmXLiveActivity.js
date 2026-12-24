@@ -242,6 +242,10 @@ function withLiveActivityXcodeTarget(config) {
 // --- Entry point -------------------------------------------------------------
 
 module.exports = function withFilmXLiveActivity(config) {
+  // tvOS has no Live Activities API — skip the whole extension on TV builds.
+  // EXPO_TV=1 is set by EAS profiles that target Apple TV / Android TV.
+  if (process.env.EXPO_TV === '1') return config;
+
   config = withLiveActivityInfoPlist(config);
   config = withLiveActivityAppGroup(config);
   config = withLiveActivityFiles(config);

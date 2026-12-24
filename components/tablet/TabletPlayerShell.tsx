@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Switch, Share } from 'react-native';
+import { isTVDevice } from '@/utils/isTV';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ import {
   type PlayerSessionState,
 } from './playerBridge';
 import { gridItemWidth } from './tokens';
+import { SupportCreatorPrompt } from '@/components/drama/SupportCreatorPrompt';
 
 const RANGE = 30;
 const SIDE_LEFT = 330;
@@ -69,15 +71,24 @@ function ShellInner({ player }: { player: React.ReactElement }) {
 
   if (isLandscape) {
     const rightW = width - insets.left - insets.right - SIDE_LEFT - videoW - OUTER * 2;
+    // TV viewers don't need the right-rail episode grid: the TV player's
+    // own D-pad overlay (previous/next episode buttons + auto-advance)
+    // handles episode navigation. Hiding the rail also gives the 9:16
+    // video more breathing room on-screen.
+    const showRightRail = !isTVDevice();
     return (
       <View style={[styles.root, { paddingTop: insets.top + OUTER, paddingBottom: insets.bottom + OUTER, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <View style={{ width: SIDE_LEFT, paddingHorizontal: spacing.xxl }}>
           <InfoPanel session={session} />
         </View>
         {video}
-        <View style={{ width: rightW, paddingHorizontal: spacing.xxl }}>
-          <EpisodesPanel session={session} jumpTo={jumpTo} columns={6} panelWidth={rightW - spacing.xxl * 2} />
-        </View>
+        {showRightRail ? (
+          <View style={{ width: rightW, paddingHorizontal: spacing.xxl }}>
+            <EpisodesPanel session={session} jumpTo={jumpTo} columns={6} panelWidth={rightW - spacing.xxl * 2} />
+          </View>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
       </View>
     );
   }
@@ -251,7 +262,13 @@ function EpisodesPanel({ session, jumpTo, columns, panelWidth }: { session: Play
             {nextLocked ? (next.access === 'vip' ? 'VIP episode. Tap to unlock or go VIP.' : 'Tap to unlock with coins or watch an ad.') : 'Plays automatically when this one ends.'}
           </Text>
         </Pressable>
-      ) : null}
+      ) : (
+        /* No next episode = this IS the last one. Take the "Up next" slot
+           and surface the tip prompt instead — same emotional moment the
+           player's end-of-playback overlay catches, available even if the
+           user is still mid-episode or scrubbing. */
+        <SupportCreatorPrompt drama={session.drama} variant="inline" />
+      )}
     </View>
   );
 }

@@ -25,6 +25,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, spacing } from '@/theme/spacing';
 import { Drama } from '@/data/types';
 import { submitTipIntent } from '@/services/creatorTips';
+import { useIsTablet } from '@/lib/useDeviceLayout';
 
 // Amounts in pence (GBP minor units) — match these to your IAP SKUs when you wire the real
 // purchase flow (e.g. com.filmx.tip.100, com.filmx.tip.300, etc.).
@@ -47,6 +48,10 @@ type Props = {
 
 export function TipCreatorSheet({ visible, drama, onClose }: Props) {
   const { colors } = useTheme();
+  // On iPad / tvOS the sheet should feel like a centred card, not a
+  // full-width bottom bar. Reusing the tablet layout hook keeps phone +
+  // tablet + TV behaviour consistent with the rest of the app.
+  const isTablet = useIsTablet();
   const [selected, setSelected] = useState<number | 'custom'>(300);
   const [customDollars, setCustomDollars] = useState('');
   const [message, setMessage] = useState('');
@@ -72,14 +77,26 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
         backdrop: {
           flex: 1,
           backgroundColor: 'rgba(0,0,0,0.6)',
-          justifyContent: 'flex-end',
+          // Phone: bottom sheet (justify to end). Tablet/TV: centred card.
+          justifyContent: isTablet ? 'center' : 'flex-end',
+          alignItems: isTablet ? 'center' : 'stretch',
+          padding: isTablet ? spacing.xl : 0,
         },
         sheet: {
           backgroundColor: colors.surface,
+          padding: spacing.lg,
+          // Phone: full-width sheet rounded only at the top (slides from
+          // the bottom). Tablet/TV: rounded on all four corners, capped
+          // width so preset chips and inputs stay at readable density.
           borderTopLeftRadius: radius.lg,
           borderTopRightRadius: radius.lg,
-          padding: spacing.lg,
-          maxHeight: '90%',
+          borderBottomLeftRadius: isTablet ? radius.lg : 0,
+          borderBottomRightRadius: isTablet ? radius.lg : 0,
+          maxHeight: isTablet ? '85%' : '90%',
+          width: isTablet ? '100%' : undefined,
+          maxWidth: isTablet ? 560 : undefined,
+          borderWidth: isTablet ? 1 : 0,
+          borderColor: isTablet ? (colors.divider ?? 'rgba(255,255,255,0.08)') : 'transparent',
         },
         header: {
           flexDirection: 'row',
@@ -167,7 +184,7 @@ export function TipCreatorSheet({ visible, drama, onClose }: Props) {
           paddingVertical: spacing.xl,
         },
       }),
-    [colors],
+    [colors, isTablet],
   );
 
   const reset = () => {

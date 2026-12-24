@@ -23,21 +23,18 @@ enum WidgetDemoData {
 
     /// Load a demo poster's bytes from the extension bundle.
     ///
-    /// Primary path: NSDataAsset — loads the JPEG bytes directly from the
-    /// compiled Assets.car without going through UIImage decoding. More
-    /// reliable than UIImage(named:) in widget-extension sandboxes.
-    /// Falls back to loose-file loading and UIImage(named:) for resilience.
+    /// Primary path: xcassets catalog compiled into Assets.car — UIImage(named:)
+    /// loads from the compiled catalog; works even when Data(contentsOf:) is
+    /// blocked by the widget-extension sandbox on newer iPadOS versions.
+    /// Falls back to loose-file loading for resilience.
     static func posterData(_ name: String) -> Data? {
-        // NSDataAsset reads raw bytes from Assets.car (.dataset entries).
         if let asset = NSDataAsset(name: name) {
             return asset.data
         }
-        // UIImage(named:) fallback for .imageset entries.
         let img = UIImage(named: name) ?? UIImage(named: name, in: .main, compatibleWith: nil)
         if let img {
             return img.jpegData(compressionQuality: 0.95)
         }
-        // Loose-file fallbacks.
         if let url = Bundle.main.url(forResource: name, withExtension: "jpg") {
             if let data = try? Data(contentsOf: url) { return data }
         }

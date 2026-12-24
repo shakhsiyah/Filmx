@@ -63,6 +63,10 @@ function withAndroidTabletRotation(config) {
 }
 
 module.exports = function withTabletRotation(config) {
+  // TV builds are always landscape — withTVConfig handles orientation
+  // (sets landscape on Android, declares tvOS which is implicit-landscape).
+  if (process.env.EXPO_TV === '1') return config;
+
   config = withIpadOrientations(config);
   config = withAndroidTabletRotation(config);
   return config;

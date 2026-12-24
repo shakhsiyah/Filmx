@@ -31,9 +31,26 @@ import {
  */
 export function TabletHome() {
   const { colors } = useTheme();
-  const { isLandscape, topInset, contentWidth } = useTabletFrame();
+  const { isLandscape, topInset, contentWidth, height } = useTabletFrame();
   const { dramas, loading, error, reload } = useTabletDramas();
   const continueItems = useContinueItems(dramas);
+  if (__DEV__) {
+    const raw = useAppStore.getState().watchProgressMap;
+    const rawCount = Object.keys(raw).length;
+    const activeProfileId = useAppStore.getState().activeProfileId;
+    console.log(
+      '[tablet-home] dramas=', dramas.length,
+      'continueItems=', continueItems.length,
+      'rawStoreEntries=', rawCount,
+      'activeProfileId=', activeProfileId,
+      'isLandscape=', isLandscape,
+    );
+    if (rawCount > 0) {
+      for (const [epId, v] of Object.entries(raw).slice(0, 5)) {
+        console.log('[tablet-home] store entry', { epId, dramaId: (v as any).dramaId, progress: (v as any).progress, completed: (v as any).completed });
+      }
+    }
+  }
   const user = useAppStore((s) => s.user);
 
   // Main-genre chips, driven by the CMS Genres collection. Falls back to the
@@ -79,8 +96,10 @@ export function TabletHome() {
   // (also 3:4) fills it without any cropping — the single `portraitUrl`
   // upload works for phone + tablet portrait + tablet landscape. Height is
   // capped so the hero doesn't monopolise the first viewport on iPad.
-  // Sized ~35 % larger than the previous banner so the cover reads boldly.
-  const heroHeight = Math.min(756, Math.round(contentWidth * 0.78));
+  // Also capped to 82 % of the available screen height so the Play / More
+  // Info CTAs always clear the bottom edge on short landscape viewports
+  // (e.g. Android TV emulators that report 540 dp of height at 2× density).
+  const heroHeight = Math.min(756, Math.round(contentWidth * 0.78), Math.round(height * 0.82));
   const heroWidth = Math.round(heroHeight * (3 / 4));
 
   return (
@@ -142,7 +161,27 @@ export function TabletHome() {
               </View>
             </View>
           )
-        ) : null}
+        ) : (
+          /* No featured/trending dramas → hero skipped, but Continue still
+             needs a home. Render it as a full-width block on landscape so it
+             doesn't silently vanish. Mirrors the mobile home behaviour. */
+          isLandscape && continueItems.length > 0 ? (
+            <View style={[styles.section, { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl }]}>
+              <SectionTitle title="Continue" onSeeAll={() => router.navigate('/(tabs)/mylist' as any)} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.lg }}
+              >
+                {continueItems.map((c) => (
+                  <View key={c.episodeId} style={{ width: Math.min(360, (contentWidth - spacing.lg * 3) / 3) }}>
+                    <ContinueRow item={c} />
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null
+        )}
 
         <ScrollView
           horizontal

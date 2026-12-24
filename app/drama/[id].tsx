@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EpisodeRow } from '@/components/drama/EpisodeRow';
+import { SupportCreatorPrompt } from '@/components/drama/SupportCreatorPrompt';
 import { Carousel } from '@/components/drama/Carousel';
 import { DramaCard } from '@/components/drama/DramaCard';
 import { useTheme, ForceDarkTheme } from '@/theme/ThemeContext';
@@ -521,6 +522,10 @@ function DramaDetailsScreen() {
                 style={{ marginTop: spacing.md }}
               />
             ) : null}
+            {/* Ambient creator-tip prompt. Second-strongest moment (after
+                finishing the last episode) is seeing the full episode list
+                — the viewer has committed to the series. */}
+            <SupportCreatorPrompt drama={drama} variant="inline" />
           </View>
         )}
 

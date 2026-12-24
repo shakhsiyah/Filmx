@@ -413,7 +413,15 @@ function RewardsScreen() {
                   <Text variant="small" style={{ fontWeight: '700', color: claimed ? colors.success : isToday ? '#000' : colors.text }}>
                     +{d.reward}
                   </Text>
-                  <Text variant="small" muted>Day {d.day}</Text>
+                  <Text
+                    variant="small"
+                    // Match the +N label above: dark on the gold "today"
+                    // tile, muted otherwise. `muted` on gold was unreadable.
+                    muted={!isToday}
+                    style={isToday ? { color: '#000', fontWeight: '700' } : undefined}
+                  >
+                    Day {d.day}
+                  </Text>
                 </View>
               );
             })}

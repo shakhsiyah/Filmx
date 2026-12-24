@@ -113,9 +113,6 @@ private struct PosterCell: View {
         )
     }
 
-    /// Decode a poster JPEG at reduced resolution — same approach as
-    /// PosterHeroTile.downsample. Caps the uncompressed bitmap at ~500 KB
-    /// for small strip cells, well within widget-extension memory budget.
     private static func downsample(_ data: Data, maxPixels: Int) -> UIImage? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }

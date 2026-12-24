@@ -160,6 +160,9 @@ function withWidgetStrings(config) {
 // --- Entry point ----------------------------------------------------------
 
 module.exports = function withFilmXWidgetsAndroid(config) {
+  // Android TV launchers don't surface app widgets — skip on TV builds.
+  if (process.env.EXPO_TV === '1') return config;
+
   config = withWidgetFiles(config);
   config = withWidgetStrings(config);
   config = withWidgetReceivers(config);
