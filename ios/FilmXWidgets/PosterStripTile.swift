@@ -25,11 +25,11 @@ struct PosterStripTile: View {
     var cellURL: URL? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             // Header tap → fallback (opens the list section).
             Link(destination: fallbackURL) { header }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(0..<4, id: \.self) { i in
                     let drama: WidgetDrama? = i < dramas.count ? dramas[i] : nil
                     let data: Data? = i < posters.count ? posters[i] : nil
@@ -45,11 +45,14 @@ struct PosterStripTile: View {
             }
             .frame(maxHeight: .infinity)
         }
-        .padding(10)
+        // No .padding / .background / .clipShape wrapper here. The widget's
+        // .containerBackground(Color.black, …) in the widget config supplies
+        // the black fill, and WidgetKit clips the widget to its own rounded
+        // shape. Adding our own padded + rounded black card inside that
+        // produced a visible white gutter between the two shapes and
+        // shrank the posters by ~18pt on each side. Posters now reach the
+        // widget edge (minus WidgetKit's own ~11pt content margin).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(8)
     }
 
     private var header: some View {

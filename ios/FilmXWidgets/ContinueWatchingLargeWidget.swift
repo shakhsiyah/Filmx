@@ -102,7 +102,7 @@ struct ContinueWatchingLargeWidget: Widget {
         StaticConfiguration(kind: kind, provider: ContinueWatchingLargeProvider()) { entry in
             if #available(iOS 17.0, *) {
                 ContinueWatchingLargeView(entry: entry)
-                    .containerBackground(Color.white, for: .widget)
+                    .containerBackground(Color.black, for: .widget)
             } else {
                 ContinueWatchingLargeView(entry: entry)
             }

@@ -98,7 +98,7 @@ struct MyListLargeWidget: Widget {
         StaticConfiguration(kind: kind, provider: MyListLargeProvider()) { entry in
             if #available(iOS 17.0, *) {
                 MyListLargeView(entry: entry)
-                    .containerBackground(Color.white, for: .widget)
+                    .containerBackground(Color.black, for: .widget)
             } else {
                 MyListLargeView(entry: entry)
             }
